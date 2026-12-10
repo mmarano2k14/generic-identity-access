@@ -53,6 +53,7 @@ namespace IdentityAccess.Infrastructure.Authentication
                 !TryDecodeCanonical(parts[2], out var signature))
                 return null;
 
+            ServiceClientAssertionProof proof;
             try
             {
                 using var header = ParseObject(headerBytes);
@@ -61,29 +62,6 @@ namespace IdentityAccess.Infrastructure.Authentication
                     ReadString(root, "alg") != "RS256" ||
                     ReadString(root, "kid") != key.KeyId.ToString("N") ||
                     (root.TryGetProperty("typ", out _) && ReadString(root, "typ") != "JWT"))
-                    return null;
-
-                var publicKey = ServiceClientPublicKey.FromDer(publicKeyDer);
-                if (!publicKey.Matches(key))
-                    throw new InvalidOperationException("Registered service public-key integrity mismatch.");
-
-                using var rsa = RSA.Create();
-                rsa.ImportSubjectPublicKeyInfo(publicKey.ExportDer(), out _);
-                if (signature.Length != rsa.KeySize / 8)
-                    return null;
-
-                bool signatureValid;
-                try
-                {
-                    signatureValid = rsa.VerifyData(Encoding.ASCII.GetBytes(parts[0] + "." + parts[1]),
-                        signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-                }
-                catch (CryptographicException)
-                {
-                    return null;
-                }
-
-                if (!signatureValid)
                     return null;
 
                 using var payload = ParseObject(payloadBytes);
@@ -111,7 +89,7 @@ namespace IdentityAccess.Infrastructure.Authentication
                     jti == Guid.Empty || assertionId != jti.ToString("N"))
                     return null;
 
-                return new ServiceClientAssertionProof(placement, key.KeyId, key.PublicKeySha256,
+                proof = new ServiceClientAssertionProof(placement, key.KeyId, key.PublicKeySha256,
                     jti, issuedAt, expiresAt);
             }
             catch (JsonException)
@@ -122,6 +100,33 @@ namespace IdentityAccess.Infrastructure.Authentication
             {
                 return null;
             }
+            catch (InvalidOperationException)
+            {
+                // Malformed escaped JSON strings must remain a controlled rejection.
+                return null;
+            }
+
+            var publicKey = ServiceClientPublicKey.FromDer(publicKeyDer);
+            if (!publicKey.Matches(key))
+                throw new InvalidOperationException("Registered service public-key integrity mismatch.");
+
+            using var rsa = RSA.Create();
+            rsa.ImportSubjectPublicKeyInfo(publicKey.ExportDer(), out _);
+            if (signature.Length != rsa.KeySize / 8)
+                return null;
+
+            bool signatureValid;
+            try
+            {
+                signatureValid = rsa.VerifyData(Encoding.ASCII.GetBytes(parts[0] + "." + parts[1]),
+                    signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            }
+            catch (CryptographicException)
+            {
+                return null;
+            }
+
+            return signatureValid ? proof : null;
         }
 
         private bool HasExactAudience(JsonElement audience)
