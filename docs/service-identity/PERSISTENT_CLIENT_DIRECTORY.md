@@ -1,7 +1,7 @@
 # SI-03b2a — Persistent service client and public-key directory
 
 **Date:** 2026-12-10  
-**Status:** SI-03b2a ALL GREEN reported by operator. SI-03b2b1 governed provisioning and native qualification candidate delivered; execution pending.
+**Status:** SI-03b2a and SI-03b2b1 ALL GREEN reported by operator. SQL staged as 0030 outside ordinary discovery; new qualification pending.
 **Scope:** structural persistence and native lifecycle qualification only, not governed provisioning or service authentication.
 
 ## Placement and persistence ownership
@@ -49,3 +49,7 @@ SI-03c and SI-03d: cryptographic client authentication, atomic replay protection
 ## SI-03b2a acceptance / SI-03b2b1 governed provisioning
 
 Operator reported `SI-03b2a - ALL GREEN` after the combined native and ordinary qualification script; detailed TRX and counts were not separately supplied. SI-03b2a is accepted on operator evidence. SI-03b2b1 adds reserved-placement administration, independent client/key capabilities, fresh route-bound authorization and human audit projection. Activation now checks active parent state under row locks inside the same PostgreSQL transaction. Pending creation prechecks are not an atomic parent fence. Eighteen new ordinary cases and a native governed scenario with eight expected audit events are delivered, retaining previous native checks. See [governed client provisioning](GOVERNED_CLIENT_PROVISIONING.md). The SQL candidate is unchanged. New build/native/regression execution remains pending. Coordinated inventory publication and staged migration 0030 promotion are separate remaining gates; no production activation.
+
+## SI-03b2b2 staged promotion
+
+The native-qualified candidate SQL remains unchanged and is now also embedded as staged 0030. The isolated runner applies it through the real explicit migrator after 0029 and verifies historical metadata, existing principal state, repeat application and earlier-version-set refusal. The previous manual candidate installation is superseded only in the new native scenario. No ordinary migration discovery or operational schema change. See [client inventory and migration](CLIENT_INVENTORY_AND_MIGRATION.md).
