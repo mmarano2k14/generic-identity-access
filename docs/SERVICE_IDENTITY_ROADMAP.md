@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-03d1 ALL GREEN reported by operator. SI-03d2a staged persistent token authority delivered; new native and regression checks pending. Token issuance/validation composition, operational rollout and worker admission remain open.
+**Status:** SI-01-HF1 through SI-03d2a ALL GREEN reported by operator. SI-03d2b trusted token issuance and online authentication candidate delivered; new native and regression qualification pending. Service authorization, protocol activation and operational rollout remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -118,3 +118,7 @@ Operator reported `SI-03c3 - ALL GREEN`; detailed TRX/counts not separately supp
 ## SI-03d1 acceptance / SI-03d2a persistent token authority
 
 Operator reported `SI-03d1 - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-03d2a](service-identity/PERSISTENT_SERVICE_ACCESS_TOKENS.md) adds staged migration 0032, exact consumed-receipt binding, one committed registration per assertion, digest-only storage, current-state lookup and terminal token-specific revocation. Twenty-one new ordinary focused cases and the extended native scenario remain NOT_RUN. SI-03d2b must compose the public-credential lifecycle with trusted server-side issuance and typed online authentication. No production activation, endpoint, human OIDC, SDK or main change.
+
+## SI-03d2a acceptance / SI-03d2b trusted token composition
+
+Operator reported `SI-03d2a - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-03d2b](service-identity/TRUSTED_SERVICE_TOKEN_AUTHENTICATION.md) composes fresh signed admission, atomic durable issuance, exact current readback and online bearer authentication with a typed service-only context. Forty-three new focused cases and extended native qualification remain NOT_RUN. SI-04 service RBAC follows after qualification. No migration SQL, human OIDC, production DI, public endpoint, SDK or main change.
