@@ -86,7 +86,7 @@ try {
     Assert-RbacDistributionUnchanged
 
     dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-restore -p:ServiceIdentityNativeQualification=true --filter "FullyQualifiedName~ServicePrincipalNativePostgreSqlTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=service-identity-native.trx" --results-directory $results
-    if ($LASTEXITCODE -ne 0) { throw "SI-05b1 NATIVE POSTGRESQL FAILED" }
+    if ($LASTEXITCODE -ne 0) { throw "SI-FINAL NATIVE POSTGRESQL FAILED" }
 
     if (-not (Test-Path -LiteralPath $trx)) { throw "Native TRX result missing." }
     [xml]$report = Get-Content -LiteralPath $trx -Raw
@@ -232,8 +232,47 @@ try {
         if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-05b1 host preparation case not passed." }
     }
 
+    $httpTransport = Join-Path $results "service-identity-http-transport.trx"
+    dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~IdentityAccess.Tests.Api.ServiceIdentityHttpTransportTests." --logger "trx;LogFileName=service-identity-http-transport.trx" --results-directory $results
+    if ($LASTEXITCODE -ne 0) { throw "FINAL SERVICE IDENTITY HTTP TESTS FAILED" }
+    if (-not (Test-Path -LiteralPath $httpTransport)) { throw "Service identity HTTP TRX missing." }
+    [xml]$httpReport = Get-Content -LiteralPath $httpTransport -Raw
+    $httpCases = @($httpReport.SelectNodes("//*[local-name()='UnitTestResult']"))
+    if ($httpCases.Count -ne 11) { throw "Expected exactly 11 service identity HTTP cases, got $($httpCases.Count)." }
+    foreach ($case in $httpCases) {
+        if ($case.GetAttribute("outcome") -ne "Passed") { throw "Final service identity HTTP case not passed." }
+    }
+
     dotnet test IdentityAccess.sln -c Release --no-build --no-restore
     if ($LASTEXITCODE -ne 0) { throw "ORDINARY REGRESSION TESTS FAILED" }
+
+    # One release qualification: the existing .NET gates, HTTP transport, SDK, reusable UI,
+    # and isolated package artifacts. No npm publish or deployment is performed.
+    foreach ($packagePath in @("clients/typescript", "packages/contracts", "packages/auth", "packages/react", "packages/next")) {
+        Push-Location (Join-Path $root $packagePath)
+        try {
+            if (-not (Test-Path -LiteralPath "node_modules/.bin/tsc.cmd")) {
+                npm.cmd install --ignore-scripts --no-audit --no-fund --package-lock=false
+                if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed for $packagePath." }
+            }
+            if ($packagePath -eq "clients/typescript") {
+                npm.cmd test
+                if ($LASTEXITCODE -ne 0) { throw "FINAL TYPESCRIPT SDK TESTS FAILED" }
+            }
+            else {
+                npm.cmd run typecheck
+                if ($LASTEXITCODE -ne 0) { throw "FINAL PACKAGE TYPECHECK FAILED: $packagePath" }
+            }
+        }
+        finally { Pop-Location }
+    }
+
+    $candidateArtifacts = Join-Path $results "shared-identity-release-candidate"
+    node (Join-Path $root "scripts/shared-identity/qualify-release-packages.mjs") $candidateArtifacts
+    if ($LASTEXITCODE -ne 0) { throw "FINAL PACKAGE ARTIFACT QUALIFICATION FAILED" }
+    if (-not (Test-Path -LiteralPath (Join-Path $candidateArtifacts "release-manifest.json"))) {
+        throw "Final package release manifest missing."
+    }
 
     Assert-RbacDistributionUnchanged
     Write-Host "External RBAC TRX: $externalTrx"
@@ -247,10 +286,12 @@ try {
     Write-Host "Service token administration TRX: $tokenAdmin"
     Write-Host "Service token administration store TRX: $tokenAdminStore"
     Write-Host "Service identity host preparation TRX: $hostPreparation"
+    Write-Host "Service identity HTTP TRX: $httpTransport"
+    Write-Host "Qualified local package candidates: $candidateArtifacts"
     Write-Host "Service operation authorization TRX: $operationGate"
     Write-Host "Service authorization audit TRX: $serviceAudit"
     Write-Host "The isolated identity_service_qual_* database is retained for inspection."
-    Write-Host "SI-05b1 - ALL GREEN" -ForegroundColor Green
+    Write-Host "SI-FINAL - ALL GREEN" -ForegroundColor Green
 }
 finally {
     Pop-Location
