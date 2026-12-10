@@ -153,3 +153,6 @@ export type {
   IdentityUserRecord,
   IdentityUserStatus,
 } from "./admin-contracts.js";
+
+export type * from "./service-identity-contracts.js";
+export type { IdentityAccessServiceIdentityClient } from "./client/IdentityAccessServiceIdentityClient.js";
