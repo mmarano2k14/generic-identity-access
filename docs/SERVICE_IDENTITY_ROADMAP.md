@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-03c3 ALL GREEN reported by operator. SI-03d1 opaque service token profile/candidate foundation delivered; new build and ordinary test qualification pending. Persistent token issuance, operational rollout and worker admission remain open.
+**Status:** SI-01-HF1 through SI-03d1 ALL GREEN reported by operator. SI-03d2a staged persistent token authority delivered; new native and regression checks pending. Token issuance/validation composition, operational rollout and worker admission remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -114,3 +114,7 @@ The signed assertion verifier, independently pinned inventory, exact routed dire
 ## SI-03c3 acceptance / SI-03d1 opaque service-token profile
 
 Operator reported `SI-03c3 - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-03d1](service-identity/SERVICE_ACCESS_TOKEN_PROFILE.md) adds the server-only opaque token profile, typed metadata eligibility, cryptographic candidate material and admission-bound candidate preparation. Fifty-one ordinary focused cases and full regression execution remain NOT_RUN. SI-03d2 must establish the transactional persistent issuance and validation authority before any usable service access token may be exposed. No schema, public endpoint, human OIDC, production DI, SDK or main-branch change.
+
+## SI-03d1 acceptance / SI-03d2a persistent token authority
+
+Operator reported `SI-03d1 - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-03d2a](service-identity/PERSISTENT_SERVICE_ACCESS_TOKENS.md) adds staged migration 0032, exact consumed-receipt binding, one committed registration per assertion, digest-only storage, current-state lookup and terminal token-specific revocation. Twenty-one new ordinary focused cases and the extended native scenario remain NOT_RUN. SI-03d2b must compose the public-credential lifecycle with trusted server-side issuance and typed online authentication. No production activation, endpoint, human OIDC, SDK or main change.
