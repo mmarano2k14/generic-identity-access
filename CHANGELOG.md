@@ -1,3 +1,13 @@
+# Service Identity — SI-01 (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Introduced immutable non-human service principal reference and registration metadata, with pending-by-default lifecycle status and existing identifier/application/name validation.
+- Kept service identity distinct from the existing human SubjectReference; no new authorization grant, authentication route, service credential, persistence or trusted-context issuance.
+- Added six domain test methods (nine cases); build and tests pending.
+- Recorded the sequential acceptance gates in [Service Identity roadmap](docs/SERVICE_IDENTITY_ROADMAP.md).
+- Isolated on development/service-identity from the verified latest main baseline eafc153. Existing SDK versions, API, RBAC and database contracts remain unchanged. No merge or release.
+
 # Generic Identity 1.5.0 — Administration Integration Qualification
 
 **Date:** 2026-10-07
