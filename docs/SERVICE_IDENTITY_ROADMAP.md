@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-04c2a ALL GREEN reported by operator. SI-04c2b real external RBAC qualification source delivered; actual external/native/regression execution pending. Governed administration, public protocol activation and operational rollout remain open.
+**Status:** SI-01-HF1 through SI-04c2b ALL GREEN reported by operator. SI-05a1 governed service policy assignment administration candidate delivered; new build/real RBAC/native/regression qualification pending. Governed token revocation, transport and SDK integration, operational activation remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -142,3 +142,7 @@ Operator reported `SI-04c1 - ALL GREEN`; detailed TRX/counts not separately supp
 ## SI-04c2a acceptance / SI-04c2b real external RBAC qualification
 
 Operator reported `SI-04c2a - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-04c2b](service-identity/REAL_MULTIPLEXED_RBAC_QUALIFICATION.md) requires explicitly selected compatible RBAC binaries with matching fingerprints, all 17 existing real-engine tests, and the native signed-bearer/real persisted-grant/audit path with the actual adapter. Twelve concurrent concrete decisions and twelve synthetic-projection pattern evaluations extend the scratch qualification. The existing managed-policy concrete capability foreign key is verified; persistent wildcards remain a separate schema/authorization decision, not a claimed feature. New execution NOT_RUN. No production source, migration, SDK, endpoint or main change.
+
+## SI-04c2b acceptance / SI-05a1 governed service assignment administration
+
+Operator reported `SI-04c2b - ALL GREEN` with the real RBAC qualification runner. Detailed final TRX and binary fingerprints were not separately supplied. [SI-05a1](service-identity/GOVERNED_SERVICE_POLICY_ASSIGNMENT_ADMINISTRATION.md) adds dedicated identity-scope human read/write authority, exact assignment operations, bounded native listing and transactionally attributed mutation qualification. Thirty-three new administration cases and seven additional store cases, plus extended native qualification, remain NOT_RUN. SI-05a2 covers governed token revocation; production endpoints, SDK, release qualification and tenant-local delegation remain separate. No schema or historical migration change.
