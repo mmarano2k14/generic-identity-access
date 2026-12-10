@@ -1,3 +1,12 @@
+# Service Identity — SI-03b2a (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-03b1 ALL GREEN; detailed counts not separately supplied.
+- Added internal scoped PostgreSQL service client/key directory using the existing public-key profile, exact foreign keys, local uniqueness, versioned lifecycle, retained terminal states and identifier-only mutation ledger.
+- Added non-embedded SQL review candidate requiring staged 0029, ten ordinary cases and a combined native scratch scenario. New build/native/regression qualification pending.
+- Governed provisioning, global inventory consistency and staged migration promotion remain open. No authentication, token issuance, production DI, operational migration or SDK changes. [Persistent client directory](docs/service-identity/PERSISTENT_CLIENT_DIRECTORY.md).
+
 # Service Identity — SI-03b1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
