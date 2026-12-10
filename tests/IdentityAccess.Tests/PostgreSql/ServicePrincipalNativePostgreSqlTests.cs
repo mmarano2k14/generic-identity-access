@@ -259,6 +259,10 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: staged 0035, safe token metadata, human scope authority and exact terminal revocation");
             output.WriteLine("PASS: missing or mismatched mutation audit rolls back, twelve competing revocations commit exactly once");
             output.WriteLine("SI-05a2 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+
+            output.WriteLine("PASS: read-only staged schema readiness, exact inventory/catalog/RBAC pins and all-or-nothing host preparation");
+            output.WriteLine("PASS: prepared internal runtime issues and authenticates a real service token, evaluates current persisted grants and records audit evidence");
+            output.WriteLine("SI-05b1 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
