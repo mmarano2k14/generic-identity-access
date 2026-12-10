@@ -145,6 +145,40 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.DoesNotContain("identity_access.tenant_memberships", staged.Sql, StringComparison.Ordinal);
         }
 
+        [Theory]
+        [InlineData("route-scope")]
+        [InlineData("route-application")]
+        [InlineData("tenant-scope")]
+        public async Task Listing_rejects_foreign_boundary_before_connection(string variant)
+        {
+            var otherScope = Guid.NewGuid();
+            var route = Route(variant == "route-scope" ? otherScope : Scope,
+                variant == "route-application" ? new ApplicationKey("other-worker") : Application);
+            var tenant = variant == "tenant-scope" ? new TenantReference(otherScope, Tenant.TenantId) : Tenant;
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Store().ListAsync(route, Principal, tenant, Application, 0, 10, TestContext.Current.CancellationToken));
+            Assert.DoesNotContain("Connection must not be opened", error.Message, StringComparison.Ordinal);
+        }
+
+        [Theory]
+        [InlineData(-1, 10)]
+        [InlineData(0, 0)]
+        [InlineData(0, 201)]
+        public async Task Listing_enforces_bounded_page_before_connection(int offset, int limit)
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Store().ListAsync(
+                Route(), Principal, Tenant, Application, offset, limit, TestContext.Current.CancellationToken));
+        }
+
+        [Fact]
+        public async Task Listing_cancellation_precedes_connection()
+        {
+            using var cancelled = new CancellationTokenSource();
+            cancelled.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Store().ListAsync(
+                Route(), Principal, Tenant, Application, 0, 10, cancelled.Token));
+        }
+
         private static PostgreSqlServicePolicyAssignmentStore Store() => new(new MustNotOpenConnectionFactory());
         private static PostgreSqlServiceAssignedCapabilityReader Reader() => new(new MustNotOpenConnectionFactory());
         private static ResolvedDatabaseRoute Route(Guid? scope = null, ApplicationKey? application = null) => new(
