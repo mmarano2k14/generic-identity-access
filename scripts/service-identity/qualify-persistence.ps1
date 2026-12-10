@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [ValidateRange(1, 65535)]
-    [int]$Port = 5432
+    [int]$Port = 5432,
+    [string]$RbacReferenceDirectory = $env:MULTIPLEXED_RBAC_REFERENCE_DIR
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,6 +14,32 @@ if ($LASTEXITCODE -ne 0 -or $branch -ne "development/service-identity") {
     throw "Native qualification requires development/service-identity."
 }
 
+# Mandatory real distribution. Never discover or substitute binaries automatically.
+if ([string]::IsNullOrWhiteSpace($RbacReferenceDirectory)) {
+    $RbacReferenceDirectory = Read-Host "Trusted Multiplexed RBAC net10.0 reference directory (both DLLs)"
+}
+if ([string]::IsNullOrWhiteSpace($RbacReferenceDirectory)) {
+    throw "SI-04c2b requires an explicit trusted RBAC reference directory."
+}
+$reference = (Resolve-Path -LiteralPath $RbacReferenceDirectory.Trim().Trim('"')).Path
+$corePath = Join-Path $reference "Multiplexed.Rbac.Core.dll"
+$abstractionsPath = Join-Path $reference "Multiplexed.Abstractions.dll"
+if (-not (Test-Path -LiteralPath $corePath -PathType Leaf) -or
+    -not (Test-Path -LiteralPath $abstractionsPath -PathType Leaf)) {
+    throw "SI-04c2b requires Multiplexed.Rbac.Core.dll and Multiplexed.Abstractions.dll in the selected directory."
+}
+$corePin = (Get-FileHash -LiteralPath $corePath -Algorithm SHA256).Hash.ToUpperInvariant()
+$abstractionsPin = (Get-FileHash -LiteralPath $abstractionsPath -Algorithm SHA256).Hash.ToUpperInvariant()
+Write-Host "External RBAC core SHA-256: $corePin"
+Write-Host "External RBAC abstractions SHA-256: $abstractionsPin"
+
+function Assert-RbacDistributionUnchanged {
+    if ((Get-FileHash -LiteralPath $corePath -Algorithm SHA256).Hash.ToUpperInvariant() -cne $corePin -or
+        (Get-FileHash -LiteralPath $abstractionsPath -Algorithm SHA256).Hash.ToUpperInvariant() -cne $abstractionsPin) {
+        throw "The selected RBAC binary distribution changed during qualification."
+    }
+}
+
 $credential = Get-Credential -UserName "postgres" -Message "Local PostgreSQL qualification only (127.0.0.1). The account needs CREATEDB and migration privileges in its new database."
 if ($null -eq $credential) { throw "Qualification cancelled." }
 
@@ -20,7 +47,10 @@ $variables = @(
     "IDENTITY_SERVICE_QUALIFICATION",
     "IDENTITY_SERVICE_QUALIFICATION_PG_USER",
     "IDENTITY_SERVICE_QUALIFICATION_PG_PASSWORD",
-    "IDENTITY_SERVICE_QUALIFICATION_PG_PORT"
+    "IDENTITY_SERVICE_QUALIFICATION_PG_PORT",
+    "MULTIPLEXED_RBAC_REFERENCE_DIR",
+    "IDENTITY_SERVICE_QUALIFICATION_RBAC_CORE_SHA256",
+    "IDENTITY_SERVICE_QUALIFICATION_RBAC_ABSTRACTIONS_SHA256"
 )
 $previous = @{}
 foreach ($name in $variables) {
@@ -29,6 +59,7 @@ foreach ($name in $variables) {
 
 $results = Join-Path $root ("artifacts\test-results\service-identity-native-" + [Guid]::NewGuid().ToString("N"))
 $trx = Join-Path $results "service-identity-native.trx"
+$externalTrx = Join-Path $results "multiplexed-rbac-real-engine.trx"
 
 Push-Location $root
 try {
@@ -37,8 +68,25 @@ try {
     [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_PASSWORD", $credential.GetNetworkCredential().Password, "Process")
     [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_PORT", $Port.ToString(), "Process")
 
+    [Environment]::SetEnvironmentVariable("MULTIPLEXED_RBAC_REFERENCE_DIR", $reference, "Process")
+    [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_RBAC_CORE_SHA256", $corePin, "Process")
+    [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_RBAC_ABSTRACTIONS_SHA256", $abstractionsPin, "Process")
+
+    & (Join-Path $root "scripts\verify-authorization-source-consistency.ps1")
+    Assert-RbacDistributionUnchanged
+    dotnet test tests/IdentityAccess.Rbac.MultiplexedIntegrationTests/IdentityAccess.Rbac.MultiplexedIntegrationTests.csproj -c Release --filter "FullyQualifiedName~IdentityAccess.Rbac.MultiplexedIntegrationTests.MultiplexedWildcardIntegrationTests." --logger "console;verbosity=detailed" --logger "trx;LogFileName=multiplexed-rbac-real-engine.trx" --results-directory $results
+    if ($LASTEXITCODE -ne 0) { throw "SI-04c2b REAL EXTERNAL RBAC TESTS FAILED" }
+    if (-not (Test-Path -LiteralPath $externalTrx)) { throw "External RBAC TRX missing." }
+    [xml]$externalReport = Get-Content -LiteralPath $externalTrx -Raw
+    $externalCases = @($externalReport.SelectNodes("//*[local-name()='UnitTestResult']"))
+    if ($externalCases.Count -ne 17) { throw "Expected exactly 17 external RBAC cases, got $($externalCases.Count)." }
+    foreach ($case in $externalCases) {
+        if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-04c2b external RBAC case not passed." }
+    }
+    Assert-RbacDistributionUnchanged
+
     dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-restore -p:ServiceIdentityNativeQualification=true --filter "FullyQualifiedName~ServicePrincipalNativePostgreSqlTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=service-identity-native.trx" --results-directory $results
-    if ($LASTEXITCODE -ne 0) { throw "SI-04c2a NATIVE POSTGRESQL FAILED" }
+    if ($LASTEXITCODE -ne 0) { throw "SI-04c2b NATIVE POSTGRESQL FAILED" }
 
     if (-not (Test-Path -LiteralPath $trx)) { throw "Native TRX result missing." }
     [xml]$report = Get-Content -LiteralPath $trx -Raw
@@ -48,6 +96,7 @@ try {
         $executed[0].GetAttribute("testName") -notlike "*FreshDatabaseQualifiesServiceDirectory*") {
         throw "Native qualification did not produce exactly one passed scenario."
     }
+    Assert-RbacDistributionUnchanged
 }
 finally {
     foreach ($name in $variables) {
@@ -142,6 +191,8 @@ try {
     dotnet test IdentityAccess.sln -c Release --no-build --no-restore
     if ($LASTEXITCODE -ne 0) { throw "ORDINARY REGRESSION TESTS FAILED" }
 
+    Assert-RbacDistributionUnchanged
+    Write-Host "External RBAC TRX: $externalTrx"
     Write-Host "Native TRX: $trx"
     Write-Host "Replay contract TRX: $focused"
     Write-Host "Authentication composition TRX: $authentication"
@@ -151,7 +202,7 @@ try {
     Write-Host "Service operation authorization TRX: $operationGate"
     Write-Host "Service authorization audit TRX: $serviceAudit"
     Write-Host "The isolated identity_service_qual_* database is retained for inspection."
-    Write-Host "SI-04c2a - ALL GREEN" -ForegroundColor Green
+    Write-Host "SI-04c2b - ALL GREEN" -ForegroundColor Green
 }
 finally {
     Pop-Location
