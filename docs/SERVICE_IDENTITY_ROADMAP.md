@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-03a ALL GREEN reported by operator. SI-03b1 placement/key/lifecycle foundation delivered; build/tests pending. Persistent client/key registration, authentication, production rollout and worker admission remain open.
+**Status:** SI-01-HF1 through SI-03b1 ALL GREEN reported by operator. SI-03b2a persistent client/key directory and native scenario delivered; execution pending. Governed provisioning, authentication, production rollout and worker admission remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -86,3 +86,7 @@ The operator reported `SI-02 FINAL - ALL GREEN`. Accept isolated staged 0029 mig
 ## SI-03a acceptance / SI-03b1 placement and keys
 
 Operator reported `SI-03a - ALL GREEN`. SI-03b1 adds 46 cases and the trusted issuer-wide placement inventory candidate, exact multi-database route lookup, platform RSA canonical public-key validation and terminal lifecycle rules. Build/regression qualification remains pending. [Confidential client placement and keys](service-identity/CONFIDENTIAL_CLIENT_PLACEMENT_AND_KEYS.md). SI-03b2 persistence and governed provisioning remain open; global uniqueness across deployment instances is not established by a single inventory snapshot. No operational migration, grants, client assertion validation, token issuance or production registration. No SDK release or merge.
+
+## SI-03b1 acceptance / SI-03b2a candidate
+
+Operator reported `SI-03b1 - ALL GREEN`. SI-03b2a implements the internal service client/key store, exact relational coordinates, public-key validation and readback, local uniqueness, lifecycle/version/retention guards and identifier-only transactional audit in a non-embedded SQL review candidate. Ten ordinary cases and an extended native scenario delivered; qualification pending. [Persistent client directory](service-identity/PERSISTENT_CLIENT_DIRECTORY.md). SI-03b2b coordinated issuer inventory, governed provisioning and migration promotion remain open. No global database uniqueness claim, no service authentication or production registration, no operational migration, SDK release or merge.
