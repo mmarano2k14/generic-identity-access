@@ -369,6 +369,8 @@ namespace IdentityAccess.Tests.Authorization
                 _ => ServiceAuthorizationAuditDecision.Denied
             }, entry.Decision);
             Assert.Equal((int)result.Decision, (int)entry.Decision);
+            if (variant == "allowed")
+                Assert.Equal(entry.EventId, Assert.IsType<ServiceOperationAdmission>(result.Admission).AuditEventId);
             if (variant == "unknown-operation")
             {
                 Assert.Null(entry.Operation);
