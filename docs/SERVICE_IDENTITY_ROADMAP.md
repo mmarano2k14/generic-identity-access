@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 ALL GREEN reported by operator. SI-02a internal persistent-directory source and non-embedded schema candidate delivered; tests/build/native qualification pending. No service authentication, administrative endpoint, credential issuance, grant or worker admission is enabled.  
+**Status:** SI-01-HF1 ALL GREEN reported by operator. SI-02a ALL GREEN reported by operator. SI-02b opt-in native PostgreSQL qualification harness delivered; native build and execution pending. No service authentication, administrative endpoint, credential issuance, grant or worker admission is enabled.  
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -53,4 +53,8 @@ The operator reported a successful Release build and 9/9 focused ServicePrincipa
 
 ## SI-01-HF1 acceptance / SI-02a candidate
 
-The operator reported `SI-01-HF1 - ALL GREEN` after the prescribed full build/regression rerun. The final test counts were not separately supplied. SI-01 source qualification is accepted. The new [persistent service directory candidate](service-identity/PERSISTENT_SERVICE_DIRECTORY.md) adds scoped PostgreSQL storage, strict lifecycle transitions, optimistic concurrency and a review-only SQL candidate with the existing transactional mutation ledger. New tests and build NOT_RUN. The schema is not embedded or applied; the store is not registered in production composition. SI-02b native isolated qualification and migration promotion and SI-02c trusted administration remain OPEN. No existing human authentication, SDK version or permission changes.
+The operator reported `SI-01-HF1 - ALL GREEN` after the prescribed full build/regression rerun. The final test counts were not separately supplied. SI-01 source qualification is accepted. The new [persistent service directory candidate](service-identity/PERSISTENT_SERVICE_DIRECTORY.md) adds scoped PostgreSQL storage, strict lifecycle transitions, optimistic concurrency and a review-only SQL candidate with the existing transactional mutation ledger. At publication, new tests and build were NOT_RUN. The schema is not embedded or applied; the store is not registered in production composition. SI-02b native isolated qualification and migration promotion and SI-02c trusted administration remain OPEN. No existing human authentication, SDK version or permission changes.
+
+## SI-02a acceptance / SI-02b native qualification candidate
+
+The operator reported `SI-02a - ALL GREEN` after the prescribed focused and full regression runs. Final test counts were not separately supplied. SI-02a source qualification is accepted. SI-02b adds a deliberately opt-in native PostgreSQL scenario and a guarded PowerShell runner that creates a new local scratch database, applies existing embedded migrations and the non-embedded service-directory candidate only there, checks native persistence, logical scope/application isolation, concurrent compare-and-set, lifecycle enforcement and transactional audit rollback. The runner checks a fresh TRX and restores the ordinary build before full regression. The native scenario remains NOT_RUN until actual operator evidence is supplied. Migration promotion and SI-02c trusted administration remain OPEN. See [persistent service directory](service-identity/PERSISTENT_SERVICE_DIRECTORY.md).
