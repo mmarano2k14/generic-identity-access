@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDir, "../..");
-const outputDirectory = path.join(root, "artifacts", "shared-identity-release");
+const outputDirectory = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, "artifacts", "shared-identity-release");
 const builder = path.join(root, "scripts", "shared-identity", "build-local-consumer-packages.mjs");
 const sourceContractsManifest = JSON.parse(readFileSync(path.join(root, "packages", "contracts", "package.json"), "utf8"));
 const releaseVersion = sourceContractsManifest.version;
