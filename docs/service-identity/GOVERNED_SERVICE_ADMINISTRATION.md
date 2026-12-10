@@ -1,8 +1,8 @@
-# SI-02c1 — Governed service administration admission
+# SI-02c — Governed service administration
 
 **Date:** 2026-12-10  
-**Status:** SI-02b ALL GREEN reported by operator after HF1. SI-02c1 source candidate published; new tests/build NOT_RUN.  
-**Scope:** internal server-side admission gate, not a live administration endpoint.
+**Status:** SI-02c1 ALL GREEN reported by operator. SI-02c2a route-bound directory operations source delivered; new build/tests/native administration qualification NOT_RUN.  
+**Scope:** internal server-side admission and operation composition, not a live administration endpoint.
 
 ## Separation of responsibilities
 
@@ -47,3 +47,15 @@ dotnet test IdentityAccess.sln -c Release --no-build --no-restore
 ```
 
 No changes to main, operational databases, historical migrations or existing SDK versions.
+
+## SI-02c1 acceptance / SI-02c2a route-bound operations
+
+Operator reported `SI-02c1 - ALL GREEN` after the focused and full solution verification. Final counts were not separately supplied. The admission source gate is accepted.
+
+SI-02c2a adds IRouteBoundIdentityScopeAuthorizationService and implements it in the existing IdentityScopeAuthorizationService. The ordinary AuthorizeAsync entry point still resolves its own route and delegates to the same evaluator. The operation-bound entry point accepts only the trusted server-resolved placement snapshot, validates its logical scope/application/data-set coordinates and passes that exact instance to the existing grant reader. No new wildcard evaluation, grant projection semantics, policy-version semantics, or external RBAC adapter is introduced. The route-bound contract must never receive HTTP/request-provided physical routing information.
+
+The internal ServicePrincipalAdministrationOperations composes Get, List, Register and Transition with the guard. Each invocation resolves authentication and admission anew. Catalog validation, grant projection and the actual directory call use the same immutable ResolvedDatabaseRoute instance. Registration generates a new principal ID on the server and derives identity scope/application from that route; the directory creates Pending metadata. The guard does not expose a reusable admitted route or a cached positive authorization receipt. Exact read/write capabilities are checked separately. Mutations are refused when the audit Activity is missing; validated human actor/session tags are applied before storage. Cancellation and native concurrency/storage failures are not converted into successful or denied authorization results. An allowed Get with no record is distinct from refused access.
+
+The eight new behavior cases exercise registration with actor projection and exact route object identity, per-invocation read/write authorization, deny/unavailable with no directory calls, missing audit context, concurrency failure propagation, actual existing RBAC evaluator composition with a capturing grant reader and adapter, and refusal of a mismatched logical route. The previous 19 admission cases now exercise the route-bound contract. No new endpoint, production DI registration or migration application is introduced. The test doubles do not establish real PostgreSQL actor propagation or external adapter integration.
+
+**Remaining SI-02c2b:** qualify the composed administration path against an isolated real PostgreSQL directory, registered manifest and existing grants, including audit actor readback and rollback. Review native routing consistency/production composition and promote the additive migration only after the schema compatibility gate. The shared operational database and older binary remain untouched. Each operation pins placement for its duration; this does not atomically prevent route/credential/grant revocation after evaluation or provide a distributed transaction. Do not reuse a route snapshot as permission, or claim service authentication is implemented. SI-03 remains gated on this work.
