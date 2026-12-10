@@ -1,3 +1,13 @@
+# Service Identity — SI-05a1 (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-04c2b ALL GREEN; final TRX and binary fingerprints not separately supplied.
+- Added dedicated identity-scope human administration capability for service policy assignments, exact reads, bounded retained listings, pending registration and versioned lifecycle transitions on the trusted route.
+- Reused the current scope authorization guard, real RBAC and transactional human mutation ledger. No tenant-local delegation, service self-administration or implicit activation.
+- Added 33 focused administration cases and seven listing store cases; extended the native scenario with real RBAC, human context fixture, grant revocation and exact mutation audit. New execution NOT_RUN.
+- No migration, existing human OIDC, production endpoint/DI, SDK or main change. [Governed assignment administration](docs/service-identity/GOVERNED_SERVICE_POLICY_ASSIGNMENT_ADMINISTRATION.md).
+
 # Service Identity — SI-04c2b (development qualification candidate, unreleased)
 
 **Date:** 2026-12-10
