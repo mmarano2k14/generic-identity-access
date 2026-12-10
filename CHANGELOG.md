@@ -1,3 +1,13 @@
+# Service Identity — SI-03d1 (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-03c3 ALL GREEN; detailed TRX/counts not separately supplied.
+- Added isolated service access-token profile, typed non-human registration metadata, active-state and exact-version eligibility, and opaque random credential material with a full-bearer SHA-256 digest.
+- Added admission-bound in-memory candidate preparation with separate audience, bounded lifetime and key expiry cap. A candidate is not issued or usable as authentication.
+- Added 51 focused ordinary cases and a TRX-gated local runner; new build and regression execution NOT_RUN. SI-03d2 must add atomic durable issuance, receipt binding, revocation and full online validation.
+- No migration, human OIDC, public endpoint, production DI, SDK or main change. [Service access-token profile](docs/service-identity/SERVICE_ACCESS_TOKEN_PROFILE.md).
+
 # Service Identity — SI-03c3 (development candidate, unreleased)
 
 **Date:** 2026-12-10
