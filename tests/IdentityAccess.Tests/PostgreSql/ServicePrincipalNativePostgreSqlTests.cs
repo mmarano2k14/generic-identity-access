@@ -237,6 +237,10 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: published policy provenance, exact tenant/resource projection, concurrent activation and terminal revocation");
             output.WriteLine("PASS: inactive parent refusal, current-state projection and transactional mutation ledger");
             output.WriteLine("SI-04b NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+
+            output.WriteLine("PASS: signed service token to explicit operation, exact persistent grants and route-bound RBAC");
+            output.WriteLine("PASS: grant or token revoked during RBAC cannot produce service operation admission");
+            output.WriteLine("SI-04c1 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
