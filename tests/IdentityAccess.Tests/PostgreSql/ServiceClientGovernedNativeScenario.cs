@@ -74,12 +74,15 @@ namespace IdentityAccess.Tests.PostgreSql
                     new ServicePrincipalQualificationExactRbacAdapter()),
                 routes, catalog, new AdministrationAuthorizationOptions("example-project", "example-namespace"),
                 registered.Reference, fingerprint, TimeProvider.System);
-            var inventory = new ConfiguredServiceClientPlacementRegistry(new[] { placement },
-                new ConfiguredAuthenticationClientRegistry(new[]
-                {
-                    new AuthenticationClientRegistration("fixture-admin-client", application, "local-session",
-                        new[] { "https://fixture.example.test/callback" })
-                }));
+            const string issuer = "https://identity.example.test";
+            var humans = new ConfiguredAuthenticationClientRegistry(new[]
+            {
+                new AuthenticationClientRegistration("fixture-admin-client", application, "local-session",
+                    new[] { "https://fixture.example.test/callback" })
+            });
+            // Synthetic publication pin for this isolated fixture only.
+            var initialInventory = ServiceClientInventorySnapshot.Create(issuer, 1, new[] { placement });
+            var inventory = initialInventory.CreatePinnedRegistry(issuer, 1, initialInventory.Sha256, humans);
             var operations = new ServiceClientAdministrationOperations(guard, inventory, principalStore, directory, validator);
 
             DefaultHttpContext Request()
@@ -226,6 +229,35 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Equal(AdministrationAccessDecision.Allowed, current.Access.Decision);
             Assert.NotNull(current.Value);
             Assert.Equal(ServiceClientStatus.Retired, current.Value.Value.Status);
+
+            // A successor inventory preserves the retired reservation; two independently built
+            // snapshots must agree on the accepted pin, not derive authority from inventory alone.
+            var additional = new ServiceClientPlacement(Guid.NewGuid(), reference, application);
+            var accepted = ServiceClientInventorySnapshot.Create(issuer, 2,
+                new[] { placement, additional }, initialInventory);
+            var reconstructed = ServiceClientInventorySnapshot.Create(issuer, 2,
+                new[] { additional, placement }, initialInventory);
+            Assert.Equal(accepted.Sha256, reconstructed.Sha256);
+            Assert.Throws<InvalidOperationException>(() =>
+                initialInventory.CreatePinnedRegistry(issuer, 2, accepted.Sha256, humans));
+            var nextInventory = reconstructed.CreatePinnedRegistry(issuer, 2, accepted.Sha256, humans);
+            var located = await new ServiceClientRouteLocator(nextInventory, routes)
+                .LocateAsync(placement.ClientId, token);
+            Assert.True(located.HasValue);
+            Assert.Equal(placement, located.GetValueOrDefault().Placement);
+            Assert.Same(route, located.GetValueOrDefault().Route);
+            var nextOperations = new ServiceClientAdministrationOperations(guard, nextInventory,
+                principalStore, directory, validator);
+            var retained = await nextOperations.GetClientAsync(Request(), placement.ClientId, token);
+            Assert.Equal(AdministrationAccessDecision.Allowed, retained.Access.Decision);
+            Assert.NotNull(retained.Value);
+            Assert.Equal(ServiceClientStatus.Retired, retained.Value.Value.Status);
+            Assert.Equal(current.Value.Version, retained.Value.Version);
+            var principalState = await principalStore.GetAsync(route, reference, token);
+            Assert.NotNull(principalState);
+            Assert.False(ServiceClientCredentialEligibility.IsEligible(principalState.Value,
+                retained.Value.Value, read.Value.Value, start));
+            Assert.Null(await directory.GetClientAsync(route, additional, token));
 
             await using var audit = (NpgsqlConnection)await factory.OpenAsync(route, token);
             await using var ledger = new NpgsqlCommand("""
