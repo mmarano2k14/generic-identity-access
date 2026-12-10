@@ -32,8 +32,7 @@ namespace IdentityAccess.Api.Security
                 {
                     var placement = FindPlacement(route, clientId);
                     if (placement is null) return null;
-                    var key = await directory.GetKeyAsync(route, placement, keyId, token).ConfigureAwait(false);
-                    return key?.Record;
+                    return await ReadKeyAsync(route, placement, keyId, token).ConfigureAwait(false);
                 }, cancellationToken);
 
         public ValueTask<(AdministrationAccessResult Access, VersionedRecord<ServiceClientRegistration>? Value)> RegisterClientAsync(
@@ -112,9 +111,9 @@ namespace IdentityAccess.Api.Security
                             return null;
                     }
 
-                    var key = await directory.GetKeyAsync(route, placement, keyId, token).ConfigureAwait(false);
+                    var key = await ReadKeyAsync(route, placement, keyId, token).ConfigureAwait(false);
                     if (key is null) return null;
-                    var observed = key.Value.Record.Value;
+                    var observed = key.Value;
                     var version = await directory.TransitionKeyAsync(route, placement, keyId, expectedStatus,
                         nextStatus, expectedVersion, token).ConfigureAwait(false);
                     var registration = new ServiceClientKeyRegistration(placement.RegistrationId, placement.Principal,
@@ -149,6 +148,18 @@ namespace IdentityAccess.Api.Security
                 client.Value.Principal != placement.Principal || client.Value.Application != placement.Application))
                 throw new InvalidOperationException("Service client directory provenance mismatch.");
             return client;
+        }
+
+        private async Task<VersionedRecord<ServiceClientKeyRegistration>?> ReadKeyAsync(ResolvedDatabaseRoute route,
+            ServiceClientPlacement placement, Guid keyId, CancellationToken token)
+        {
+            var key = await directory.GetKeyAsync(route, placement, keyId, token).ConfigureAwait(false);
+            if (key is null) return null;
+            var record = key.Value.Record;
+            if (record.Value.KeyId != keyId || record.Value.ClientRegistrationId != placement.RegistrationId ||
+                record.Value.Principal != placement.Principal || record.Value.Application != placement.Application)
+                throw new InvalidOperationException("Service client key directory provenance mismatch.");
+            return record;
         }
 
         private static async ValueTask<(AdministrationAccessResult Access, T? Value)> RequireMutationTargetAsync<T>(
