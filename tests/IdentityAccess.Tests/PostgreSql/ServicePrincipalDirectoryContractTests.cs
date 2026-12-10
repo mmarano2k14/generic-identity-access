@@ -1,5 +1,6 @@
 using IdentityAccess.Application.Routing;
 using IdentityAccess.Domain;
+using IdentityAccess.Infrastructure.PostgreSql;
 using IdentityAccess.Infrastructure.PostgreSql.Directory;
 
 namespace IdentityAccess.Tests.PostgreSql
@@ -80,11 +81,15 @@ namespace IdentityAccess.Tests.PostgreSql
         }
 
         [Fact]
-        public void CandidateSchemaIsNotEmbeddedAndRetainsIdentityAndMutationLedgerContracts()
+        public void StagedSchemaIsOutsideOrdinaryMigrationsAndRetainsIdentityAndMutationLedgerContracts()
         {
-            var assembly = typeof(PostgreSqlServicePrincipalDirectoryStore).Assembly;
-            Assert.DoesNotContain(assembly.GetManifestResourceNames(), name =>
-                name.Contains("service_principals", StringComparison.OrdinalIgnoreCase));
+            var ordinary = PostgreSqlSchemaMigrator.LoadMigrations();
+            Assert.DoesNotContain(ordinary, migration => migration.Version == 29 ||
+                migration.Name.Contains("service_principals", StringComparison.OrdinalIgnoreCase));
+
+            var staged = PostgreSqlSchemaMigrator.LoadStagedServiceIdentityMigration();
+            Assert.Equal(29, staged.Version);
+            Assert.Equal("0029_service_principals.sql", staged.Name);
 
             var root = new DirectoryInfo(AppContext.BaseDirectory);
             while (root is not null && !File.Exists(Path.Combine(root.FullName, "IdentityAccess.sln")))
@@ -92,6 +97,9 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.NotNull(root);
             var sql = File.ReadAllText(Path.Combine(root.FullName, "docs", "service-identity",
                 "service_principals.candidate.sql")).ReplaceLineEndings("\n");
+
+            Assert.Equal(sql, staged.Sql.ReplaceLineEndings("\n"));
+            Assert.Equal(MigrationChecksum.Compute(sql), staged.Checksum);
 
             Assert.Contains("PRIMARY KEY (identity_scope_id, service_principal_id)", sql, StringComparison.Ordinal);
             Assert.Contains("row_version bigint NOT NULL DEFAULT 1", sql, StringComparison.Ordinal);
@@ -101,6 +109,16 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Contains("EXECUTE FUNCTION identity_access.capture_security_mutation(", sql, StringComparison.Ordinal);
             Assert.DoesNotContain("identity_access.users", sql, StringComparison.Ordinal);
             Assert.DoesNotContain("identity_access.user_sessions", sql, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void OrdinaryMigrationHistoryRemainsAtBaselineAndPromotionIsAppendOnly()
+        {
+            var ordinary = PostgreSqlSchemaMigrator.LoadMigrations();
+            Assert.Equal(Enumerable.Range(1, 28).ToArray(), ordinary.Select(migration => migration.Version).ToArray());
+            var staged = PostgreSqlSchemaMigrator.LoadStagedServiceIdentityMigration();
+            Assert.Equal(ordinary.Max(migration => migration.Version) + 1, staged.Version);
+            Assert.Equal(64, staged.Checksum.Length);
         }
 
         private static ResolvedDatabaseRoute Route(Guid scope) => new(
