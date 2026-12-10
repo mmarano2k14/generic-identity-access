@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-03d2a ALL GREEN reported by operator. SI-03d2b trusted token issuance and online authentication candidate delivered; new native and regression qualification pending. Service authorization, protocol activation and operational rollout remain open.
+**Status:** SI-01-HF1 through SI-03d2b ALL GREEN reported by operator. SI-04a service assignment and RBAC projection foundation candidate delivered; build and regression qualification pending. Persistent service grants, authenticated authorization composition and operational activation remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -122,3 +122,7 @@ Operator reported `SI-03d1 - ALL GREEN`; detailed TRX/counts not separately supp
 ## SI-03d2a acceptance / SI-03d2b trusted token composition
 
 Operator reported `SI-03d2a - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-03d2b](service-identity/TRUSTED_SERVICE_TOKEN_AUTHENTICATION.md) composes fresh signed admission, atomic durable issuance, exact current readback and online bearer authentication with a typed service-only context. Forty-three new focused cases and extended native qualification remain NOT_RUN. SI-04 service RBAC follows after qualification. No migration SQL, human OIDC, production DI, public endpoint, SDK or main change.
+
+## SI-03d2b acceptance / SI-04a service authorization foundation
+
+Operator reported `SI-03d2b - ALL GREEN` after correcting the focused filter in commit 1fbb2ac8. Detailed final TRX/counts not separately supplied. [SI-04a](service-identity/SERVICE_AUTHORIZATION_FOUNDATION.md) adds explicit service-policy assignment, published grant provenance and isolated route-bound evaluation reusing the existing TRN compiler and RBAC adapter. Fifty-one focused cases and ordinary regression remain NOT_RUN. SI-04b adds persistent lifecycle and projection; SI-04c binds fresh typed service identity and trusted service-eligible operations. No schema, human OIDC, endpoint, production DI, SDK or main change.
