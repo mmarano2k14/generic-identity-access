@@ -1,7 +1,7 @@
 # SI-03b1 — Confidential client placement and public-key foundation
 
 **Date:** 2026-12-10
-**Status:** SI-03b1 and SI-03b2a ALL GREEN reported by operator. SI-03b2b1 governed reserved-placement operations delivered; qualification pending.
+**Status:** SI-03b1 through SI-03b2b1 ALL GREEN reported by operator. SI-03b2b2 pinned inventory publication validation and staged migration candidate delivered; qualification pending.
 **Scope:** server-side placement and public verification-key validation. No client authentication, persistent credential registration, token issuance or production activation.
 
 ## Trusted placement without a mandatory global database
@@ -51,3 +51,7 @@ Operator reported `SI-03b1 - ALL GREEN` after the focused and full regression se
 ## SI-03b2a acceptance / SI-03b2b1 candidate
 
 The native persistent-directory qualification was reported ALL GREEN. The new [governed provisioning](GOVERNED_CLIENT_PROVISIONING.md) operates only on pre-reserved immutable placements in the existing registry. The physical database remains resolved by the admitted route. A coordinated authoritative inventory publication, retirement/tombstone and multi-instance consistency contract remains to be qualified. No production configuration or credential issuance changes.
+
+## SI-03b2b2 inventory pin
+
+The immutable registry now has a candidate release-pinned publication path through ServiceClientInventorySnapshot: exact issuer, sequential revision, predecessor fingerprint, canonical inventory digest and retention of all previous reservations. Independent constructions can be checked against a shared trusted pin; this does not distribute the pin or establish real-time freshness across deployed instances. The operator's deployment authority must coordinate the accepted history, pin and route configuration. See [inventory and migration](CLIENT_INVENTORY_AND_MIGRATION.md).
