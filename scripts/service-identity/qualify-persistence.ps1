@@ -38,7 +38,7 @@ try {
     [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_PORT", $Port.ToString(), "Process")
 
     dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-restore -p:ServiceIdentityNativeQualification=true --filter "FullyQualifiedName~ServicePrincipalNativePostgreSqlTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=service-identity-native.trx" --results-directory $results
-    if ($LASTEXITCODE -ne 0) { throw "SI-03c2 NATIVE POSTGRESQL FAILED" }
+    if ($LASTEXITCODE -ne 0) { throw "SI-03c3 NATIVE POSTGRESQL FAILED" }
 
     if (-not (Test-Path -LiteralPath $trx)) { throw "Native TRX result missing." }
     [xml]$report = Get-Content -LiteralPath $trx -Raw
@@ -64,13 +64,24 @@ try {
 
     $focused = Join-Path $results "service-identity-replay.trx"
     dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~ServiceAssertionReplayContractTests" --logger "trx;LogFileName=service-identity-replay.trx" --results-directory $results
-    if ($LASTEXITCODE -ne 0) { throw "SI-03c2 REPLAY CONTRACT TESTS FAILED" }
+    if ($LASTEXITCODE -ne 0) { throw "SI-03c3 REPLAY CONTRACT TESTS FAILED" }
     if (-not (Test-Path -LiteralPath $focused)) { throw "Replay contract TRX missing." }
     [xml]$focusedReport = Get-Content -LiteralPath $focused -Raw
     $focusedCases = @($focusedReport.SelectNodes("//*[local-name()='UnitTestResult']"))
-    if ($focusedCases.Count -ne 15) { throw "Expected exactly 15 replay contract cases, got $($focusedCases.Count)." }
+    if ($focusedCases.Count -ne 19) { throw "Expected exactly 19 replay contract cases, got $($focusedCases.Count)." }
     foreach ($case in $focusedCases) {
-        if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-03c2 replay contract case not passed." }
+        if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-03c3 replay contract case not passed." }
+    }
+
+    $authentication = Join-Path $results "service-identity-authentication.trx"
+    dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~ServiceClientAuthenticationServiceTests" --logger "trx;LogFileName=service-identity-authentication.trx" --results-directory $results
+    if ($LASTEXITCODE -ne 0) { throw "SI-03c3 AUTHENTICATION COMPOSITION TESTS FAILED" }
+    if (-not (Test-Path -LiteralPath $authentication)) { throw "Authentication composition TRX missing." }
+    [xml]$authenticationReport = Get-Content -LiteralPath $authentication -Raw
+    $authenticationCases = @($authenticationReport.SelectNodes("//*[local-name()='UnitTestResult']"))
+    if ($authenticationCases.Count -ne 32) { throw "Expected exactly 32 authentication composition cases, got $($authenticationCases.Count)." }
+    foreach ($case in $authenticationCases) {
+        if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-03c3 authentication composition case not passed." }
     }
 
     dotnet test IdentityAccess.sln -c Release --no-build --no-restore
@@ -78,8 +89,9 @@ try {
 
     Write-Host "Native TRX: $trx"
     Write-Host "Replay contract TRX: $focused"
+    Write-Host "Authentication composition TRX: $authentication"
     Write-Host "The isolated identity_service_qual_* database is retained for inspection."
-    Write-Host "SI-03c2 - ALL GREEN" -ForegroundColor Green
+    Write-Host "SI-03c3 - ALL GREEN" -ForegroundColor Green
 }
 finally {
     Pop-Location
