@@ -38,6 +38,10 @@ namespace IdentityAccess.Tests.PostgreSql
                     (string?)await version.ExecuteScalarAsync(token));
             }
 
+            // Use distinct logical coordinates from earlier scenarios on the same scratch database.
+            route = new ResolvedDatabaseRoute(new DatabaseRouteRequest(new ApplicationKey("assignment-worker"),
+                Guid.NewGuid()), route.DestinationKey, route.ConnectionSecretReference,
+                route.ConfigurationRevision, route.RouteVersion);
             var scope = route.Request.IdentityScopeId;
             var app = route.Request.Application;
             var principal = new ServicePrincipalReference(scope, Guid.NewGuid());
@@ -187,10 +191,17 @@ namespace IdentityAccess.Tests.PostgreSql
             await policies.UpdateAsync(route, new ManagedPolicy(policy, policyKey, "Fixture policy"), 2, token);
             Assert.Single(await Grants());
 
+            var awaitingActivation = Assignment(otherResource);
+            Assert.Equal(1L, await storeA.CreateAsync(route, awaitingActivation, token));
             await principals.TransitionAsync(route, principal, ServicePrincipalStatus.Active,
                 ServicePrincipalStatus.Suspended, 2, token);
             Assert.Empty(await Grants());
             Assert.Empty(await Grants(resource));
+            var inactive = await Assert.ThrowsAsync<PostgresException>(() => storeA.TransitionAsync(route,
+                awaitingActivation, ServicePolicyAssignmentStatus.Pending, ServicePolicyAssignmentStatus.Active, 1, token));
+            Assert.Equal("23514", inactive.SqlState);
+            Assert.Equal(2L, await storeA.TransitionAsync(route, awaitingActivation, ServicePolicyAssignmentStatus.Pending,
+                ServicePolicyAssignmentStatus.Revoked, 1, token));
             var revocation = await Task.WhenAll(
                 TransitionAsync(storeA, tenantAssignment, ServicePolicyAssignmentStatus.Active, ServicePolicyAssignmentStatus.Revoked, 2),
                 TransitionAsync(storeB, tenantAssignment, ServicePolicyAssignmentStatus.Active, ServicePolicyAssignmentStatus.Revoked, 2));
