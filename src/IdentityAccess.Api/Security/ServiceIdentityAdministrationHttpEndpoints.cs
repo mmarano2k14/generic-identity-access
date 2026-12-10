@@ -230,7 +230,10 @@ namespace IdentityAccess.Api.Security
             if (!authorization.StartsWith(sessionPrefix, StringComparison.Ordinal))
                 return false;
             var session = authorization[sessionPrefix.Length..];
-            return session.Length > 0 && !session.Any(char.IsWhiteSpace);
+            return session.Length > 0 && !session.Any(char.IsWhiteSpace) &&
+                !session.StartsWith("sat1_", StringComparison.OrdinalIgnoreCase) &&
+                request.Headers["X-Identity-Access-Client"].Count == 1 &&
+                request.Headers["X-Identity-Access-Session"].Count == 1;
         }
 
         private static async Task<IResult> CompleteAsync<T>(
