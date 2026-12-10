@@ -1,7 +1,7 @@
 # SI-02b — Persistent service directory and native qualification
 
 **Date:** 2026-12-10  
-**Status:** SI-02a and SI-02b ALL GREEN reported by operator, including the corrected HF1 qualification. Schema candidate remains non-embedded; migration promotion and trusted administration composition are open.  
+**Status:** SI-02a, SI-02b and SI-02c2b ALL GREEN reported by operator. SQL staged as 0029 outside ordinary discovery; explicit final migration qualification pending.
 **Predecessor:** SI-01-HF1 and SI-02a local ALL GREEN reported by operator.
 
 ## Boundaries
@@ -78,3 +78,7 @@ Operator reported `SI-02b - ALL GREEN` after the corrected HF1 qualification scr
 ## SI-02c2b extended native qualification
 
 The same opt-in native test and scratch database creation now also exercise governed directory administration with the actual PostgreSQL catalog, grant reader, directory repository and pooled audit propagation. The earlier persistence, concurrency, retention and rollback checks remain unchanged. The final wrapper label is SI-02c2b - ALL GREEN. See [governed administration](GOVERNED_SERVICE_ADMINISTRATION.md) for exact fixture limitations and assertions. Extended scenario/native compilation and full regression rerun are pending. No embedded migration promotion or production configuration change.
+
+## Final staged migration gate
+
+SI-02c2b ALL GREEN was reported by the operator. The SQL candidate remains immutable evidence, and its exact contents now exist as staged migration 0029 in a separate embedded resource namespace outside ordinary migration discovery. The qualification migrator explicitly applies version 29 after the baseline, verifies historical metadata, repeat application, old-version-set refusal and preservation of a human record, and reruns all directory and governed administration scenarios. The wrapper's final label is SI-02 FINAL - ALL GREEN. See [migration promotion and compatibility](MIGRATION_PROMOTION_AND_COMPATIBILITY.md). Production DI, ordinary migration discovery and operational databases remain unchanged.
