@@ -29,7 +29,7 @@ namespace IdentityAccess.Api.Security
                 throw new ArgumentException("A canonical security manifest fingerprint is required.", nameof(manifestSha256));
 
             // This gate is not a bridge into human identity administration.
-            if (capability.Resource == "identity-access")
+            if (capability.Resource == IdentityAccessAdministrationCapabilities.Resource)
                 throw new ArgumentException("Identity administration capabilities are not service-eligible.", nameof(capability));
 
             Model = model;
