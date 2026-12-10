@@ -197,6 +197,11 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: registered manifest, current native grants, governed operations and revocation");
             output.WriteLine("PASS: exact human actor/session/correlation audit readback; rejected mutations leave no service ledger effects");
             output.WriteLine("SI-02 FINAL NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+
+            var clientDirectoryChecksum = await ServiceClientDirectoryNativeScenario.RunAsync(factory, routeA, token);
+            output.WriteLine("Client directory candidate SHA-256 (normalized LF): " + clientDirectoryChecksum);
+            output.WriteLine("PASS: native client/key directory, exact foreign keys, uniqueness, concurrency, lifecycle and audit rollback");
+            output.WriteLine("SI-03b2a NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
