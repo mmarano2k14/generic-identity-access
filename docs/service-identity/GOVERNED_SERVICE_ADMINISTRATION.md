@@ -1,7 +1,7 @@
 # SI-02c — Governed service administration
 
 **Date:** 2026-12-10  
-**Status:** SI-02c1 and SI-02c2a ALL GREEN reported by operator. SI-02c2b native composed-administration harness delivered; native compilation/execution and regression rerun pending.
+**Status:** SI-02c1, SI-02c2a and SI-02c2b ALL GREEN reported by operator. SI-02 final staged migration qualification source delivered; execution pending.
 **Scope:** internal server-side admission and operation composition, not a live administration endpoint.
 
 ## Separation of responsibilities
@@ -71,3 +71,7 @@ The registered manifest is computed with the real fingerprint service, persisted
 Run `./scripts/service-identity/qualify-persistence.ps1` from the isolated Windows worktree; its final success label is now `SI-02c2b - ALL GREEN`. Exactly one passed native TRX containing the complete original and extended scenario is required before ordinary build and regression rerun. The generated scratch database is retained. Three new conditionally compiled helper files, one extended native scenario and a script label update; no production code, grant catalog, SDK version, migrations or active databases changed.
 
 **Limitations / next gate:** native tests not run at publication. This is real persistence and audit propagation, not real session authentication, production routing across multiple databases or external RBAC adapter qualification. Native authorization uses exact fixture grants; wildcard policy semantics remain owned by the real external RBAC engine. No runtime service is enabled. Explicit additive migration promotion and shared-schema compatibility review remain pending (older migrators reject unknown versions). Do not apply the candidate to the operational database. After qualification, continue the migration/host compatibility gate and SI-03 non-interactive authentication.
+
+## SI-02c2b acceptance and final migration gate
+
+The operator reported `SI-02c2b - ALL GREEN` after the extended native and ordinary regression script. Detailed TRX/counts were not separately supplied. Accept the isolated native composed-administration gate, with its explicit human authentication and external RBAC test doubles. The [final staged migration gate](MIGRATION_PROMOTION_AND_COMPATIBILITY.md) now replaces manual installation of the SQL candidate in native qualification with explicit application of migration 0029 through the real migrator. Ordinary migration discovery is unchanged; no operational activation or schema change is authorized. Final build/native/regression qualification remains pending.
