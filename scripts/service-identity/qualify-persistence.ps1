@@ -38,7 +38,7 @@ try {
     [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_PORT", $Port.ToString(), "Process")
 
     dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-restore -p:ServiceIdentityNativeQualification=true --filter "FullyQualifiedName~ServicePrincipalNativePostgreSqlTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=service-identity-native.trx" --results-directory $results
-    if ($LASTEXITCODE -ne 0) { throw "SI-03c3 NATIVE POSTGRESQL FAILED" }
+    if ($LASTEXITCODE -ne 0) { throw "SI-03d2a NATIVE POSTGRESQL FAILED" }
 
     if (-not (Test-Path -LiteralPath $trx)) { throw "Native TRX result missing." }
     [xml]$report = Get-Content -LiteralPath $trx -Raw
@@ -84,14 +84,26 @@ try {
         if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-03c3 authentication composition case not passed." }
     }
 
+    $tokens = Join-Path $results "service-access-token-store.trx"
+    dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~ServiceAccessTokenStoreContractTests" --logger "trx;LogFileName=service-access-token-store.trx" --results-directory $results
+    if ($LASTEXITCODE -ne 0) { throw "SI-03d2a TOKEN STORE CONTRACT TESTS FAILED" }
+    if (-not (Test-Path -LiteralPath $tokens)) { throw "Service token store TRX missing." }
+    [xml]$tokenReport = Get-Content -LiteralPath $tokens -Raw
+    $tokenCases = @($tokenReport.SelectNodes("//*[local-name()='UnitTestResult']"))
+    if ($tokenCases.Count -ne 21) { throw "Expected exactly 21 token store cases, got $($tokenCases.Count)." }
+    foreach ($case in $tokenCases) {
+        if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-03d2a token store case not passed." }
+    }
+
     dotnet test IdentityAccess.sln -c Release --no-build --no-restore
     if ($LASTEXITCODE -ne 0) { throw "ORDINARY REGRESSION TESTS FAILED" }
 
     Write-Host "Native TRX: $trx"
     Write-Host "Replay contract TRX: $focused"
     Write-Host "Authentication composition TRX: $authentication"
+    Write-Host "Service token store TRX: $tokens"
     Write-Host "The isolated identity_service_qual_* database is retained for inspection."
-    Write-Host "SI-03c3 - ALL GREEN" -ForegroundColor Green
+    Write-Host "SI-03d2a - ALL GREEN" -ForegroundColor Green
 }
 finally {
     Pop-Location
