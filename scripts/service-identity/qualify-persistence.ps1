@@ -38,7 +38,7 @@ try {
     [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_PORT", $Port.ToString(), "Process")
 
     dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-restore -p:ServiceIdentityNativeQualification=true --filter "FullyQualifiedName~ServicePrincipalNativePostgreSqlTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=service-identity-native.trx" --results-directory $results
-    if ($LASTEXITCODE -ne 0) { throw "SI-03d2a NATIVE POSTGRESQL FAILED" }
+    if ($LASTEXITCODE -ne 0) { throw "SI-03d2b NATIVE POSTGRESQL FAILED" }
 
     if (-not (Test-Path -LiteralPath $trx)) { throw "Native TRX result missing." }
     [xml]$report = Get-Content -LiteralPath $trx -Raw
@@ -95,6 +95,17 @@ try {
         if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-03d2a token store case not passed." }
     }
 
+    $tokenComposition = Join-Path $results "service-access-token-composition.trx"
+    dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~ServiceAccessTokenServiceTests" --logger "trx;LogFileName=service-access-token-composition.trx" --results-directory $results
+    if ($LASTEXITCODE -ne 0) { throw "SI-03d2b TOKEN COMPOSITION TESTS FAILED" }
+    if (-not (Test-Path -LiteralPath $tokenComposition)) { throw "Service token composition TRX missing." }
+    [xml]$compositionReport = Get-Content -LiteralPath $tokenComposition -Raw
+    $compositionCases = @($compositionReport.SelectNodes("//*[local-name()='UnitTestResult']"))
+    if ($compositionCases.Count -ne 43) { throw "Expected exactly 43 token composition cases, got $($compositionCases.Count)." }
+    foreach ($case in $compositionCases) {
+        if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-03d2b token composition case not passed." }
+    }
+
     dotnet test IdentityAccess.sln -c Release --no-build --no-restore
     if ($LASTEXITCODE -ne 0) { throw "ORDINARY REGRESSION TESTS FAILED" }
 
@@ -102,8 +113,9 @@ try {
     Write-Host "Replay contract TRX: $focused"
     Write-Host "Authentication composition TRX: $authentication"
     Write-Host "Service token store TRX: $tokens"
+    Write-Host "Service token composition TRX: $tokenComposition"
     Write-Host "The isolated identity_service_qual_* database is retained for inspection."
-    Write-Host "SI-03d2a - ALL GREEN" -ForegroundColor Green
+    Write-Host "SI-03d2b - ALL GREEN" -ForegroundColor Green
 }
 finally {
     Pop-Location
