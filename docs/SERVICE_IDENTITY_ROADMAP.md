@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-02 FINAL ALL GREEN reported by operator. SI-03a service-client and public-key metadata source delivered; build/tests pending. Real service authentication, production rollout and worker admission remain open.
+**Status:** SI-01-HF1 through SI-03a ALL GREEN reported by operator. SI-03b1 placement/key/lifecycle foundation delivered; build/tests pending. Persistent client/key registration, authentication, production rollout and worker admission remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -82,3 +82,7 @@ Operator reported `SI-02c2b - ALL GREEN`. Native governed administration accepta
 ## SI-02 FINAL acceptance / SI-03a authentication foundation
 
 The operator reported `SI-02 FINAL - ALL GREEN`. Accept isolated staged 0029 migration, directory and governed administration qualification; final counts/TRX were not separately supplied. SI-03a adds distinct confidential-client/public-key registration metadata, metadata-only eligibility and 28 domain cases. The target is OAuth client credentials with asymmetric client authentication, following RFC 9700, RFC 7523 and the November 2026 RFC 10070 audience update. No service token issuance, verifier, credential persistence, public endpoint, SDK release or operational schema change. [Authentication design and subsequent gates](service-identity/NON_INTERACTIVE_AUTHENTICATION.md).
+
+## SI-03a acceptance / SI-03b1 placement and keys
+
+Operator reported `SI-03a - ALL GREEN`. SI-03b1 adds 46 cases and the trusted issuer-wide placement inventory candidate, exact multi-database route lookup, platform RSA canonical public-key validation and terminal lifecycle rules. Build/regression qualification remains pending. [Confidential client placement and keys](service-identity/CONFIDENTIAL_CLIENT_PLACEMENT_AND_KEYS.md). SI-03b2 persistence and governed provisioning remain open; global uniqueness across deployment instances is not established by a single inventory snapshot. No operational migration, grants, client assertion validation, token issuance or production registration. No SDK release or merge.
