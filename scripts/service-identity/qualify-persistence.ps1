@@ -38,7 +38,7 @@ try {
     [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_PORT", $Port.ToString(), "Process")
 
     dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-restore -p:ServiceIdentityNativeQualification=true --filter "FullyQualifiedName~ServicePrincipalNativePostgreSqlTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=service-identity-native.trx" --results-directory $results
-    if ($LASTEXITCODE -ne 0) { throw "SI-04b NATIVE POSTGRESQL FAILED" }
+    if ($LASTEXITCODE -ne 0) { throw "SI-04c1 NATIVE POSTGRESQL FAILED" }
 
     if (-not (Test-Path -LiteralPath $trx)) { throw "Native TRX result missing." }
     [xml]$report = Get-Content -LiteralPath $trx -Raw
@@ -117,6 +117,17 @@ try {
         if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-04b service assignment case not passed." }
     }
 
+    $operationGate = Join-Path $results "service-operation-authorization.trx"
+    dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~IdentityAccess.Tests.Authorization.ServiceOperationAuthorizationGateTests." --logger "trx;LogFileName=service-operation-authorization.trx" --results-directory $results
+    if ($LASTEXITCODE -ne 0) { throw "SI-04c1 OPERATION AUTHORIZATION TESTS FAILED" }
+    if (-not (Test-Path -LiteralPath $operationGate)) { throw "Service operation authorization TRX missing." }
+    [xml]$operationReport = Get-Content -LiteralPath $operationGate -Raw
+    $operationCases = @($operationReport.SelectNodes("//*[local-name()='UnitTestResult']"))
+    if ($operationCases.Count -ne 36) { throw "Expected exactly 36 service operation authorization cases, got $($operationCases.Count)." }
+    foreach ($case in $operationCases) {
+        if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-04c1 service operation authorization case not passed." }
+    }
+
     dotnet test IdentityAccess.sln -c Release --no-build --no-restore
     if ($LASTEXITCODE -ne 0) { throw "ORDINARY REGRESSION TESTS FAILED" }
 
@@ -126,8 +137,9 @@ try {
     Write-Host "Service token store TRX: $tokens"
     Write-Host "Service token composition TRX: $tokenComposition"
     Write-Host "Service assignment TRX: $assignments"
+    Write-Host "Service operation authorization TRX: $operationGate"
     Write-Host "The isolated identity_service_qual_* database is retained for inspection."
-    Write-Host "SI-04b - ALL GREEN" -ForegroundColor Green
+    Write-Host "SI-04c1 - ALL GREEN" -ForegroundColor Green
 }
 finally {
     Pop-Location
