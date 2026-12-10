@@ -14,7 +14,7 @@ namespace IdentityAccess.Authorization
         IIdentityScopeAssignedCapabilityReader assignedCapabilityReader,
         RbacTrnCompiler trnCompiler,
         IRbacAuthorizationAdapter rbacAdapter)
-        : IIdentityScopeAuthorizationService
+        : IIdentityScopeAuthorizationService, IRouteBoundIdentityScopeAuthorizationService
     {
         private readonly CapabilityGrantAuthorizationEvaluator evaluator =
             new(trnCompiler, rbacAdapter);
@@ -48,6 +48,21 @@ namespace IdentityAccess.Authorization
                 return IdentityAuthorizationResult.Failure(
                     IdentityAuthorizationFailureCode.RouteResolutionFailed);
             }
+
+            return await AuthorizeOnRouteAsync(request, route, cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
+        public async ValueTask<IdentityAuthorizationResult> AuthorizeOnRouteAsync(
+            IdentityScopeAuthorizationRequest request, ResolvedDatabaseRoute route,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            ArgumentNullException.ThrowIfNull(route);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (route.Request != new DatabaseRouteRequest(request.Application, request.IdentityScopeId))
+                return IdentityAuthorizationResult.Failure(IdentityAuthorizationFailureCode.RouteResolutionFailed);
 
             IReadOnlyList<AssignedIdentityScopeCapabilityGrant> grants;
 
