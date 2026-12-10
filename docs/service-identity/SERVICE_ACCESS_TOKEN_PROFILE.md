@@ -1,7 +1,7 @@
 # SI-03d1 — Opaque service access-token profile and candidate foundation
 
 **Date:** 2026-12-10  
-**Status:** SI-03c3 ALL GREEN reported by operator. SI-03d1 source candidate delivered; new build and test execution NOT_RUN.
+**Status:** SI-03d1 ALL GREEN reported by operator. SI-03d2a persistent token authority candidate delivered; new qualification pending. No production issuance enabled.
 
 ## Decision and trust boundary
 
@@ -34,3 +34,7 @@ Public protocol integration, operational migration/activation, coordinated multi
 The runner qualify-service-access-token.ps1 builds the ordinary solution, checks a fresh TRX with exactly 51 passing focused cases (17 credential-format and 34 candidate/profile cases), and runs the complete ordinary regression suite. No new native migration or endpoint is introduced in this increment. The previous native gate is accepted from the operator's SI-03c3 report; its detailed TRX/counts were not separately supplied.
 
 No new tests have been executed in the authoring environment.
+
+## SI-03d2a follow-up
+
+The isolated [persistent service token authority](PERSISTENT_SERVICE_ACCESS_TOKENS.md) introduces staged migration 0032 and the digest-only storage primitives. The preceding SI-03d2 requirements are split into the storage qualification gate SI-03d2a and trusted issuance/online validation composition gate SI-03d2b. No usable production token is exposed.
