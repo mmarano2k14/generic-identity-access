@@ -78,7 +78,7 @@ namespace IdentityAccess.Api.Security
             CancellationToken cancellationToken) where T : class
         {
             ArgumentNullException.ThrowIfNull(operation);
-            var admitted = await CheckAsync(httpContext, action, cancellationToken).ConfigureAwait(false);
+            var admitted = await CheckAsync(httpContext, feature, action, cancellationToken).ConfigureAwait(false);
             if (admitted.Access.Decision != AdministrationAccessDecision.Allowed ||
                 admitted.Route is null || admitted.Context is null)
                 return (admitted.Access, null);
