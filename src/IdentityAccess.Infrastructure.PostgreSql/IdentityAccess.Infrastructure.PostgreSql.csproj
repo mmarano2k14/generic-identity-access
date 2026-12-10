@@ -13,6 +13,8 @@
                       LogicalName="IdentityAccess.Infrastructure.PostgreSql.StagedMigrations.0029_service_principals.sql" />
     <EmbeddedResource Include="StagedMigrations/0030_service_client_directory.sql"
                       LogicalName="IdentityAccess.Infrastructure.PostgreSql.StagedMigrations.0030_service_client_directory.sql" />
+    <EmbeddedResource Include="StagedMigrations/0031_service_assertion_replay.sql"
+                      LogicalName="IdentityAccess.Infrastructure.PostgreSql.StagedMigrations.0031_service_assertion_replay.sql" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
