@@ -41,6 +41,12 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             CancellationToken cancellationToken) =>
             MigrateCoreAsync(route, stagedThroughVersion: 30, cancellationToken);
 
+        /// <summary>Explicit staging path through replay receipt migration 0031 for isolated qualification.</summary>
+        internal Task MigrateWithStagedServiceReplayAsync(
+            ResolvedDatabaseRoute route,
+            CancellationToken cancellationToken) =>
+            MigrateCoreAsync(route, stagedThroughVersion: 31, cancellationToken);
+
         private async Task MigrateCoreAsync(
             ResolvedDatabaseRoute route,
             int stagedThroughVersion,
@@ -56,6 +62,9 @@ namespace IdentityAccess.Infrastructure.PostgreSql
                 29 => baseline.Append(LoadStagedServiceIdentityMigration()).OrderBy(m => m.Version).ToArray(),
                 30 => baseline.Append(LoadStagedServiceIdentityMigration())
                     .Append(LoadStagedServiceClientMigration()).OrderBy(m => m.Version).ToArray(),
+                31 => baseline.Append(LoadStagedServiceIdentityMigration())
+                    .Append(LoadStagedServiceClientMigration()).Append(LoadStagedServiceReplayMigration())
+                    .OrderBy(m => m.Version).ToArray(),
                 _ => throw IntegrityFailure()
             };
             if (migrations.Select(m => m.Version).Distinct().Count() != migrations.Count)
@@ -228,6 +237,19 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             using var reader = new StreamReader(stream);
             var sql = reader.ReadToEnd();
             return new EmbeddedMigration(30, file, sql, MigrationChecksum.Compute(sql));
+        }
+
+        /// <summary>Loads only the explicitly staged replay receipt migration.</summary>
+        internal static EmbeddedMigration LoadStagedServiceReplayMigration()
+        {
+            const string file = "0031_service_assertion_replay.sql";
+            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
+            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
+            using var stream = assembly.GetManifestResourceStream(resource)
+                ?? throw new InvalidOperationException("The staged service replay migration is unavailable.");
+            using var reader = new StreamReader(stream);
+            var sql = reader.ReadToEnd();
+            return new EmbeddedMigration(31, file, sql, MigrationChecksum.Compute(sql));
         }
 
         private static async Task<Dictionary<int, AppliedMigration>> LoadAppliedAsync(
