@@ -1,3 +1,12 @@
+# Service Identity — SI-03c1 (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-03b2b2 ALL GREEN; detailed native TRX/counts not separately supplied.
+- Added isolated RS256 signed client assertion proof, strict registered issuer audience and identity/key binding, bounded lifetime and validated public-key pin. No replay admission or service authentication context.
+- Added 35 ordinary cases and a dedicated qualification runner. New build and tests NOT_RUN. Durable current-state/replay admission remains open.
+- No operational migration, human OIDC changes, endpoint, production DI, SDK release or main-branch change. [Assertion proof](docs/service-identity/CRYPTOGRAPHIC_ASSERTION_PROOF.md).
+
 # Service Identity — SI-03b2b2 (development candidate, unreleased)
 
 **Date:** 2026-12-10
