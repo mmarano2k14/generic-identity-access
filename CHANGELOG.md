@@ -1,3 +1,12 @@
+# Service Identity — SI-02c2b (native qualification candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-02c2a ALL GREEN; final counts not separately supplied.
+- Extended the existing scratch native scenario with registered manifest persistence, real grant projection, governed operations, grant removal and exact human actor/session/correlation ledger readback via the production PostgreSQL connection factory.
+- Authentication and external RBAC are explicit qualification-only doubles; no native execution claimed at publication. Full native TRX and ordinary regression required; final script label SI-02c2b - ALL GREEN.
+- No production code, grant, embedded migration, SDK or active database changes. Migration promotion/compatibility review remains open. [Contract](docs/service-identity/GOVERNED_SERVICE_ADMINISTRATION.md).
+
 # Service Identity — SI-02c2a (development candidate, unreleased)
 
 **Date:** 2026-12-10
