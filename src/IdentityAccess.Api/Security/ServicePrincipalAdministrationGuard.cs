@@ -24,6 +24,7 @@ namespace IdentityAccess.Api.Security
         internal const string Feature = "service-principal";
         internal const string ClientFeature = "service-client";
         internal const string KeyFeature = "service-client-key";
+        internal const string AssignmentFeature = "service-policy-assignment";
 
         /// <summary>Checks the exact read capability.</summary>
         public ValueTask<AdministrationAccessResult> AuthorizeReadAsync(HttpContext httpContext,
@@ -71,6 +72,16 @@ namespace IdentityAccess.Api.Security
             HttpContext httpContext, Func<ResolvedDatabaseRoute, CancellationToken, Task<T?>> operation,
             CancellationToken cancellationToken) where T : class =>
             ExecuteAsync(httpContext, KeyFeature, IdentityAccessAdministrationCapabilities.Write, operation, cancellationToken);
+
+        internal ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteAssignmentReadAsync<T>(
+            HttpContext httpContext, Func<ResolvedDatabaseRoute, CancellationToken, Task<T?>> operation,
+            CancellationToken cancellationToken) where T : class =>
+            ExecuteAsync(httpContext, AssignmentFeature, IdentityAccessAdministrationCapabilities.Read, operation, cancellationToken);
+
+        internal ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteAssignmentWriteAsync<T>(
+            HttpContext httpContext, Func<ResolvedDatabaseRoute, CancellationToken, Task<T?>> operation,
+            CancellationToken cancellationToken) where T : class =>
+            ExecuteAsync(httpContext, AssignmentFeature, IdentityAccessAdministrationCapabilities.Write, operation, cancellationToken);
 
         private async ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteAsync<T>(
             HttpContext httpContext, string feature, string action,
