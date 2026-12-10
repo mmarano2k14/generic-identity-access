@@ -1,7 +1,7 @@
 # SI-03d2b — Trusted service token issuance and online authentication
 
 **Date:** 2026-12-10  
-**Status:** SI-03d2a ALL GREEN reported by operator. SI-03d2b candidate source published; local build, native qualification and regression execution NOT_RUN.
+**Status:** SI-03d2b ALL GREEN reported by operator after focused-filter correction. SI-04a authorization foundation candidate delivered; new qualification pending.
 
 ## Boundary
 
@@ -34,3 +34,7 @@ The runner checks the single complete native qualification, previous focused gat
 ## Remaining gates
 
 SI-04: explicit service RBAC / TRN assignments, trusted service context propagation and resource authorization, separated from consumer-owned mandates. Subsequent governed revocation administration, protocol endpoint activation, service audit, rate limits, bounded retention, deployment pin coordination, multi-physical-database recovery and native consumer integration remain open. No new migration, production DI, SDK release or merge is performed in this increment.
+
+## SI-04a follow-up
+
+See [Service authorization foundation](SERVICE_AUTHORIZATION_FOUNDATION.md) for the explicit service assignment model and shared RBAC evaluation boundary. The preceding native qualification section records the previous gate. Live service-token-to-authorization composition remains separate from the foundation.
