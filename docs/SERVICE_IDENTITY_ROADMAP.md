@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01 build and nine focused tests passed on the operator's Windows worktree; full regression qualification pending rerun after a pre-existing line-ending-sensitive test correction. No non-interactive authentication, new grant, credential issuance, persistent service principal, or worker admission is enabled.  
+**Status:** SI-01-HF1 ALL GREEN reported by operator. SI-02a internal persistent-directory source and non-embedded schema candidate delivered; tests/build/native qualification pending. No service authentication, administrative endpoint, credential issuance, grant or worker admission is enabled.  
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -17,9 +17,9 @@ Service identity establishes who the workload is. RBAC determines which capabili
 - ServicePrincipal: immutable registration metadata with one registered ApplicationKey, display name and lifecycle status. No credential or trusted context is represented by this object.
 - ServicePrincipalStatus: Pending, Active, Suspended, Retired. New registrations default to Pending. These are metadata states, not implemented lifecycle operations.
 - Existing ModelGuard and ApplicationKey validation are reused. No existing human domain contract, project dependency, API, schema or public SDK contract has been modified.
-- Six test methods (five facts and four theory cases, nine cases total) validate reference separation, empty identifiers, registration defaults and application metadata, invalid inputs, and lifecycle-state representation. No test is yet reported executed.
+- Six test methods (five facts and four theory cases, nine cases total) validate reference separation, empty identifiers, registration defaults and application metadata, invalid inputs, and lifecycle-state representation. All nine focused cases passed on the operator's worktree.
 
-The model does not enforce lifecycle transitions or persist registration state. Constructing Active metadata does not establish actual admission. Scope membership, grant projection and audit attribution remain separate future contracts.
+SI-01 itself did not enforce lifecycle transitions or persist registration state; SI-02a now adds internal lifecycle and persistence source. Constructing Active metadata does not establish actual admission. Scope membership, grant projection and audit attribution remain separate future contracts.
 
 ## Sequential acceptance gates
 
@@ -50,3 +50,7 @@ Native PostgreSQL, live authentication, service RBAC and consumer qualification 
 ## SI-01-HF1 — Windows worktree qualification checkpoint
 
 The operator reported a successful Release build and 9/9 focused ServicePrincipalDomainTests, with zero skipped. The complete solution test command reported 663/664 successful and one failure, in Refresh_schema_persists_hash_not_raw_token (expected LF substring, checked-out file contained CRLF). No SI-01 test failed. Both the original test and migration 0013 have identical Git blobs on main and the pre-fix service-identity branch; the exact expected ledger-key sequence exists in the migration. The correction normalizes line endings only in the test's migration read. All assertions, SQL migration bytes, token implementation, SDK and RBAC remain unchanged. Source fix: 3e455b8f9ea1c76bb53dd0d3030b9ac7db232692. Full regression rerun is required before closing SI-01. No native database or service authentication qualification is claimed.
+
+## SI-01-HF1 acceptance / SI-02a candidate
+
+The operator reported `SI-01-HF1 - ALL GREEN` after the prescribed full build/regression rerun. The final test counts were not separately supplied. SI-01 source qualification is accepted. The new [persistent service directory candidate](service-identity/PERSISTENT_SERVICE_DIRECTORY.md) adds scoped PostgreSQL storage, strict lifecycle transitions, optimistic concurrency and a review-only SQL candidate with the existing transactional mutation ledger. New tests and build NOT_RUN. The schema is not embedded or applied; the store is not registered in production composition. SI-02b native isolated qualification and migration promotion and SI-02c trusted administration remain OPEN. No existing human authentication, SDK version or permission changes.
