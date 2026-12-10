@@ -133,6 +133,30 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             return services;
         }
 
+        /// <summary>
+        /// Explicitly registers the staged service-identity storage contracts for host preparation.
+        /// The ordinary PostgreSQL registration and migration contract are unchanged.
+        /// Callers must separately verify the complete staged schema before using these services.
+        /// </summary>
+        public static IServiceCollection AddStagedServiceIdentityStores(this IServiceCollection services)
+        {
+            ArgumentNullException.ThrowIfNull(services);
+            if (!services.Any(d => d.ServiceType == typeof(IIdentityDatabaseConnectionFactory)) ||
+                !services.Any(d => d.ServiceType == typeof(IServiceClientPublicKeyValidator)))
+                throw new InvalidOperationException("Staged service identity requires PostgreSQL and a trusted public key validator.");
+
+            services.AddSingleton<IServiceIdentitySchemaReadinessProbe, PostgreSqlServiceIdentitySchemaReadinessProbe>();
+            services.AddSingleton<IServicePrincipalDirectoryStore, PostgreSqlServicePrincipalDirectoryStore>();
+            services.AddSingleton<IServiceClientDirectoryStore, PostgreSqlServiceClientDirectoryStore>();
+            services.AddSingleton<IServiceAssertionReplayStore, PostgreSqlServiceAssertionReplayStore>();
+            services.AddSingleton<IServiceAccessTokenStore, PostgreSqlServiceAccessTokenStore>();
+            services.AddSingleton<IServicePolicyAssignmentStore, PostgreSqlServicePolicyAssignmentStore>();
+            services.AddSingleton<IServiceAssignedCapabilityReader, PostgreSqlServiceAssignedCapabilityReader>();
+            services.AddSingleton<IServiceAuthorizationAuditWriter, PostgreSqlServiceAuthorizationAuditWriter>();
+            services.AddSingleton<IServiceAccessTokenAdministrationStore, PostgreSqlServiceAccessTokenAdministrationStore>();
+            return services;
+        }
+
         private static int ReadInt(
             IConfigurationSection section,
             string key,
