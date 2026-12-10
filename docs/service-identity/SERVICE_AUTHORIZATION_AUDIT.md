@@ -1,7 +1,7 @@
 # SI-04c2a — Typed service authorization audit
 
 **Date:** 2026-12-10  
-**Status:** SI-04c1 ALL GREEN reported by operator. SI-04c2a candidate published; new build/native/regression qualification NOT_RUN.
+**Status:** SI-04c2a ALL GREEN reported by operator. SI-04c2b real external RBAC qualification source delivered; actual external/native/regression execution pending.
 
 ## Evidence contract
 
@@ -29,3 +29,7 @@ The existing qualify-persistence.ps1 runner checks the complete native scenario,
 ## Next gate
 
 SI-04c2b: mandatory real external Multiplexed RBAC qualification using explicitly supplied compatible binary distribution, pinned compatibility report, actual service projection and authorization decisions, wildcard/isolation cases and failure handling. No production endpoint activation or deployment is implied. Governed assignment/token administration, audit read access, operational retention and consumer integration remain separate work.
+
+## SI-04c2b follow-up
+
+See [Real Multiplexed RBAC qualification](REAL_MULTIPLEXED_RBAC_QUALIFICATION.md). The complete service operation scenario now requires the actual compatible pinned adapter. The preceding SI-04c2a fixture description records the previous gate. Persistent managed-policy wildcard support is not implied by real engine wildcard conformance.
