@@ -13,5 +13,6 @@ namespace IdentityAccess.Infrastructure.Authentication
         string PublicKeySha256,
         Guid AssertionId,
         DateTimeOffset IssuedAt,
+        DateTimeOffset NotBefore,
         DateTimeOffset ExpiresAt);
 }
