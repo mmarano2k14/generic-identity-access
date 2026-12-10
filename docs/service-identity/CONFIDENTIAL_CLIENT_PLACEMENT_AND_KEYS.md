@@ -1,7 +1,7 @@
 # SI-03b1 — Confidential client placement and public-key foundation
 
 **Date:** 2026-12-10
-**Status:** SI-03a ALL GREEN reported by operator. SI-03b1 source delivered; build/test execution pending.
+**Status:** SI-03b1 ALL GREEN reported by operator. SI-03b2a persistent client/key directory source and native scenario delivered; qualification pending.
 **Scope:** server-side placement and public verification-key validation. No client authentication, persistent credential registration, token issuance or production activation.
 
 ## Trusted placement without a mandatory global database
@@ -43,3 +43,7 @@ dotnet test IdentityAccess.sln -c Release --no-build --no-restore
 SI-03b2: persistent client/key directory on the existing resolved route, staged additive schema and native qualification. Review globally unambiguous inventory provisioning and immutable client identity, exact principal/client/key foreign keys, terminal retirement and key revocation, optimistic versions, authorized management and transactional secret-safe audit before production composition. Public key bytes must be validated before persistence and checked against the stored fingerprint when used. No shared database migration is authorized.
 
 SI-03c: reviewed cryptographic authentication with current-state checks and atomic replay prevention; SI-03d: typed non-human access-token issuance and validation. SI-04 remains service RBAC and scoped authorization. The existing human OIDC endpoint, client registry, migrations 0001-0028, staged 0029, RBAC and SDK 1.5.0 remain unchanged by this increment.
+
+## SI-03b1 acceptance / SI-03b2a persistence
+
+Operator reported `SI-03b1 - ALL GREEN` after the focused and full regression sequence; final counts were not separately supplied. The placement/key/lifecycle source gate is accepted. SI-03b2a adds an internal PostgreSQL client/key directory, exact relational boundaries, local uniqueness and a non-embedded SQL review candidate requiring staged 0029. The store reuses platform public-key validation on insertion and readback. Ten new ordinary cases and a combined native scenario are delivered; execution pending. [Persistent client directory](PERSISTENT_CLIENT_DIRECTORY.md). Global inventory provisioning, governed lifecycle/parent enforcement, native actor qualification and explicit staged migration promotion remain open. No authentication, production DI, operational migration, token issuance or SDK release.
