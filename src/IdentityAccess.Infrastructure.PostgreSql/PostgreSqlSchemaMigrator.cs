@@ -53,6 +53,12 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             CancellationToken cancellationToken) =>
             MigrateCoreAsync(route, stagedThroughVersion: 32, cancellationToken);
 
+        /// <summary>Explicit staging path through service policy assignment migration 0033.</summary>
+        internal Task MigrateWithStagedServiceAssignmentsAsync(
+            ResolvedDatabaseRoute route,
+            CancellationToken cancellationToken) =>
+            MigrateCoreAsync(route, stagedThroughVersion: 33, cancellationToken);
+
         private async Task MigrateCoreAsync(
             ResolvedDatabaseRoute route,
             int stagedThroughVersion,
@@ -74,6 +80,10 @@ namespace IdentityAccess.Infrastructure.PostgreSql
                 32 => baseline.Append(LoadStagedServiceIdentityMigration())
                     .Append(LoadStagedServiceClientMigration()).Append(LoadStagedServiceReplayMigration())
                     .Append(LoadStagedServiceTokenMigration()).OrderBy(m => m.Version).ToArray(),
+                33 => baseline.Append(LoadStagedServiceIdentityMigration())
+                    .Append(LoadStagedServiceClientMigration()).Append(LoadStagedServiceReplayMigration())
+                    .Append(LoadStagedServiceTokenMigration()).Append(LoadStagedServiceAssignmentMigration())
+                    .OrderBy(m => m.Version).ToArray(),
                 _ => throw IntegrityFailure()
             };
             if (migrations.Select(m => m.Version).Distinct().Count() != migrations.Count)
@@ -272,6 +282,19 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             using var reader = new StreamReader(stream);
             var sql = reader.ReadToEnd();
             return new EmbeddedMigration(32, file, sql, MigrationChecksum.Compute(sql));
+        }
+
+        /// <summary>Loads only the explicitly staged service policy assignment migration.</summary>
+        internal static EmbeddedMigration LoadStagedServiceAssignmentMigration()
+        {
+            const string file = "0033_service_policy_assignments.sql";
+            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
+            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
+            using var stream = assembly.GetManifestResourceStream(resource)
+                ?? throw new InvalidOperationException("The staged service assignment migration is unavailable.");
+            using var reader = new StreamReader(stream);
+            var sql = reader.ReadToEnd();
+            return new EmbeddedMigration(33, file, sql, MigrationChecksum.Compute(sql));
         }
 
         private static async Task<Dictionary<int, AppliedMigration>> LoadAppliedAsync(
