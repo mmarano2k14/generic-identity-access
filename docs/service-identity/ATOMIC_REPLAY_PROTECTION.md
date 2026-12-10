@@ -1,7 +1,7 @@
 # SI-03c2 — Atomic durable assertion replay consumption (unreleased candidate)
 
 **Date:** 2026-12-10  
-**Status:** SI-03c1 ALL GREEN reported by operator. SI-03c2 source delivered; new build, native and regression qualification NOT_RUN.
+**Status:** SI-03c2 ALL GREEN reported by operator. SI-03c3 extends the contract with signed not-before and trusted composition; new execution pending.
 
 ## Boundary and source of authority
 
@@ -32,3 +32,7 @@ The runner verifies one fresh passing native scenario and exactly 15 passing foc
 ## Next
 
 SI-03c3: compose trusted client/key lookup, cryptographic verification, observed directory versions, route-bound atomic replay consumption, typed non-human admission and secret-safe failures. Do not expose an authentication endpoint or issue a token on a storage receipt alone. SI-03d: typed service access-token issuance and current-state validation. SI-04: service-scoped RBAC with separate consumer mandates.
+
+## SI-03c3 follow-up
+
+The replay reservation now resides in the Application authentication boundary and is consumed through a server-only interface. Signed not-before is preserved and checked using the database clock; migration 0031 is unchanged. The composition and its new qualification requirements are documented in [Trusted service authentication](TRUSTED_SERVICE_AUTHENTICATION.md). The preceding SI-03c2 qualification description records the previous gate, not the updated runner counts.
