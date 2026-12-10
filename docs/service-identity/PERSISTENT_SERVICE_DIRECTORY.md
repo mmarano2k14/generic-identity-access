@@ -1,7 +1,7 @@
 # SI-02b — Persistent service directory and native qualification
 
 **Date:** 2026-12-10  
-**Status:** SI-02a ALL GREEN reported by the operator. SI-02b native qualification harness published; its build and native execution are NOT_RUN until the operator runs the explicit local qualification.  
+**Status:** SI-02a ALL GREEN reported by the operator. SI-02b native scenario reached its passed-TRX gate in the operator's run; two ordinary source-layout regressions failed. HF1 extraction published; corrected-revision qualification pending.  
 **Predecessor:** SI-01-HF1 and SI-02a local ALL GREEN reported by operator.
 
 ## Boundaries
@@ -64,3 +64,9 @@ The report records the scratch database name and normalized candidate SHA-256. T
 After real SI-02b evidence is supplied, review the complete current migration set and explicitly promote the SQL candidate using the next available migration number. Do not automatically apply it to the operational database. SI-02c must implement the trusted authorized administrative lifecycle boundary, including application registration verification, audit attribution and negative authorization tests. Then SI-03 non-interactive authentication, SI-04 service RBAC, SI-05 SDK/admin and SI-06 real consumer integration remain separate gates.
 
 No shared database migration, production DI, human authentication, RBAC or SDK version was changed by SI-02b.
+
+## SI-02b-HF1 — source layout correction
+
+The operator's qualification reached the ordinary regression phase, which the runner executes only after verifying exactly one passed native scenario in the fresh TRX. The native scenario therefore passed in that run by the runner's control flow; the underlying TRX, database name and SQL checksum were not separately supplied. Ordinary regression summary: 683 passed, 2 failed, 0 skipped, total 685. Both failures concern the same existing architecture invariant: one declared type per C# file, with a matching filename. The native test previously nested QualificationConnectionFactory in ServicePrincipalNativePostgreSqlTests.cs.
+
+HF1 extracts the factory as ServicePrincipalQualificationConnectionFactory.cs and retains the same conditional compilation, destination/prefix and actual database verification. Both architecture suites and native scenario assertions remain unchanged. No production code, database schema, existing migration, RBAC, SDK or main-branch change. Fix commits: 1dbe08fab7fa67aa0e12db11113e26cfe370b5ab and 30d0c19d3a32abe6591fd5290c2f7851a8f39208. Rebuild both configurations and rerun qualification; native proof at the corrected revision and full regression pass remain OPEN. A new full native run creates another fresh scratch database and does not alter the earlier scratch database or active database.
