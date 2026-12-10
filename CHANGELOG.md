@@ -1,3 +1,13 @@
+# Service Identity — SI-04c2a (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-04c1 ALL GREEN; detailed TRX/counts not separately supplied.
+- Added staged migration 0034 for immutable, identifier-only service authorization evaluation evidence, exact token/actor foreign key and admission correlation.
+- Required confirmed audit before returning service operation admission and revalidated the token afterward on the original route. Initially unauthenticated requests are not attributed to a service actor.
+- Added 19 audit contract cases, 13 operation gate cases and extended native scratch qualification. New execution NOT_RUN. The native RBAC fixture does not establish actual external binary qualification.
+- No historical SQL, human OIDC/audit, external engine, public endpoint, production DI, SDK or main change. [Service authorization audit](docs/service-identity/SERVICE_AUTHORIZATION_AUDIT.md).
+
 # Service Identity — SI-04c1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
