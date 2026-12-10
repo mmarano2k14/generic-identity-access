@@ -86,7 +86,7 @@ try {
     Assert-RbacDistributionUnchanged
 
     dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-restore -p:ServiceIdentityNativeQualification=true --filter "FullyQualifiedName~ServicePrincipalNativePostgreSqlTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=service-identity-native.trx" --results-directory $results
-    if ($LASTEXITCODE -ne 0) { throw "SI-05a1 NATIVE POSTGRESQL FAILED" }
+    if ($LASTEXITCODE -ne 0) { throw "SI-05a2 NATIVE POSTGRESQL FAILED" }
 
     if (-not (Test-Path -LiteralPath $trx)) { throw "Native TRX result missing." }
     [xml]$report = Get-Content -LiteralPath $trx -Raw
@@ -199,6 +199,28 @@ try {
         if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-05a1 governed assignment administration case not passed." }
     }
 
+    $tokenAdmin = Join-Path $results "service-access-token-administration.trx"
+    dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~IdentityAccess.Tests.Authorization.ServiceAccessTokenAdministrationOperationsTests." --logger "trx;LogFileName=service-access-token-administration.trx" --results-directory $results
+    if ($LASTEXITCODE -ne 0) { throw "SI-05a2 GOVERNED TOKEN ADMINISTRATION TESTS FAILED" }
+    if (-not (Test-Path -LiteralPath $tokenAdmin)) { throw "Service token administration TRX missing." }
+    [xml]$tokenAdminReport = Get-Content -LiteralPath $tokenAdmin -Raw
+    $tokenAdminCases = @($tokenAdminReport.SelectNodes("//*[local-name()='UnitTestResult']"))
+    if ($tokenAdminCases.Count -ne 29) { throw "Expected exactly 29 service token administration cases, got $($tokenAdminCases.Count)." }
+    foreach ($case in $tokenAdminCases) {
+        if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-05a2 governed token administration case not passed." }
+    }
+
+    $tokenAdminStore = Join-Path $results "service-access-token-administration-store.trx"
+    dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~IdentityAccess.Tests.PostgreSql.ServiceAccessTokenAdministrationStoreContractTests." --logger "trx;LogFileName=service-access-token-administration-store.trx" --results-directory $results
+    if ($LASTEXITCODE -ne 0) { throw "SI-05a2 TOKEN ADMINISTRATION STORE TESTS FAILED" }
+    if (-not (Test-Path -LiteralPath $tokenAdminStore)) { throw "Service token administration store TRX missing." }
+    [xml]$tokenAdminStoreReport = Get-Content -LiteralPath $tokenAdminStore -Raw
+    $tokenAdminStoreCases = @($tokenAdminStoreReport.SelectNodes("//*[local-name()='UnitTestResult']"))
+    if ($tokenAdminStoreCases.Count -ne 23) { throw "Expected exactly 23 service token administration store cases, got $($tokenAdminStoreCases.Count)." }
+    foreach ($case in $tokenAdminStoreCases) {
+        if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-05a2 token administration store case not passed." }
+    }
+
     dotnet test IdentityAccess.sln -c Release --no-build --no-restore
     if ($LASTEXITCODE -ne 0) { throw "ORDINARY REGRESSION TESTS FAILED" }
 
@@ -211,10 +233,12 @@ try {
     Write-Host "Service token composition TRX: $tokenComposition"
     Write-Host "Service assignment TRX: $assignments"
     Write-Host "Service assignment administration TRX: $assignmentAdmin"
+    Write-Host "Service token administration TRX: $tokenAdmin"
+    Write-Host "Service token administration store TRX: $tokenAdminStore"
     Write-Host "Service operation authorization TRX: $operationGate"
     Write-Host "Service authorization audit TRX: $serviceAudit"
     Write-Host "The isolated identity_service_qual_* database is retained for inspection."
-    Write-Host "SI-05a1 - ALL GREEN" -ForegroundColor Green
+    Write-Host "SI-05a2 - ALL GREEN" -ForegroundColor Green
 }
 finally {
     Pop-Location
