@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-02c2b ALL GREEN reported by operator. SI-02 final staged migration 0029 qualification candidate delivered; execution pending. Production rollout, service authentication and worker admission remain open.
+**Status:** SI-01-HF1 through SI-02 FINAL ALL GREEN reported by operator. SI-03a service-client and public-key metadata source delivered; build/tests pending. Real service authentication, production rollout and worker admission remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -78,3 +78,7 @@ Operator reported `SI-02c2a - ALL GREEN`. SI-02c2b extends the isolated native P
 ## SI-02c2b acceptance / SI-02 final staged migration
 
 Operator reported `SI-02c2b - ALL GREEN`. Native governed administration acceptance is limited to the verified test composition; detailed TRX/counts not separately supplied. The [final migration gate](service-identity/MIGRATION_PROMOTION_AND_COMPATIBILITY.md) stages the identical reviewed SQL as version 0029, explicitly invokes the existing checksum-aware migrator on a fresh scratch database, and qualifies old-version-set rejection without weakening integrity. The ordinary migration set stays at 0001–0028. New build/native/regression runs remain open. No operational activation or rollout, no merge or SDK release. After successful final qualification, SI-03 may proceed while production schema compatibility and activation remain separate controlled rollout gates.
+
+## SI-02 FINAL acceptance / SI-03a authentication foundation
+
+The operator reported `SI-02 FINAL - ALL GREEN`. Accept isolated staged 0029 migration, directory and governed administration qualification; final counts/TRX were not separately supplied. SI-03a adds distinct confidential-client/public-key registration metadata, metadata-only eligibility and 28 domain cases. The target is OAuth client credentials with asymmetric client authentication, following RFC 9700, RFC 7523 and the November 2026 RFC 10070 audience update. No service token issuance, verifier, credential persistence, public endpoint, SDK release or operational schema change. [Authentication design and subsequent gates](service-identity/NON_INTERACTIVE_AUTHENTICATION.md).
