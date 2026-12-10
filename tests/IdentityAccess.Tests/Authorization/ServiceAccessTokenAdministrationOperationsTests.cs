@@ -142,8 +142,9 @@ namespace IdentityAccess.Tests.Authorization
         public async Task Read_only_authority_can_read_retained_revoked_metadata()
         {
             var f = Fixture(includeWrite: false);
-            f.Store.Record = Record(revoked: true);
-            f.Store.Records = [f.Store.Record];
+            var record = Record(revoked: true);
+            f.Store.Record = record;
+            f.Store.Records = [record];
             var token = TestContext.Current.CancellationToken;
             var read = await f.Operations.GetAsync(Request(), Placement.ClientId, TokenId, token);
             Assert.Equal(AdministrationAccessDecision.Allowed, read.Access.Decision);
