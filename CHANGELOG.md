@@ -1,3 +1,12 @@
+# Service Identity — SI-03b1 (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-03a ALL GREEN; final test counts not separately supplied.
+- Added immutable trusted service client placement inventory candidate, duplicate/human-client collision checks and exact logical database route resolution.
+- Added canonical RSA public-key validation with platform cryptography, SHA-256 pinning and defensive copies; explicit client lifecycle and terminal key revocation rules.
+- Added 46 cases; build/tests pending. Persistent directory/provisioning, governed key mutations, cryptographic assertion authentication and tokens remain open. No operational schema change, endpoint, grant or SDK release. [Placement and key contract](docs/service-identity/CONFIDENTIAL_CLIENT_PLACEMENT_AND_KEYS.md).
+
 # Service Identity — SI-03a (development candidate, unreleased)
 
 **Date:** 2026-12-10
