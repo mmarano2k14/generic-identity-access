@@ -1,3 +1,13 @@
+# Service Identity — SI-04a (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-03d2b ALL GREEN after focused-filter hotfix 1fbb2ac8.
+- Added explicit non-human service policy assignment, exact tenant/resource boundaries and published policy/model/statement grant provenance.
+- Added isolated pinned-manifest service projection evaluator reusing the existing CapabilityGrantAuthorizationEvaluator, RbacTrnCompiler and external RBAC adapter. No human membership or implicit grant.
+- Added 51 focused ordinary cases and a fresh-TRX qualification runner; new execution NOT_RUN. Persistence and authenticated service-eligible operation integration remain separate gates.
+- No migration, public endpoint, production DI, human OIDC, SDK or main change. [Service authorization foundation](docs/service-identity/SERVICE_AUTHORIZATION_FOUNDATION.md).
+
 # Service Identity — SI-03d2b (development candidate, unreleased)
 
 **Date:** 2026-12-10
