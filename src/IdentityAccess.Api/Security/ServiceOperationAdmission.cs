@@ -10,7 +10,8 @@ namespace IdentityAccess.Api.Security
     internal sealed record ServiceOperationAdmission(
         string OperationKey,
         AuthenticatedServiceTokenContext Actor,
-        ServiceAuthorizationRequest Request)
+        ServiceAuthorizationRequest Request,
+        Guid AuditEventId)
     {
         public override string ToString() => "ServiceOperationAdmission [server-only evidence]";
     }
