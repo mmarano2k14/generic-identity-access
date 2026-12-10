@@ -1,3 +1,12 @@
+# Service Identity — SI-03d2a (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-03d1 ALL GREEN; detailed TRX/counts not separately supplied.
+- Added staged PostgreSQL migration 0032 and server-only service token storage authority, exact consumed-receipt binding, unique issuance, digest-only persistence, current-state online lookup and terminal token revocation.
+- Added 21 focused contract cases and extended scratch PostgreSQL qualification with signed admissions, concurrent issuance, expiry, revocation and lifecycle invalidation. Build/native/regression NOT_RUN.
+- Existing migration SQL, human OIDC, endpoint, SDK, production DI and main unchanged. SI-03d2b trusted issuance/validation composition remains open. [Persistent token authority](docs/service-identity/PERSISTENT_SERVICE_ACCESS_TOKENS.md).
+
 # Service Identity — SI-03d1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
