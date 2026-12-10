@@ -1,6 +1,7 @@
 import { IdentityAccessClient as LegacyIdentityAccessClient } from "@identity-access/client";
 import type {
   FetchTransport as LegacyFetchTransport,
+  IdentityAccessServiceIdentityClient,
   IdentityAccessClientOptions as LegacyIdentityAccessClientOptions,
 } from "@identity-access/client";
 import type { GenericIdentityAuthenticationClient } from "./authentication";
@@ -41,6 +42,8 @@ export interface GenericIdentityClient {
   readonly accessControl: GenericIdentityAccessControlClient;
   readonly applicationSecurity: GenericIdentityApplicationSecurityClient;
   readonly security: GenericIdentitySecurityOperationsClient;
+  /** Additive service identity surface; optional for compatibility with existing injected clients. */
+  readonly serviceIdentity?: IdentityAccessServiceIdentityClient;
 }
 
 /**
@@ -51,6 +54,7 @@ export function createIdentityClient(options: GenericIdentityClientOptions): Gen
   const legacy = new LegacyIdentityAccessClient(options);
   return {
     authentication: legacy.authentication,
+    serviceIdentity: legacy.serviceIdentity,
     authorization: legacy.authorization,
     administration: legacy.administration,
     account: createGenericIdentityAccountClient(legacy.authentication, legacy.administration.credentials),
