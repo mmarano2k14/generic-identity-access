@@ -11,6 +11,8 @@
     <!-- Staged extension: not in the ordinary migration resource namespace or script discovery path. -->
     <EmbeddedResource Include="StagedMigrations/0029_service_principals.sql"
                       LogicalName="IdentityAccess.Infrastructure.PostgreSql.StagedMigrations.0029_service_principals.sql" />
+    <EmbeddedResource Include="StagedMigrations/0030_service_client_directory.sql"
+                      LogicalName="IdentityAccess.Infrastructure.PostgreSql.StagedMigrations.0030_service_client_directory.sql" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
