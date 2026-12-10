@@ -13,6 +13,11 @@ namespace IdentityAccess.Application.Storage
         Task<VersionedRecord<ServicePolicyAssignmentRegistration>?> GetAsync(ResolvedDatabaseRoute route,
             ServicePolicyAssignment assignment, CancellationToken cancellationToken);
 
+        /// <summary>Lists retained assignments for one exact principal, tenant and application, including revoked records.</summary>
+        Task<IReadOnlyList<VersionedRecord<ServicePolicyAssignmentRegistration>>> ListAsync(
+            ResolvedDatabaseRoute route, ServicePrincipalReference principal, TenantReference tenant,
+            ApplicationKey application, int offset, int limit, CancellationToken cancellationToken);
+
         Task<long> CreateAsync(ResolvedDatabaseRoute route, ServicePolicyAssignment assignment,
             CancellationToken cancellationToken);
 
