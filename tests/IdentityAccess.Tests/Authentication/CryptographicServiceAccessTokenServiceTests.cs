@@ -15,6 +15,7 @@ namespace IdentityAccess.Tests.Authentication
             var material = CryptographicServiceAccessTokenService.CreateCandidate(ClientId);
             var bearer = material.RevealBearer();
             Assert.Equal(CryptographicServiceAccessTokenService.WireLength, bearer.Length);
+            Assert.Equal(2, bearer.Split('.').Length);
             Assert.StartsWith("sat1_" + ClientId.ToString("N") + ".", bearer, StringComparison.Ordinal);
             var lookup = CryptographicServiceAccessTokenService.ReadLookup(bearer);
             Assert.NotNull(lookup);
