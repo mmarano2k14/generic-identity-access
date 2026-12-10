@@ -225,6 +225,12 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: twelve competing token registrations per signed admission, digest-only persistence and online lookup");
             output.WriteLine("PASS: terminal token revocation, expired tokens and receipts, current identity versions and retained records");
             output.WriteLine("SI-03d2a NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+
+            await ServiceAccessTokenCompositionNativeScenario.RunAsync(factory, routeA, token);
+            output.WriteLine("PASS: signed assertion to committed bearer, twelve concurrent requests and online service identity");
+            output.WriteLine("PASS: fresh lookup, audience and client isolation, retained placement and terminal revocation");
+            output.WriteLine("PASS: simulated committed response loss, post-commit cancellation and revocation before readback");
+            output.WriteLine("SI-03d2b NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
