@@ -1,7 +1,7 @@
 # SI-04b — Persistent service policy assignments and current grant projection
 
 **Date:** 2026-12-10  
-**Status:** SI-04a ALL GREEN reported by operator. SI-04b source candidate published; new build, native qualification and ordinary regression NOT_RUN.
+**Status:** SI-04b ALL GREEN reported by operator. SI-04c1 authenticated operation gate delivered; new qualification pending.
 
 ## Staged migration 0033
 
@@ -32,3 +32,7 @@ The native runner checks the single complete scratch scenario, previous focused 
 ## Next gates
 
 SI-04c: bind fresh service-token authentication to server-owned service-eligible operations, trusted resource coordinates and current grant projection; preserve typed denial and technical failure, service actor audit attribution and real external adapter qualification. Governed service assignment administration, operational migration and deployment, coordinated multi-database handover, resource ownership, consumer mandates and ongoing effect authorization remain explicit boundaries.
+
+## SI-04c1 follow-up
+
+See [Authenticated service authorization](AUTHENTICATED_SERVICE_AUTHORIZATION.md) for the isolated host operation gate, fresh bearer and grant confirmation. The preceding SI-04b qualification description records the prior gate. External RBAC binary qualification and typed service audit remain separate SI-04c2 obligations.
