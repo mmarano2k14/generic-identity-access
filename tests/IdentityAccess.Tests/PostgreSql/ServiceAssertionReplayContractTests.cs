@@ -52,6 +52,10 @@ namespace IdentityAccess.Tests.PostgreSql
         [InlineData("long-interval")]
         [InlineData("fractional-time")]
         [InlineData("non-utc")]
+        [InlineData("nbf-before-iat")]
+        [InlineData("nbf-at-expiry")]
+        [InlineData("fractional-nbf")]
+        [InlineData("non-utc-nbf")]
         public async Task Invalid_reservation_shape_is_rejected(string variant)
         {
             var input = Reservation();
@@ -64,6 +68,10 @@ namespace IdentityAccess.Tests.PostgreSql
                 "empty-interval" => input with { ExpiresAt = Start },
                 "long-interval" => input with { ExpiresAt = Start.AddSeconds(121) },
                 "fractional-time" => input with { IssuedAt = Start.AddTicks(1) },
+                "nbf-before-iat" => input with { NotBefore = Start.AddSeconds(-1) },
+                "nbf-at-expiry" => input with { NotBefore = Start.AddSeconds(60) },
+                "fractional-nbf" => input with { NotBefore = Start.AddTicks(1) },
+                "non-utc-nbf" => input with { NotBefore = Start.ToOffset(TimeSpan.FromHours(1)) },
                 _ => input with { IssuedAt = Start.ToOffset(TimeSpan.FromHours(1)) }
             };
             await Assert.ThrowsAsync<ArgumentException>(() =>
