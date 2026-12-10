@@ -21,7 +21,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql
         public Task MigrateAsync(
             ResolvedDatabaseRoute route,
             CancellationToken cancellationToken) =>
-            MigrateCoreAsync(route, includeStagedServiceIdentity: false, cancellationToken);
+            MigrateCoreAsync(route, stagedThroughVersion: 0, cancellationToken);
 
         /// <summary>
         /// Explicit server-side staging entry point for isolated service-identity qualification.
@@ -30,20 +30,34 @@ namespace IdentityAccess.Infrastructure.PostgreSql
         internal Task MigrateWithStagedServiceIdentityAsync(
             ResolvedDatabaseRoute route,
             CancellationToken cancellationToken) =>
-            MigrateCoreAsync(route, includeStagedServiceIdentity: true, cancellationToken);
+            MigrateCoreAsync(route, stagedThroughVersion: 29, cancellationToken);
+
+        /// <summary>
+        /// Explicit staging path through service client directory version 0030.
+        /// Ordinary migration discovery and the 0029-only path remain unchanged.
+        /// </summary>
+        internal Task MigrateWithStagedServiceClientsAsync(
+            ResolvedDatabaseRoute route,
+            CancellationToken cancellationToken) =>
+            MigrateCoreAsync(route, stagedThroughVersion: 30, cancellationToken);
 
         private async Task MigrateCoreAsync(
             ResolvedDatabaseRoute route,
-            bool includeStagedServiceIdentity,
+            int stagedThroughVersion,
             CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(route);
             cancellationToken.ThrowIfCancellationRequested();
 
             var baseline = LoadMigrations();
-            var migrations = includeStagedServiceIdentity
-                ? baseline.Append(LoadStagedServiceIdentityMigration()).OrderBy(m => m.Version).ToArray()
-                : baseline;
+            IReadOnlyList<EmbeddedMigration> migrations = stagedThroughVersion switch
+            {
+                0 => baseline,
+                29 => baseline.Append(LoadStagedServiceIdentityMigration()).OrderBy(m => m.Version).ToArray(),
+                30 => baseline.Append(LoadStagedServiceIdentityMigration())
+                    .Append(LoadStagedServiceClientMigration()).OrderBy(m => m.Version).ToArray(),
+                _ => throw IntegrityFailure()
+            };
             if (migrations.Select(m => m.Version).Distinct().Count() != migrations.Count)
                 throw IntegrityFailure();
 
@@ -201,6 +215,19 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             using var reader = new StreamReader(stream);
             var sql = reader.ReadToEnd();
             return new EmbeddedMigration(29, file, sql, MigrationChecksum.Compute(sql));
+        }
+
+        /// <summary>Loads only the explicitly staged service client directory migration.</summary>
+        internal static EmbeddedMigration LoadStagedServiceClientMigration()
+        {
+            const string file = "0030_service_client_directory.sql";
+            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
+            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
+            using var stream = assembly.GetManifestResourceStream(resource)
+                ?? throw new InvalidOperationException("The staged service client migration is unavailable.");
+            using var reader = new StreamReader(stream);
+            var sql = reader.ReadToEnd();
+            return new EmbeddedMigration(30, file, sql, MigrationChecksum.Compute(sql));
         }
 
         private static async Task<Dictionary<int, AppliedMigration>> LoadAppliedAsync(
