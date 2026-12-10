@@ -1,3 +1,12 @@
+# Service Identity — SI-03d2b (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-03d2a ALL GREEN; detailed native TRX/counts not separately supplied.
+- Added isolated trusted service token issuance and online authentication: fresh signed admission, exact route and versions, confirmed registration and current readback before bearer release, typed non-human context and fresh lookup per use.
+- Added 43 focused composition cases and extended native scratch qualification with signed concurrent issuance, durable readback, audience and placement isolation, revocation, lifecycle invalidation, simulated response loss and cancellation after commit. New build/native/regression execution NOT_RUN.
+- No migration SQL, human OIDC, public endpoint, production DI, SDK or main change. SI-04 service RBAC and operational activation remain open. [Trusted token composition](docs/service-identity/TRUSTED_SERVICE_TOKEN_AUTHENTICATION.md).
+
 # Service Identity — SI-03d2a (development candidate, unreleased)
 
 **Date:** 2026-12-10
