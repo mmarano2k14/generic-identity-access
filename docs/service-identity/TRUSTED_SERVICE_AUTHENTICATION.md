@@ -1,7 +1,7 @@
 # SI-03c3 — Trusted service authentication composition (unreleased candidate)
 
 **Date:** 2026-12-10  
-**Status:** SI-03c2 ALL GREEN reported by operator. SI-03c3 source published; build, native and regression execution NOT_RUN.
+**Status:** SI-03c3 ALL GREEN reported by operator. SI-03d1 token profile candidate delivered; new qualification pending. No production endpoint or token issuance enabled.
 
 ## Trust boundary
 
@@ -31,3 +31,7 @@ The result is an internal typed ServiceAuthenticationAdmission, containing the t
 SI-03d: typed service access-token issuance, separate validation profile, audience/lifetime and current-state verification. SI-04: service-specific RBAC and mandate boundaries. SI-05: SDK and administrative integration. SI-06: consumer integration and native worker qualification.
 
 This increment does not enable production DI, an HTTP token endpoint, access-token issuance, a public SDK surface or operational migrations. Human OIDC remains unchanged. Coordinated inventory/route activation across deployed instances, multi-physical-database handover, actual transport or database commit fault injection, bounded receipt retention and operational rollout remain open. The native response-loss test is a controlled simulation after a real commit, not an induced network failure.
+
+## SI-03d1 follow-up
+
+The next service access-token increment establishes an isolated opaque token candidate profile. See [Service access-token profile](SERVICE_ACCESS_TOKEN_PROFILE.md). The preceding qualification section records the earlier native gate. Token persistence, committed issuance, full online validation and operational activation remain open.
