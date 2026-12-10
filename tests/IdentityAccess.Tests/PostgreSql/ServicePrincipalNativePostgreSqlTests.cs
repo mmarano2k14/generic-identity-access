@@ -18,6 +18,7 @@ namespace IdentityAccess.Tests.PostgreSql
         public async Task FreshDatabaseQualifiesServiceDirectory()
         {
             var token = TestContext.Current.CancellationToken;
+            var externalRbac = ServiceExternalRbacQualification.Create(output);
             var database = ServicePrincipalQualificationConnectionFactory.DatabasePrefix + Guid.NewGuid().ToString("N");
             var settings = MaintenanceSettings();
             await using (var maintenance = new NpgsqlConnection(settings.ConnectionString))
@@ -232,7 +233,7 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: simulated committed response loss, post-commit cancellation and revocation before readback");
             output.WriteLine("SI-03d2b NATIVE SCENARIO PASSED; database retained for inspection: " + database);
 
-            await ServicePolicyAssignmentNativeScenario.RunAsync(factory, routeA, token);
+            await ServicePolicyAssignmentNativeScenario.RunAsync(factory, routeA, externalRbac, token);
             output.WriteLine("PASS: staged 0033 upgrade, historical checksums and prior migration refusal");
             output.WriteLine("PASS: published policy provenance, exact tenant/resource projection, concurrent activation and terminal revocation");
             output.WriteLine("PASS: inactive parent refusal, current-state projection and transactional mutation ledger");
@@ -245,6 +246,9 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: staged 0034, exact service audit actor, durable decision readback and immutable evidence");
             output.WriteLine("PASS: failed audit blocks admission; unauthenticated callers are not attributed to service actors");
             output.WriteLine("SI-04c2a NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+            output.WriteLine("PASS: real pinned external RBAC with persisted grants, signed bearer, audit, revocation and twelve concurrent decisions");
+            output.WriteLine("PASS: six supported grant patterns through service evaluator and real adapter using an explicitly synthetic projection; persisted managed-policy wildcard limitation verified");
+            output.WriteLine("SI-04c2b NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
