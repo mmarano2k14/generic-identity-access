@@ -208,6 +208,12 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: reserved client provisioning, separate native grants, parent activation checks and governed rotation audit");
             output.WriteLine("SI-03b2b1 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
             output.WriteLine("SI-03b2b2 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+
+            await ServiceAssertionReplayNativeScenario.RunAsync(factory, routeA, token);
+            output.WriteLine("PASS: staged 0031 upgrade, historical checksums and prior-version-set refusal");
+            output.WriteLine("PASS: twelve concurrent replay reservations, durable exclusion across stores and key rotation");
+            output.WriteLine("PASS: current lifecycle, exact observed versions, key pin, database clock and receipt retention");
+            output.WriteLine("SI-03c2 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
