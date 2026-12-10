@@ -12,7 +12,20 @@ namespace IdentityAccess.Rbac.MultiplexedIntegrationTests
             var dir = Environment.GetEnvironmentVariable("MULTIPLEXED_RBAC_REFERENCE_DIR");
             Assert.False(string.IsNullOrWhiteSpace(dir),
                 "MULTIPLEXED_RBAC_REFERENCE_DIR must point to the external RBAC net10.0 output directory.");
-            return new MultiplexedRbacAuthorizationAdapter(new MultiplexedRbacAdapterOptions(dir!));
+            var adapter = new MultiplexedRbacAuthorizationAdapter(new MultiplexedRbacAdapterOptions(dir!));
+            var corePin = Environment.GetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_RBAC_CORE_SHA256");
+            var abstractionsPin = Environment.GetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_RBAC_ABSTRACTIONS_SHA256");
+            if (corePin is not null || abstractionsPin is not null)
+            {
+                Assert.Matches("^[0-9A-F]{64}$", corePin ?? string.Empty);
+                Assert.Matches("^[0-9A-F]{64}$", abstractionsPin ?? string.Empty);
+                var report = adapter.ProbeCompatibility();
+                Assert.True(report.IsCompatible,
+                    $"Pinned RBAC distribution failed compatibility: {report.FailureCode}: {report.DiagnosticDetail}");
+                Assert.Equal(corePin, report.CoreAssemblySha256);
+                Assert.Equal(abstractionsPin, report.AbstractionsAssemblySha256);
+            }
+            return adapter;
         }
 
         [Fact]
