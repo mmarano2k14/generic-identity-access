@@ -1,7 +1,7 @@
 # SI-04c1 — Authenticated service authorization composition
 
 **Date:** 2026-12-10  
-**Status:** SI-04b ALL GREEN reported by operator. SI-04c1 candidate source published; new build, native qualification and ordinary regression NOT_RUN.
+**Status:** SI-04c1 ALL GREEN reported by operator. SI-04c2a typed authorization audit candidate delivered; new qualification pending.
 
 ## Trust and operation boundary
 
@@ -35,3 +35,7 @@ The runner checks the single complete native scenario, preceding focused gates, 
 ## Next gates
 
 SI-04c2: typed non-human authorization audit attribution and external Multiplexed RBAC qualification, including wildcard behavior and actual adapter compatibility. Service-operation eligibility remains explicitly server-owned. Governed assignment/token administration, protected protocol endpoints, production dependency registration, SDK and consumer integration remain subsequent work. No new migration, human OIDC change, operational deployment or merge to main.
+
+## SI-04c2a follow-up
+
+[Typed service authorization audit](SERVICE_AUTHORIZATION_AUDIT.md) adds mandatory durable evaluation evidence and post-audit token revalidation. The preceding qualification description records SI-04c1. The real external RBAC binary gate remains SI-04c2b.
