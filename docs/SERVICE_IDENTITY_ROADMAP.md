@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-05a1 ALL GREEN reported by operator. SI-05a2 governed service token revocation candidate delivered; new build/real RBAC/native/regression qualification pending. Protected transport, SDK and operational activation remain open.
+**Status:** SI-01-HF1 through SI-05a2 ALL GREEN reported by operator (SI-05a2 after HF1). SI-05b1 trusted host composition and startup readiness candidate delivered; build/real RBAC/native/regression pending. Protected service transport, administration endpoints, SDK and operational rollout remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -150,3 +150,7 @@ Operator reported `SI-04c2b - ALL GREEN` with the real RBAC qualification runner
 ## SI-05a1 acceptance / SI-05a2 governed token revocation
 
 Operator reported `SI-05a1 - ALL GREEN`; detailed final TRX not separately supplied. [SI-05a2](service-identity/GOVERNED_SERVICE_TOKEN_REVOCATION.md) adds dedicated human token administration authority, safe retained metadata and exact terminal revocation with mandatory co-committed actor evidence using staged migration 0035. Twenty-nine administration cases and twenty-three contract cases, plus extended native qualification, remain NOT_RUN. SI-05b covers explicit host/API and protected transport activation. No historical SQL, production endpoint, SDK or main change.
+
+## SI-05a2 acceptance / SI-05b1 trusted host preparation
+
+Operator reported `SI-05a2 - ALL GREEN` after the xUnit2031-only HF1 (`bdfea86`); final TRX not separately supplied. [SI-05b1](service-identity/TRUSTED_SERVICE_IDENTITY_HOST_PREPARATION.md) adds explicit disabled-by-default Development/Testing host composition, independent inventory and RBAC pins, exact route/model preparation and read-only staged migration metadata verification through 0035. Forty-six focused tests and extended native qualification remain NOT_RUN. No HTTP service endpoint, automatic migration, human OIDC change, SDK publication or main merge. SI-05b2 addresses protected token transport, followed by governed administration endpoints.
