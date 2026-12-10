@@ -72,11 +72,11 @@ namespace IdentityAccess.Tests.PostgreSql
                 new ServicePrincipalTestRouteResolver(route), principals, clients,
                 new PostgreSqlServiceAssertionReplayStore(factory), TimeProvider.System);
 
-            async Task<ServiceAccessTokenCandidate> PrepareAsync()
+            async Task<ServiceAccessTokenCandidate> PrepareAsync(int assertionLifetimeSeconds = 100)
             {
                 var issued = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
                 var assertion = ServiceAssertionTestSigner.Sign(rsa, key.KeyId, placement.ClientId, Issuer,
-                    Guid.NewGuid(), issued.AddSeconds(-5), issued.AddSeconds(-2), issued.AddSeconds(100));
+                    Guid.NewGuid(), issued.AddSeconds(-5), issued.AddSeconds(-2), issued.AddSeconds(assertionLifetimeSeconds));
                 var admission = await authentication.TryAuthenticateAsync(placement.ClientId, assertion, token);
                 Assert.NotNull(admission);
                 var p = await principals.GetAsync(route, principal, token);
@@ -154,6 +154,19 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.False(await restarted.TryIssueAsync(route, profile, first.Registration,
                 first.Material.Lookup.TokenSha256, token));
 
+            // Short actual lifetime and expired receipt checks use real database time.
+            var expiredReceipt = await PrepareAsync(12);
+            var shortCandidate = await PrepareAsync();
+            var shortened = shortCandidate.Registration with
+                { ExpiresAt = shortCandidate.Registration.IssuedAt.AddSeconds(5) };
+            Assert.True(await storeA.TryIssueAsync(route, profile, shortened,
+                shortCandidate.Material.Lookup.TokenSha256, token));
+            await Task.Delay(TimeSpan.FromSeconds(13), token);
+            Assert.Null(await storeA.FindCurrentAsync(route, profile, placement,
+                shortCandidate.Material.Lookup.TokenSha256, token));
+            Assert.False(await storeA.TryIssueAsync(route, profile, expiredReceipt.Registration,
+                expiredReceipt.Material.Lookup.TokenSha256, token));
+
             var stale = await PrepareAsync();
             await principals.TransitionAsync(route, principal, ServicePrincipalStatus.Active,
                 ServicePrincipalStatus.Suspended, 2, token);
@@ -167,6 +180,18 @@ namespace IdentityAccess.Tests.PostgreSql
                 other.Material.Lookup.TokenSha256, token));
             Assert.False(await restarted.TryIssueAsync(route, profile, stale.Registration,
                 stale.Material.Lookup.TokenSha256, token));
+
+            var beforeClientSuspension = await PrepareAsync();
+            Assert.True(await restarted.TryIssueAsync(route, profile, beforeClientSuspension.Registration,
+                beforeClientSuspension.Material.Lookup.TokenSha256, token));
+            await clients.TransitionClientAsync(route, placement, ServiceClientStatus.Active,
+                ServiceClientStatus.Suspended, 2, token);
+            Assert.Null(await restarted.FindCurrentAsync(route, profile, placement,
+                beforeClientSuspension.Material.Lookup.TokenSha256, token));
+            await clients.TransitionClientAsync(route, placement, ServiceClientStatus.Suspended,
+                ServiceClientStatus.Active, 3, token);
+            Assert.Null(await restarted.FindCurrentAsync(route, profile, placement,
+                beforeClientSuspension.Material.Lookup.TokenSha256, token));
 
             var afterReactivation = await PrepareAsync();
             Assert.True(await restarted.TryIssueAsync(route, profile, afterReactivation.Registration,
@@ -188,7 +213,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 var refused = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync(token));
                 Assert.Equal("55000", refused.SqlState);
             }
-            Assert.Equal(3L, await CountAsync(native, placement, token));
+            Assert.Equal(5L, await CountAsync(native, placement, token));
         }
 
         private static async Task<long> CountAsync(NpgsqlConnection connection,
