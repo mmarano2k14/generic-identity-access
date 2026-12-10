@@ -52,9 +52,14 @@ builder.Services.AddIdentityAccessWebAuthnProvider(
 builder.AddIdentityAdministrationAuthorization();
 builder.AddIdentityApiFeatures();
 builder.AddIdentityAdministrationSecurity();
+builder.AddServiceIdentityPreparation();
 builder.AddIdentityAccessDiagnostics();
 
 var app = builder.Build();
+using (var preparationTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(120)))
+{
+    await app.PrepareServiceIdentityAsync(preparationTimeout.Token);
+}
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseExceptionHandler();
 
