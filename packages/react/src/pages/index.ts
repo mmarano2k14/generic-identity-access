@@ -31,3 +31,5 @@ export * from "./ResourceScopeDetailsPage";
 export * from "./TenantLinkedUsersPage";
 export * from "./UserAccessInsightPanel";
 export * from "./UserPasswordCredentialPanel";
+
+export * from "./ServiceIdentityAdministrationPage";
