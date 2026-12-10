@@ -19,3 +19,5 @@ export * from "./access-control";
 export * from "./application-security";
 
 export * from "./security-operations";
+
+export * from "./service-identity";
