@@ -5,32 +5,18 @@ using IdentityAccess.Application.Routing;
 using IdentityAccess.Application.Storage;
 using IdentityAccess.Domain;
 using IdentityAccess.Infrastructure.Authentication;
-using IdentityAccess.Infrastructure.PostgreSql;
 using IdentityAccess.Infrastructure.PostgreSql.Directory;
 using Npgsql;
 
 namespace IdentityAccess.Tests.PostgreSql
 {
-    /// <summary>Native candidate qualification in the already generated local scratch database.</summary>
+    /// <summary>Native staged directory qualification in the already generated local scratch database.</summary>
     internal static class ServiceClientDirectoryNativeScenario
     {
         public static async Task<string> RunAsync(ServicePrincipalQualificationConnectionFactory factory,
             ResolvedDatabaseRoute baselineRoute, CancellationToken token)
         {
-            var candidate = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "service-identity",
-                "service_client_directory.candidate.sql"));
-            await using (var connection = await factory.OpenNativeAsync(baselineRoute, token))
-            {
-                await using var check = new NpgsqlCommand("""
-                    SELECT count(*) FROM identity_access.schema_migrations WHERE version = 29;
-                    """, connection);
-                Assert.Equal(1L, (long)(await check.ExecuteScalarAsync(token)
-                    ?? throw new InvalidOperationException("Missing staged migration count.")));
-                await using var transaction = await connection.BeginTransactionAsync(token);
-                await using var apply = new NpgsqlCommand(candidate, connection, transaction);
-                await apply.ExecuteNonQueryAsync(token);
-                await transaction.CommitAsync(token);
-            }
+            var migrationChecksum = await ServiceClientMigrationNativeScenario.RunAsync(factory, baselineRoute, token);
 
             var application = new ApplicationKey("credential-worker");
             var scopeA = Guid.NewGuid();
@@ -221,7 +207,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 """, native);
             Assert.Equal(11L, (long)(await total.ExecuteScalarAsync(token)
                 ?? throw new InvalidOperationException("Missing client audit count.")));
-            return MigrationChecksum.Compute(candidate);
+            return migrationChecksum;
         }
 
         private static ServiceClientKeyRegistration Registration(ServiceClientPlacement placement, Guid keyId,
@@ -232,14 +218,6 @@ namespace IdentityAccess.Tests.PostgreSql
         private static ResolvedDatabaseRoute Route(ResolvedDatabaseRoute baseline, Guid scope, ApplicationKey application) =>
             new(new DatabaseRouteRequest(application, scope), baseline.DestinationKey, baseline.ConnectionSecretReference,
                 baseline.ConfigurationRevision, baseline.RouteVersion);
-
-        private static string RepositoryRoot()
-        {
-            for (DirectoryInfo? current = new DirectoryInfo(AppContext.BaseDirectory); current is not null; current = current.Parent)
-                if (File.Exists(Path.Combine(current.FullName, "IdentityAccess.sln")))
-                    return current.FullName;
-            throw new InvalidOperationException("Repository root could not be located.");
-        }
 
         private static async Task RejectAsync(NpgsqlConnection connection, ServiceClientPlacement placement,
             Guid? keyId, string sql, string expectedState, CancellationToken token)
