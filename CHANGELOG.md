@@ -1,3 +1,12 @@
+# Service Identity — SI-03c2 (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-03c1 ALL GREEN; detailed TRX/counts not separately supplied.
+- Added route-bound atomic PostgreSQL replay storage with current active-state and exact directory-version checks, registered key pin, database clock checks and client-wide assertion uniqueness independent of rotation.
+- Added explicitly staged 0031 with retained identifier-only receipts, 15 ordinary cases and an extended scratch native scenario with twelve concurrent reservations. Build/native/regression NOT_RUN. Trusted proof composition, failure injection and operational retention remain open.
+- No operational migration, existing SQL changes, human OIDC changes, endpoint, token issuance, production DI, SDK release or main change. [Replay protection](docs/service-identity/ATOMIC_REPLAY_PROTECTION.md).
+
 # Service Identity — SI-03c1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
