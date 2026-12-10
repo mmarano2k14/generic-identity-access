@@ -214,6 +214,11 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: twelve concurrent replay reservations, durable exclusion across stores and key rotation");
             output.WriteLine("PASS: current lifecycle, exact observed versions, key pin, database clock and receipt retention");
             output.WriteLine("SI-03c2 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+
+            await ServiceAuthenticationNativeScenario.RunAsync(factory, routeA, token);
+            output.WriteLine("PASS: real signed assertion composition, twelve concurrent attempts and durable client-wide exclusion");
+            output.WriteLine("PASS: signed nbf on database clock, lifecycle change before consumption and simulated committed response loss");
+            output.WriteLine("SI-03c3 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
