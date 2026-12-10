@@ -1,12 +1,12 @@
-# SI-02a — Persistent service directory candidate
+# SI-02b — Persistent service directory and native qualification
 
 **Date:** 2026-12-10  
-**Status:** source candidate published; new build, regression and native database qualification NOT_RUN.  
-**Predecessor:** SI-01-HF1 local ALL GREEN reported by operator.
+**Status:** SI-02a ALL GREEN reported by the operator. SI-02b native qualification harness published; its build and native execution are NOT_RUN until the operator runs the explicit local qualification.  
+**Predecessor:** SI-01-HF1 and SI-02a local ALL GREEN reported by operator.
 
 ## Boundaries
 
-This increment adds internal storage and lifecycle contracts to the existing Identity Directory data set. No new HTTP endpoint, production DI registration, authentication method, grant, credential, session or SDK release is introduced. The current human directory and RBAC are unchanged.
+The internal storage and lifecycle contracts use the existing Identity Directory data set. No new HTTP endpoint, production DI registration, authentication method, grant, credential, session or SDK release is introduced. The current human directory and RBAC are unchanged.
 
 The SQL review candidate is deliberately outside the embedded Migrations directory. The application must not use this store against the active operational database until isolated native qualification, authorized administration composition, and explicit migration promotion have passed. Do not manually install the candidate into the shared database. The existing migrator fails closed on unknown historical versions; do not share a new schema with an older running binary without an explicit compatibility plan.
 
@@ -27,20 +27,40 @@ Same-state requests are rejected. State changes are administrative metadata only
 
 ## Audit
 
-The candidate table uses the existing transactional security mutation ledger function from migration 0011. It records only safe keys (scope, application and principal ID) and reuses the current human administration correlation/actor context when available. This is not a proof of authorized service administration or typed non-human audit attribution. No changes to the audit ledger or its actor model are made in SI-02a. Typed service actor provenance and verified service authority remain future work.
+The candidate table uses the existing transactional security mutation ledger function from migration 0011. It records only safe keys (scope, application and principal ID) and reuses the current human administration correlation/actor context when available. This is not a proof of authorized service administration or typed non-human audit attribution. No changes to the audit ledger or its actor model are made. Typed service actor provenance and verified service authority remain future work.
 
-## Qualification
+## SI-02a source qualification
 
-The source/guard suite adds 21 cases: all 16 lifecycle pairs, invalid scope/application and activation-on-create, invalid version/retirement, listing bounds, and a non-embedded schema/ledger contract test. The guard tests use a connection factory that must not open a connection. They are not real SQL execution or proof of isolation under concurrency.
+The source/guard suite adds 21 cases: all 16 lifecycle pairs, invalid scope/application and activation-on-create, invalid version/retirement, listing bounds, and a non-embedded schema/ledger contract test. The guard tests use a connection factory that must not open a connection. They are not real SQL execution or proof of isolation under concurrency. The operator reported SI-02a ALL GREEN; final test counts were not separately supplied.
 
-Run from the isolated worktree:
+## SI-02b isolated native qualification
+
+Run from the service-identity worktree:
 
 ```powershell
-dotnet build IdentityAccess.sln -c Release --no-restore
-dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~ServicePrincipal"
-dotnet test IdentityAccess.sln -c Release --no-build --no-restore
+.\scripts\service-identity\qualify-persistence.ps1
 ```
 
-Next, SI-02b must verify native PostgreSQL on an explicitly isolated database: registration uniqueness, cross-scope/app predicates, state transition constraints, stale concurrent update rejection, transactional audit co-commit and rollback, and retention. Review migration numbering against the complete current set before promoting the candidate into embedded migrations. SI-02c must implement the trusted authorized administrative lifecycle boundary, including application registration verification, audit attribution and negative authorization tests. Then SI-03 non-interactive authentication, SI-04 service RBAC, SI-05 SDK/admin and SI-06 real consumer integration remain separate gates.
+A local PostgreSQL instance must be available on 127.0.0.1, port 5432 by default. A different local port can be selected with -Port. Enter the local database account at the credential prompt. It must be allowed to create a database and apply the baseline schema to its own new database. Credentials are not committed or written to the test report; the script supplies them to the child process through temporarily scoped environment variables and restores their previous values in finally.
 
-No database migration was applied by this increment, and no existing SDK package version was changed.
+The harness explicitly opts in at both compilation and execution. It uses the postgres maintenance database only to create a randomly named identity_service_qual_* database from template0. The generated name is not accepted from caller configuration. Every qualification connection checks the selected database. The existing embedded migrations are applied and then rerun to check checksum/idempotent reentry; the unembedded service directory candidate is applied only to that new database. No existing operational database is migrated, dropped or truncated.
+
+The single native scenario exercises:
+
+- actual PostgreSQL store persistence and bounded listing;
+- repeated local service IDs across separate identity scopes and application-specific read/write isolation;
+- native scoped uniqueness and rejection of invalid initial status, missing version increments and immutable-coordinate/name changes;
+- two competing independent connections using the same expected row version, with exactly one successful activation and one concurrency failure;
+- suspend, reactivate, retire, stale-version and terminal-state rejection;
+- rejection of ordinary DELETE and TRUNCATE on the scratch table;
+- exact transactional ledger keys, co-committed mutation counts (5 + 1 + 1 = 7) and rollback of a newly inserted principal and its audit record.
+
+The report records the scratch database name and normalized candidate SHA-256. The wrapper requires a fresh TRX containing exactly one passed native scenario before restoring the ordinary build and rerunning the full solution tests. A missing or skipped native scenario is not success. The scratch database is intentionally retained for inspection; clean it up separately after evidence review. It contains only synthetic fixtures and the baseline schema. Test report files are under artifacts/test-results.
+
+**Acceptance boundaries:** the new test is not part of ordinary builds and has not yet been executed. It verifies separate logical scopes and applications on one local scratch database using a qualification-specific connection factory; it does not independently prove production multi-database routing, service authentication, administrative RBAC or typed service-actor audit attribution. It uses a privileged local database account for DDL and controlled fixture checks, not the eventual least-privilege service role.
+
+## Next acceptance gates
+
+After real SI-02b evidence is supplied, review the complete current migration set and explicitly promote the SQL candidate using the next available migration number. Do not automatically apply it to the operational database. SI-02c must implement the trusted authorized administrative lifecycle boundary, including application registration verification, audit attribution and negative authorization tests. Then SI-03 non-interactive authentication, SI-04 service RBAC, SI-05 SDK/admin and SI-06 real consumer integration remain separate gates.
+
+No shared database migration, production DI, human authentication, RBAC or SDK version was changed by SI-02b.
