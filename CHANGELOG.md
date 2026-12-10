@@ -1,3 +1,12 @@
+# Service Identity — SI-02 final staged migration (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-02c2b ALL GREEN; final counts/TRX not separately supplied.
+- Staged exact reviewed SQL as version 0029 in a separate resource namespace; added an explicit internal migration entry point sharing existing lock/transaction/checksum behavior. Ordinary migration discovery and scripts remain at baseline.
+- Native upgrade scenario verifies historical metadata, exact checksum, repeat application, existing human record, empty new directory and fail-closed refusal by the ordinary migration set. All prior native checks retained. Build/native/regression pending.
+- No operational migration, production DI, SDK version, authentication or grant changes; coordinated deployment remains separate. [Migration promotion and compatibility](docs/service-identity/MIGRATION_PROMOTION_AND_COMPATIBILITY.md).
+
 # Service Identity — SI-02c2b (native qualification candidate, unreleased)
 
 **Date:** 2026-12-10
