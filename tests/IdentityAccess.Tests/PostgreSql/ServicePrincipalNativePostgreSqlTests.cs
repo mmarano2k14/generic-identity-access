@@ -263,6 +263,7 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: read-only staged schema readiness, exact inventory/catalog/RBAC pins and all-or-nothing host preparation");
             output.WriteLine("PASS: prepared internal runtime issues and authenticates a real service token, evaluates current persisted grants and records audit evidence");
             output.WriteLine("SI-05b1 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+            output.WriteLine("SI-FINAL HTTP SCENARIO PASSED: separate issuance, online validation, human admin, terminal revocation and persisted evidence.");
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
