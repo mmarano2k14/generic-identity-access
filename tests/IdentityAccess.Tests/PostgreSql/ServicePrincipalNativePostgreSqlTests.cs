@@ -202,6 +202,10 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("Client directory candidate SHA-256 (normalized LF): " + clientDirectoryChecksum);
             output.WriteLine("PASS: native client/key directory, exact foreign keys, uniqueness, concurrency, lifecycle and audit rollback");
             output.WriteLine("SI-03b2a NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+
+            await ServiceClientGovernedNativeScenario.RunAsync(settings.ConnectionString, database, token);
+            output.WriteLine("PASS: reserved client provisioning, separate native grants, parent activation checks and governed rotation audit");
+            output.WriteLine("SI-03b2b1 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
