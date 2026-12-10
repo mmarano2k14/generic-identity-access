@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-03b2a ALL GREEN reported by operator. SI-03b2b1 governed provisioning and extended native scenario delivered; execution pending. Inventory coordination, migration promotion, authentication and production rollout remain open.
+**Status:** SI-01-HF1 through SI-03b2b1 ALL GREEN reported by operator. SI-03b2b2 pinned inventory and staged migration qualification candidate delivered; execution pending. Cryptographic authentication, production rollout and worker admission remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -94,3 +94,7 @@ Operator reported `SI-03b1 - ALL GREEN`. SI-03b2a implements the internal servic
 ## SI-03b2a acceptance / SI-03b2b1 candidate
 
 Operator reported `SI-03b2a - ALL GREEN`. SI-03b2b1 adds governed client/key operations on pre-reserved trusted placements, fixed independent capabilities, parent activation locks, and native human actor/audit and grant revocation qualification. Eighteen new ordinary cases. Source delivered, new build/native/regression qualification pending. [Governed provisioning](service-identity/GOVERNED_CLIENT_PROVISIONING.md). SI-03b2b2 coordinated inventory publication/retirement and staged migration 0030 promotion remain open. No token issuance, production DI, SDK release, shared migration or merge.
+
+## SI-03b2b1 acceptance / SI-03b2b2 candidate
+
+Operator reported `SI-03b2b1 - ALL GREEN`. SI-03b2b2 adds immutable sequential inventory snapshots with independently trusted activation pins, retained reservations, staged 0030 and native upgrade/reentry/old-version-set refusal tests. Eighteen new ordinary cases; all new compilation/native/regression checks pending. [Client inventory and migration](service-identity/CLIENT_INVENTORY_AND_MIGRATION.md). This qualifies a release-pinned inventory contract, not a distributed publication authority. Actual common-pin distribution, cross-instance activation, operational migration and service authentication remain separate gates. No SDK release or merge.
