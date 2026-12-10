@@ -1,3 +1,13 @@
+# Service Identity — SI-04c1 (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-04b ALL GREEN; detailed TRX/counts not separately supplied.
+- Added isolated host service-operation gate with explicit pinned operation definitions, typed actor and exact tenant/resource boundary. Identity administration is excluded.
+- Reused existing projection and RBAC/TRN, confirming the grant set and original bearer on the original route after positive evaluation. Distinct outcomes and no cached admission.
+- Added 36 focused cases and native signed-bearer/persistent-grant qualification with controlled revocation during evaluation. New execution NOT_RUN. Actual external RBAC and typed service audit remain SI-04c2.
+- No migration, human OIDC, external RBAC engine, production endpoint/DI, SDK or main change. [Authenticated service authorization](docs/service-identity/AUTHENTICATED_SERVICE_AUTHORIZATION.md).
+
 # Service Identity — SI-04b (development candidate, unreleased)
 
 **Date:** 2026-12-10
