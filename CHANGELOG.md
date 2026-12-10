@@ -1,3 +1,12 @@
+# Service Identity — SI-03b2b2 (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-03b2b1 ALL GREEN; detailed TRX/counts not separately supplied.
+- Added immutable issuer-wide inventory snapshot validation, sequential revision/predecessor hash, retained reservations, canonical SHA-256 and independently trusted activation pins. Eighteen new ordinary cases; distributed publication and runtime activation remain separate gates.
+- Staged exact previously qualified SQL as 0030; added explicit migration path, native historical metadata/principal preservation, reentry and earlier-version-set refusal. Extended the governed native fixture to verify retirement retention across pinned inventory revisions.
+- New build/native/regression qualification pending. Ordinary migration discovery stays 0001–0028, no operational migration, endpoint, token issuance, SDK or main-branch change. [Inventory and migration](docs/service-identity/CLIENT_INVENTORY_AND_MIGRATION.md).
+
 # Service Identity — SI-03b2b1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
