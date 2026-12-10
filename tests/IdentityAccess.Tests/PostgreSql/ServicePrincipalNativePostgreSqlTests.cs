@@ -88,6 +88,29 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Equal("23505", duplicate.SqlState);
             output.WriteLine("PASS: native persistence, scoped reads, pagination and scoped uniqueness");
 
+            await using (var guardConnection = await factory.OpenNativeAsync(routeA, token))
+            {
+                var invalidReference = new ServicePrincipalReference(scopeA, Guid.NewGuid());
+                await RejectAsync(guardConnection, invalidReference, """
+                    INSERT INTO identity_access.service_principals
+                        (identity_scope_id, service_principal_id, application_key, display_name, status)
+                    VALUES (@scope, @principal, 'example-worker', 'Invalid registration', 2);
+                    """, "23514", token);
+                Assert.Null(await store.GetAsync(routeA, invalidReference, token));
+                Assert.Equal(0L, await LedgerCountAsync(guardConnection, null, invalidReference, Application, token));
+                await RejectAsync(guardConnection, principalA, """
+                    UPDATE identity_access.service_principals
+                    SET status = 2
+                    WHERE identity_scope_id = @scope AND service_principal_id = @principal;
+                    """, "23514", token);
+                await RejectAsync(guardConnection, principalA, """
+                    UPDATE identity_access.service_principals
+                    SET status = 2, row_version = row_version + 1, display_name = 'Changed'
+                    WHERE identity_scope_id = @scope AND service_principal_id = @principal;
+                    """, "23514", token);
+            }
+            output.WriteLine("PASS: pending-only insert, exact version increment and immutable metadata");
+
             async Task<bool> ActivateAsync()
             {
                 try
@@ -173,6 +196,12 @@ namespace IdentityAccess.Tests.PostgreSql
             }
             Assert.Null(await store.GetAsync(routeA, rollbackReference, token));
             Assert.Equal(0L, await LedgerCountAsync(native, null, rollbackReference, Application, token));
+            await using var auditTotal = new NpgsqlCommand("""
+                SELECT count(*) FROM identity_access.security_mutation_events
+                WHERE table_name = 'service_principals';
+                """, native);
+            Assert.Equal(7L, (long)(await auditTotal.ExecuteScalarAsync(token)
+                ?? throw new InvalidOperationException("Missing audit total.")));
             output.WriteLine("PASS: exact audit keys, co-committed mutations and transaction rollback");
             output.WriteLine("SI-02b NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
@@ -238,7 +267,7 @@ namespace IdentityAccess.Tests.PostgreSql
 
         private static string RepositoryRoot()
         {
-            for (var current = new DirectoryInfo(AppContext.BaseDirectory); current is not null; current = current.Parent)
+            for (DirectoryInfo? current = new DirectoryInfo(AppContext.BaseDirectory); current is not null; current = current.Parent)
                 if (File.Exists(Path.Combine(current.FullName, "IdentityAccess.sln")))
                     return current.FullName;
             throw new InvalidOperationException("Repository root could not be located.");
