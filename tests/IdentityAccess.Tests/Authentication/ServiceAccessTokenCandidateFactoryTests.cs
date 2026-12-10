@@ -89,6 +89,8 @@ namespace IdentityAccess.Tests.Authentication
 
         [Theory]
         [InlineData("expired-admission")]
+        [InlineData("overlong-assertion")]
+        [InlineData("assertion-outside-key")]
         [InlineData("clock-regression")]
         [InlineData("issuer")]
         [InlineData("route")]
@@ -112,6 +114,14 @@ namespace IdentityAccess.Tests.Authentication
             switch (variant)
             {
                 case "expired-admission": now = admission.ExpiresAt; break;
+                case "overlong-assertion": admission = admission with { ExpiresAt = admission.IssuedAt.AddSeconds(121) }; break;
+                case "assertion-outside-key":
+                    var currentKey = f.Key!.Value;
+                    f.Key = new VersionedRecord<ServiceClientKeyRegistration>(new ServiceClientKeyRegistration(
+                        currentKey.ClientRegistrationId, currentKey.Principal, currentKey.Application,
+                        currentKey.KeyId, currentKey.PublicKeySha256, currentKey.NotBefore,
+                        admission.ExpiresAt.AddSeconds(-1), ServiceClientKeyStatus.Active), f.Key!.Version);
+                    break;
                 case "clock-regression": now = admission.AdmittedAt.AddTicks(-1); break;
                 case "issuer": admission = admission with { Issuer = "https://other.example.test" }; break;
                 case "route":
