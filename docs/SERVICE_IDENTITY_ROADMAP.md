@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-04c1 ALL GREEN reported by operator. SI-04c2a typed service authorization audit candidate delivered; build/native/regression pending. Actual external RBAC qualification, governed administration and operational activation remain open.
+**Status:** SI-01-HF1 through SI-04c2a ALL GREEN reported by operator. SI-04c2b real external RBAC qualification source delivered; actual external/native/regression execution pending. Governed administration, public protocol activation and operational rollout remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -138,3 +138,7 @@ Operator reported `SI-04b - ALL GREEN`; detailed TRX/counts not separately suppl
 ## SI-04c1 acceptance / SI-04c2a typed service audit
 
 Operator reported `SI-04c1 - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-04c2a](service-identity/SERVICE_AUTHORIZATION_AUDIT.md) adds staged migration 0034, exact typed non-human actor evidence, mandatory confirmed audit before admission, correlation and post-audit token revalidation. Nineteen audit contract cases and thirteen additional operation gate cases, plus extended native qualification, remain NOT_RUN. SI-04c2b must qualify the actual external Multiplexed RBAC binaries and service integration. No historical migration, human audit/OIDC, production endpoint, SDK or main change.
+
+## SI-04c2a acceptance / SI-04c2b real external RBAC qualification
+
+Operator reported `SI-04c2a - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-04c2b](service-identity/REAL_MULTIPLEXED_RBAC_QUALIFICATION.md) requires explicitly selected compatible RBAC binaries with matching fingerprints, all 17 existing real-engine tests, and the native signed-bearer/real persisted-grant/audit path with the actual adapter. Twelve concurrent concrete decisions and twelve synthetic-projection pattern evaluations extend the scratch qualification. The existing managed-policy concrete capability foreign key is verified; persistent wildcards remain a separate schema/authorization decision, not a claimed feature. New execution NOT_RUN. No production source, migration, SDK, endpoint or main change.
