@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1, SI-02a and SI-02b ALL GREEN reported by operator. SI-02c1 service administration admission source published; tests/build pending. Directory mutation composition, migration promotion, service authentication, grants and worker admission remain open.
+**Status:** SI-01-HF1, SI-02a, SI-02b and SI-02c1 ALL GREEN reported by operator. SI-02c2a route-bound directory operation source delivered; tests/build pending. Native governed administration, migration promotion, service authentication, grants and worker admission remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -66,3 +66,7 @@ The operator reached ordinary regression after the native TRX gate; 683/685 ordi
 ## SI-02b acceptance / SI-02c1 candidate
 
 Operator reported `SI-02b - ALL GREEN` after the corrected layout qualification. Native scenario and ordinary regression gates are accepted on operator evidence; final TRX/counts were not separately supplied. The SQL remains non-embedded. SI-02c1 adds the internal [governed service administration admission guard](service-identity/GOVERNED_SERVICE_ADMINISTRATION.md) using the existing trusted human context, exact registered manifest pin, identity-scope RBAC and audit activity context. Nineteen test cases added; execution pending. No permissions or production composition added. SI-02c2 must ensure consistent route-bound mutation composition, then qualify actual governed administration and explicitly promote the migration after shared-schema compatibility review. No merge or release.
+
+## SI-02c1 acceptance / SI-02c2a route-bound directory operations
+
+Operator reported `SI-02c1 - ALL GREEN`. SI-02c2a adds operation-bound reuse of the existing scope RBAC evaluator and internal governed directory reads/registration/transitions, with one immutable route shared by manifest lookup, grant projection and storage. Human audit activity is required for mutations. Eight new behavior cases, new tests/build NOT_RUN. No production DI, endpoints, SDK version or new grants; SQL candidate remains outside embedded migrations. SI-02c2b native composed administration and migration promotion/compatibility review remain OPEN. [Governed service administration](service-identity/GOVERNED_SERVICE_ADMINISTRATION.md).
