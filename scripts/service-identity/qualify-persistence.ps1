@@ -38,7 +38,7 @@ try {
     [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_PORT", $Port.ToString(), "Process")
 
     dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-restore -p:ServiceIdentityNativeQualification=true --filter "FullyQualifiedName~ServicePrincipalNativePostgreSqlTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=service-identity-native.trx" --results-directory $results
-    if ($LASTEXITCODE -ne 0) { throw "SI-02c2b NATIVE POSTGRESQL FAILED" }
+    if ($LASTEXITCODE -ne 0) { throw "SI-02 FINAL NATIVE POSTGRESQL FAILED" }
 
     if (-not (Test-Path -LiteralPath $trx)) { throw "Native TRX result missing." }
     [xml]$report = Get-Content -LiteralPath $trx -Raw
@@ -67,7 +67,7 @@ try {
 
     Write-Host "Native TRX: $trx"
     Write-Host "The isolated identity_service_qual_* database is retained for inspection."
-    Write-Host "SI-02c2b - ALL GREEN" -ForegroundColor Green
+    Write-Host "SI-02 FINAL - ALL GREEN" -ForegroundColor Green
 }
 finally {
     Pop-Location
