@@ -1,7 +1,7 @@
 # SI-03b2b1 — Governed client provisioning and key rotation
 
 **Date:** 2026-12-10  
-**Status:** SI-03b2a ALL GREEN reported by operator. SI-03b2b1 source, ordinary tests and extended native qualification delivered; execution pending.  
+**Status:** SI-03b2b1 ALL GREEN reported by operator. SI-03b2b2 pinned inventory and staged migration qualification delivered; execution pending.
 **Scope:** Internal administration of pre-reserved client placements; no public endpoints, live authentication or production composition.
 
 ## Authority and inventory
@@ -48,3 +48,7 @@ The wrapper creates a fresh local scratch database, preserves the prior native s
 ## Remaining gates
 
 SI-03b2b2: review and qualify authoritative issuer-wide inventory publication/retirement and multi-instance consistency, staged migration 0030 promotion and compatibility. Keep ordinary migration discovery at 0001–0028 and operational rollout separate until explicitly approved. The candidate SQL is unchanged from SI-03b2a and remains non-embedded. No operational database, SDK, existing human OIDC protocol or production DI is modified. SI-03c will implement cryptographic service authentication and replay prevention only after these foundations are qualified.
+
+## SI-03b2b1 acceptance / SI-03b2b2 candidate
+
+Operator reported `SI-03b2b1 - ALL GREEN` after the combined native and regression runner; detailed TRX and counts were not separately supplied. The isolated governed provisioning gate is accepted. [Pinned client inventory and migration](CLIENT_INVENTORY_AND_MIGRATION.md) now provides immutable issuer/revision/hash publication validation, append-only reservations and explicit staged migration 0030. New qualification is pending. The deployment authority and cross-instance activation are not implemented by the snapshot validator; actual coordinated rollout remains an explicit production gate. No service authentication is enabled.
