@@ -1,7 +1,7 @@
 # SI-03a — Non-interactive service authentication foundation
 
 **Date:** 2026-12-10  
-**Status:** SI-02 FINAL ALL GREEN reported by operator. SI-03a registration metadata and eligibility source delivered; build/test execution pending. No service authentication or credential issuance enabled.
+**Status:** SI-03a ALL GREEN reported by operator. SI-03b1 trusted placement, public verification-key and lifecycle foundation delivered; build/test execution pending. No service authentication or credential issuance enabled.
 
 ## Protocol decision
 
@@ -41,3 +41,7 @@ dotnet test IdentityAccess.sln -c Release --no-build --no-restore
 ```
 
 No existing authentication code, database migration, RBAC evaluator, endpoint, production DI registration, SDK version or main branch is changed by SI-03a. No native credential storage or cryptographic verification is implemented or claimed qualified.
+
+## SI-03a acceptance / SI-03b1 foundation
+
+Operator reported `SI-03a - ALL GREEN` after the focused and full solution regression sequence. Final individual counts were not supplied. SI-03a is accepted on operator evidence. SI-03b1 adds a trusted issuer-wide immutable placement inventory candidate, collision checks with human clients, exact logical route resolution, canonical RSA public-key validation using platform cryptography, and explicit client/key lifecycle rules. Forty-six new cases; new compilation/tests pending. No persistent registry, credentials, governed key mutation, endpoint, production DI or database migration is enabled. [Placement and key contract](CONFIDENTIAL_CLIENT_PLACEMENT_AND_KEYS.md). SI-03b2 must complete persistence/provisioning and governed lifecycle, with isolated native qualification. The human OIDC implementation remains unchanged.
