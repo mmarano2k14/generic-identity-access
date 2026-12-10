@@ -25,6 +25,7 @@ namespace IdentityAccess.Api.Security
         internal const string ClientFeature = "service-client";
         internal const string KeyFeature = "service-client-key";
         internal const string AssignmentFeature = "service-policy-assignment";
+        internal const string TokenFeature = "service-access-token";
 
         /// <summary>Checks the exact read capability.</summary>
         public ValueTask<AdministrationAccessResult> AuthorizeReadAsync(HttpContext httpContext,
@@ -83,9 +84,29 @@ namespace IdentityAccess.Api.Security
             CancellationToken cancellationToken) where T : class =>
             ExecuteAsync(httpContext, AssignmentFeature, IdentityAccessAdministrationCapabilities.Write, operation, cancellationToken);
 
-        private async ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteAsync<T>(
+        internal ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteTokenReadAsync<T>(
+            HttpContext httpContext, Func<ResolvedDatabaseRoute, CancellationToken, Task<T?>> operation,
+            CancellationToken cancellationToken) where T : class =>
+            ExecuteAsync(httpContext, TokenFeature, IdentityAccessAdministrationCapabilities.Read, operation, cancellationToken);
+
+        internal ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteTokenWriteAsync<T>(
+            HttpContext httpContext, Func<ResolvedDatabaseRoute, AdministrationRequestContext, CancellationToken, Task<T?>> operation,
+            CancellationToken cancellationToken) where T : class =>
+            ExecuteWithContextAsync(httpContext, TokenFeature, IdentityAccessAdministrationCapabilities.Write, operation, cancellationToken);
+
+        private ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteAsync<T>(
             HttpContext httpContext, string feature, string action,
             Func<ResolvedDatabaseRoute, CancellationToken, Task<T?>> operation,
+            CancellationToken cancellationToken) where T : class
+        {
+            ArgumentNullException.ThrowIfNull(operation);
+            return ExecuteWithContextAsync<T>(httpContext, feature, action,
+                (route, _, token) => operation(route, token), cancellationToken);
+        }
+
+        private async ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteWithContextAsync<T>(
+            HttpContext httpContext, string feature, string action,
+            Func<ResolvedDatabaseRoute, AdministrationRequestContext, CancellationToken, Task<T?>> operation,
             CancellationToken cancellationToken) where T : class
         {
             ArgumentNullException.ThrowIfNull(operation);
@@ -103,7 +124,7 @@ namespace IdentityAccess.Api.Security
 
             AdministrationAuditActivityContext.Apply(admitted.Context);
             // No catch around the actual operation: a concurrency/storage failure is not an authorization decision.
-            return (admitted.Access, await operation(admitted.Route, cancellationToken).ConfigureAwait(false));
+            return (admitted.Access, await operation(admitted.Route, admitted.Context, cancellationToken).ConfigureAwait(false));
         }
 
         private static (AdministrationAccessResult Access, ResolvedDatabaseRoute? Route, AdministrationRequestContext? Context)
