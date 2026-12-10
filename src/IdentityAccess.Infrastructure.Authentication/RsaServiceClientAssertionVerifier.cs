@@ -79,8 +79,9 @@ namespace IdentityAccess.Infrastructure.Authentication
                     issuedAt < key.NotBefore || expiresAt > key.ExpiresAt)
                     return null;
 
+                var notBefore = issuedAt;
                 if (root.TryGetProperty("nbf", out _) &&
-                    (!TryReadTime(root, "nbf", out var notBefore) ||
+                    (!TryReadTime(root, "nbf", out notBefore) ||
                         notBefore < issuedAt || notBefore > now || notBefore >= expiresAt))
                     return null;
 
@@ -90,7 +91,7 @@ namespace IdentityAccess.Infrastructure.Authentication
                     return null;
 
                 proof = new ServiceClientAssertionProof(placement, key.KeyId, key.PublicKeySha256,
-                    jti, issuedAt, expiresAt);
+                    jti, issuedAt, notBefore, expiresAt);
             }
             catch (JsonException)
             {
@@ -127,6 +128,49 @@ namespace IdentityAccess.Infrastructure.Authentication
             }
 
             return signatureValid ? proof : null;
+        }
+
+        /// <summary>
+        /// Reads an untrusted key-selection hint only. Never use this value as evidence
+        /// of authentication; Verify independently rechecks the header and signature.
+        /// </summary>
+        internal static Guid? ReadKeyHint(string? assertion)
+        {
+            if (string.IsNullOrEmpty(assertion) || assertion.Length > MaximumAssertionLength)
+                return null;
+
+            var parts = assertion.Split('.');
+            if (parts.Length != 3 ||
+                !TryDecodeCanonical(parts[0], out var headerBytes) ||
+                !TryDecodeCanonical(parts[1], out _) ||
+                !TryDecodeCanonical(parts[2], out _))
+                return null;
+
+            try
+            {
+                using var header = ParseObject(headerBytes);
+                var root = header.RootElement;
+                if (!HasProperties(root, ["alg", "kid"], ["typ"]) ||
+                    ReadString(root, "alg") != "RS256" ||
+                    (root.TryGetProperty("typ", out _) && ReadString(root, "typ") != "JWT"))
+                    return null;
+
+                var hint = ReadString(root, "kid");
+                return Guid.TryParseExact(hint, "N", out var keyId) && keyId != Guid.Empty &&
+                    hint == keyId.ToString("N") ? keyId : null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+            catch (DecoderFallbackException)
+            {
+                return null;
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
         }
 
         private bool HasExactAudience(JsonElement audience)
