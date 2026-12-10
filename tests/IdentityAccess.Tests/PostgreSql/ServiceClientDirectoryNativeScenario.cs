@@ -5,6 +5,7 @@ using IdentityAccess.Application.Routing;
 using IdentityAccess.Application.Storage;
 using IdentityAccess.Domain;
 using IdentityAccess.Infrastructure.Authentication;
+using IdentityAccess.Infrastructure.PostgreSql;
 using IdentityAccess.Infrastructure.PostgreSql.Directory;
 using Npgsql;
 
@@ -13,7 +14,7 @@ namespace IdentityAccess.Tests.PostgreSql
     /// <summary>Native candidate qualification in the already generated local scratch database.</summary>
     internal static class ServiceClientDirectoryNativeScenario
     {
-        public static async Task RunAsync(ServicePrincipalQualificationConnectionFactory factory,
+        public static async Task<string> RunAsync(ServicePrincipalQualificationConnectionFactory factory,
             ResolvedDatabaseRoute baselineRoute, CancellationToken token)
         {
             var candidate = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "service-identity",
@@ -200,6 +201,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 """, native);
             Assert.Equal(11L, (long)(await total.ExecuteScalarAsync(token)
                 ?? throw new InvalidOperationException("Missing client audit count.")));
+            return MigrationChecksum.Compute(candidate);
         }
 
         private static ServiceClientKeyRegistration Registration(ServiceClientPlacement placement, Guid keyId,
