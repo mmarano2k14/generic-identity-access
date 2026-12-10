@@ -1,0 +1,74 @@
+[CmdletBinding()]
+param(
+    [ValidateRange(1, 65535)]
+    [int]$Port = 5432
+)
+
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+
+$root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$branch = git -C $root branch --show-current
+if ($LASTEXITCODE -ne 0 -or $branch -ne "development/service-identity") {
+    throw "Native qualification requires development/service-identity."
+}
+
+$credential = Get-Credential -UserName "postgres" -Message "Local PostgreSQL qualification only (127.0.0.1). The account needs CREATEDB and migration privileges in its new database."
+if ($null -eq $credential) { throw "Qualification cancelled." }
+
+$variables = @(
+    "IDENTITY_SERVICE_QUALIFICATION",
+    "IDENTITY_SERVICE_QUALIFICATION_PG_USER",
+    "IDENTITY_SERVICE_QUALIFICATION_PG_PASSWORD",
+    "IDENTITY_SERVICE_QUALIFICATION_PG_PORT"
+)
+$previous = @{}
+foreach ($name in $variables) {
+    $previous[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
+}
+
+$results = Join-Path $root ("artifacts\test-results\service-identity-native-" + [Guid]::NewGuid().ToString("N"))
+$trx = Join-Path $results "service-identity-native.trx"
+
+Push-Location $root
+try {
+    [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION", "1", "Process")
+    [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_USER", $credential.UserName, "Process")
+    [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_PASSWORD", $credential.GetNetworkCredential().Password, "Process")
+    [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_PORT", $Port.ToString(), "Process")
+
+    dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-restore -p:ServiceIdentityNativeQualification=true --filter "FullyQualifiedName~ServicePrincipalNativePostgreSqlTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=service-identity-native.trx" --results-directory $results
+    if ($LASTEXITCODE -ne 0) { throw "SI-02b NATIVE POSTGRESQL FAILED" }
+
+    if (-not (Test-Path -LiteralPath $trx)) { throw "Native TRX result missing." }
+    [xml]$report = Get-Content -LiteralPath $trx -Raw
+    $executed = @($report.SelectNodes("//*[local-name()='UnitTestResult']"))
+    if ($executed.Count -ne 1 -or
+        $executed[0].GetAttribute("outcome") -ne "Passed" -or
+        $executed[0].GetAttribute("testName") -notlike "*FreshDatabaseQualifiesServiceDirectory*") {
+        throw "Native qualification did not produce exactly one passed scenario."
+    }
+}
+finally {
+    foreach ($name in $variables) {
+        [Environment]::SetEnvironmentVariable($name, $previous[$name], "Process")
+    }
+    Pop-Location
+}
+
+# Restore the ordinary build so subsequent no-build test runs do not contain the opt-in fixture.
+Push-Location $root
+try {
+    dotnet build IdentityAccess.sln -c Release --no-restore -p:ServiceIdentityNativeQualification=false
+    if ($LASTEXITCODE -ne 0) { throw "ORDINARY BUILD FAILED" }
+
+    dotnet test IdentityAccess.sln -c Release --no-build --no-restore
+    if ($LASTEXITCODE -ne 0) { throw "ORDINARY REGRESSION TESTS FAILED" }
+
+    Write-Host "Native TRX: $trx"
+    Write-Host "The isolated identity_service_qual_* database is retained for inspection."
+    Write-Host "SI-02b - ALL GREEN" -ForegroundColor Green
+}
+finally {
+    Pop-Location
+}
