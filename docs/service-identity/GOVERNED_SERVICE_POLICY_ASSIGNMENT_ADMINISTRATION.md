@@ -1,7 +1,7 @@
 # SI-05a1 — Governed service policy assignment administration
 
 **Date:** 2026-12-10  
-**Status:** SI-04c2b ALL GREEN reported by operator. SI-05a1 source candidate delivered; new build, real RBAC, native and regression qualification NOT_RUN.
+**Status:** SI-05a1 ALL GREEN reported by operator. SI-05a2 governed service token revocation candidate delivered; new qualification pending.
 
 ## Authority boundary
 
@@ -35,3 +35,7 @@ The runner requires the 17 existing external engine cases, the complete staged P
 ## Next gates
 
 SI-05a2: governed service token revocation administration and its atomic mutation evidence, separate from service-operation audit. Subsequent gates cover explicit administration manifest/endpoint activation, protected service token transport, SDK and reusable administration surfaces, package compatibility, and consumer integration. Persisted managed-policy wildcards remain a separate reviewed extension. No production endpoint, SDK publication, operational migration, human OIDC change, or merge to main.
+
+## SI-05a2 follow-up
+
+See [Governed service token revocation](GOVERNED_SERVICE_TOKEN_REVOCATION.md) for dedicated token metadata, terminal revocation and exact transactional human mutation evidence. The assignment administration gate remains unchanged in semantics.
