@@ -127,7 +127,7 @@ namespace IdentityAccess.Api.Security
 
             var recorded = await RecordAsync(current, operation, tenant, targetScope,
                 ServiceOperationAuthorizationResult.Allowed(
-                    new ServiceOperationAdmission(operation.OperationKey, current, request)),
+                    new ServiceOperationAdmission(operation.OperationKey, current, request, Guid.NewGuid())),
                 cancellationToken).ConfigureAwait(false);
             if (recorded.Decision != ServiceOperationAuthorizationDecision.Allowed)
                 return recorded;
@@ -140,7 +140,8 @@ namespace IdentityAccess.Api.Security
                     .ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 return final is null ? ServiceOperationAuthorizationResult.Unauthenticated() :
-                    ServiceOperationAuthorizationResult.Allowed(new ServiceOperationAdmission(operation.OperationKey, final, request));
+                    ServiceOperationAuthorizationResult.Allowed(new ServiceOperationAdmission(operation.OperationKey, final, request,
+                        recorded.Admission!.AuditEventId));
             }
             catch (OperationCanceledException) { throw; }
             catch
@@ -173,7 +174,7 @@ namespace IdentityAccess.Api.Security
 
             try
             {
-                var auditEvent = new ServiceAuthorizationAuditEvent(Guid.NewGuid(), actor.Registration.Placement,
+                var auditEvent = new ServiceAuthorizationAuditEvent(result.Admission?.AuditEventId ?? Guid.NewGuid(), actor.Registration.Placement,
                     actor.TokenId, operation is null ? null : new ApplicationKey(operation.OperationKey),
                     operation?.Model, operation?.Capability, safeTenant, safeTarget, decision, failure);
                 if (!await audit.TryWriteAsync(actor.Route, auditEvent, cancellationToken).ConfigureAwait(false))
