@@ -11,6 +11,7 @@ using IdentityAccess.Infrastructure.PostgreSql;
 using IdentityAccess.Infrastructure.PostgreSql.Directory;
 using IdentityAccess.Infrastructure.PostgreSql.Security;
 using IdentityAccess.Rbac;
+using IdentityAccess.Rbac.MultiplexedAdapter;
 using IdentityAccess.Tests.Authentication;
 using IdentityAccess.Tests.Authorization;
 using Npgsql;
@@ -25,7 +26,8 @@ namespace IdentityAccess.Tests.PostgreSql
         public static async Task RunAsync(ServicePrincipalQualificationConnectionFactory factory,
             ResolvedDatabaseRoute route, RegisteredApplicationSecurityModel catalog,
             ServicePolicyAssignment tenantAssignment, ServicePolicyAssignment resourceAssignment,
-            ResourceScopeReference otherResource, TenantReference otherTenant, CancellationToken token)
+            ResourceScopeReference otherResource, TenantReference otherTenant,
+            MultiplexedRbacAuthorizationAdapter externalRbac, CancellationToken token)
         {
             await using var native = await factory.OpenNativeAsync(route, token);
             var historical = await HistoricalAsync(native, token);
@@ -85,7 +87,9 @@ namespace IdentityAccess.Tests.PostgreSql
                 new ServiceOperationDefinition("read-tenant", catalog.Reference, catalog.ManifestSha256,
                     "fixture", "services", read, false),
                 new ServiceOperationDefinition("write-resource", catalog.Reference, catalog.ManifestSha256,
-                    "fixture", "services", write, true)
+                    "fixture", "services", write, true),
+                new ServiceOperationDefinition("write-tenant", catalog.Reference, catalog.ManifestSha256,
+                    "fixture", "services", write, false)
             };
             var auditWriter = new PostgreSqlServiceAuthorizationAuditWriter(factory);
             ServiceOperationAuthorizationGate Gate(IRbacAuthorizationAdapter? adapter = null,
@@ -93,7 +97,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 new(TokenService(), new ServiceCapabilityAuthorizationEvaluator(
                     new PostgreSqlApplicationSecurityCatalogStore(factory),
                     new PostgreSqlServiceAssignedCapabilityReader(factory), new RbacTrnCompiler(),
-                    adapter ?? new ServicePrincipalQualificationExactRbacAdapter()), definitions, audit ?? auditWriter);
+                    adapter ?? externalRbac), definitions, audit ?? auditWriter);
 
             async Task<IssuedServiceAccessToken> IssueAsync()
             {
@@ -131,7 +135,7 @@ namespace IdentityAccess.Tests.PostgreSql
 
             // Revoke a real grant between the external decision boundary and its confirmation.
             var assignments = new PostgreSqlServicePolicyAssignmentStore(factory);
-            var revokeGrant = new ServiceOperationNativeRbacGate(async ct =>
+            var revokeGrant = new ServiceOperationNativeRbacGate(externalRbac, async ct =>
             {
                 Assert.Equal(3L, await assignments.TransitionAsync(route, resourceAssignment,
                     ServicePolicyAssignmentStatus.Active, ServicePolicyAssignmentStatus.Revoked, 2, ct));
@@ -145,7 +149,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 (await Gate().AuthorizeAsync(bearer, "read-tenant", tenant, null, token)).Decision);
 
             // Token-specific revocation during RBAC must not be masked by unchanged grants.
-            var revokeBearer = new ServiceOperationNativeRbacGate(async ct =>
+            var revokeBearer = new ServiceOperationNativeRbacGate(externalRbac, async ct =>
                 Assert.True(await tokenStore.TryRevokeAsync(route, placement, first.TokenId, ct)));
             var tokenChanged = await Gate(revokeBearer).AuthorizeAsync(bearer, "read-tenant", tenant, null, token);
             Assert.Equal(ServiceOperationAuthorizationDecision.Unauthenticated, tokenChanged.Decision);
@@ -163,10 +167,39 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Equal(ServiceOperationAuthorizationFailure.AuditUnavailable, unavailable.Failure);
             Assert.Null(unavailable.Admission);
 
-            var rbacFailure = await Gate(new AdapterFake(_ => RbacAuthorizationResult.Failure(
-                RbacAuthorizationFailureCode.ExternalInvocationFailed)))
+            var missing = new MultiplexedRbacAuthorizationAdapter(new MultiplexedRbacAdapterOptions(
+                Path.Combine(Path.GetTempPath(), "identity-service-rbac-missing-" + Guid.NewGuid().ToString("N"))));
+            var rbacFailure = await Gate(missing)
                 .AuthorizeAsync(second.RevealBearer(), "read-tenant", tenant, null, token);
             Assert.Equal(ServiceOperationAuthorizationDecision.TechnicalFailure, rbacFailure.Decision);
+            Assert.Equal(ServiceOperationAuthorizationFailure.AuthorizationUnavailable, rbacFailure.Failure);
+            Assert.Equal(RbacAuthorizationFailureCode.ExternalBinariesMissing, rbacFailure.RbacResult?.RbacFailureCode);
+            Assert.Null(rbacFailure.Admission);
+
+            // Every request has the same nonempty persisted read grant. Alternating concrete
+            // read/write capabilities therefore exercise the real adapter, not an empty projection.
+            var decisions = await Task.WhenAll(Enumerable.Range(0, 12).Select(async i =>
+            {
+                var allow = i % 2 == 0;
+                var result = await Gate().AuthorizeAsync(second.RevealBearer(),
+                    allow ? "read-tenant" : "write-tenant", tenant, null, token);
+                Assert.Equal(allow ? ServiceOperationAuthorizationDecision.Allowed :
+                    ServiceOperationAuthorizationDecision.Denied, result.Decision);
+                if (allow)
+                {
+                    var evidence = Assert.IsType<ServiceOperationAdmission>(result.Admission);
+                    Assert.Equal(second.TokenId, evidence.Actor.TokenId);
+                    Assert.Equal(principal, evidence.Actor.Principal);
+                    Assert.NotEqual(Guid.Empty, evidence.AuditEventId);
+                    return evidence.AuditEventId;
+                }
+                Assert.Null(result.Admission);
+                return Guid.Empty;
+            }));
+            Assert.Equal(6, decisions.Where(id => id != Guid.Empty).Distinct().Count());
+
+            await ServiceExternalRbacWildcardProjectionScenario.RunAsync(factory, route, catalog,
+                tenantAssignment, externalRbac, token);
 
             await principals.TransitionAsync(route, principal, ServicePrincipalStatus.Active,
                 ServicePrincipalStatus.Suspended, 4, token);
@@ -192,9 +225,9 @@ namespace IdentityAccess.Tests.PostgreSql
                     counts.Add(rows.GetInt16(0), rows.GetInt64(1));
                 Assert.Equal(4, counts.Count);
                 Assert.Equal(1L, counts[(short)ServiceAuthorizationAuditDecision.Unauthenticated]);
-                Assert.Equal(7L, counts[(short)ServiceAuthorizationAuditDecision.Denied]);
+                Assert.Equal(13L, counts[(short)ServiceAuthorizationAuditDecision.Denied]);
                 Assert.Equal(1L, counts[(short)ServiceAuthorizationAuditDecision.TechnicalFailure]);
-                Assert.Equal(4L, counts[(short)ServiceAuthorizationAuditDecision.Allowed]);
+                Assert.Equal(10L, counts[(short)ServiceAuthorizationAuditDecision.Allowed]);
             }
             await using (var details = new NpgsqlCommand("""
                 SELECT count(*) FROM identity_access.service_authorization_events
