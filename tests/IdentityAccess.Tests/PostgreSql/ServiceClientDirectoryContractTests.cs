@@ -3,6 +3,7 @@ using IdentityAccess.Application.Authentication;
 using IdentityAccess.Application.Routing;
 using IdentityAccess.Domain;
 using IdentityAccess.Infrastructure.Authentication;
+using IdentityAccess.Infrastructure.PostgreSql;
 using IdentityAccess.Infrastructure.PostgreSql.Directory;
 
 namespace IdentityAccess.Tests.PostgreSql
@@ -121,16 +122,25 @@ namespace IdentityAccess.Tests.PostgreSql
         }
 
         [Fact]
-        public void CandidateSchemaIsNotEmbeddedAndUsesExactForeignKeysAndIdentifierOnlyAudit()
+        public void StagedClientSchemaIsOutsideOrdinaryDiscoveryAndUsesExactForeignKeysAndIdentifierOnlyAudit()
         {
-            Assert.DoesNotContain(typeof(PostgreSqlServiceClientDirectoryStore).Assembly.GetManifestResourceNames(),
-                name => name.Contains("service_client_directory", StringComparison.OrdinalIgnoreCase));
+            var ordinary = PostgreSqlSchemaMigrator.LoadMigrations();
+            Assert.Equal(Enumerable.Range(1, 28).ToArray(), ordinary.Select(migration => migration.Version).ToArray());
+            var prior = PostgreSqlSchemaMigrator.LoadStagedServiceIdentityMigration();
+            var staged = PostgreSqlSchemaMigrator.LoadStagedServiceClientMigration();
+            Assert.Equal(29, prior.Version);
+            Assert.Equal(prior.Version + 1, staged.Version);
+            Assert.Equal("0030_service_client_directory.sql", staged.Name);
             var root = new DirectoryInfo(AppContext.BaseDirectory);
             while (root is not null && !File.Exists(Path.Combine(root.FullName, "IdentityAccess.sln")))
                 root = root.Parent;
             Assert.NotNull(root);
             var sql = File.ReadAllText(Path.Combine(root.FullName, "docs", "service-identity",
                 "service_client_directory.candidate.sql")).ReplaceLineEndings("\n");
+
+            Assert.Equal(sql, staged.Sql.ReplaceLineEndings("\n"));
+            Assert.Equal(MigrationChecksum.Compute(sql), staged.Checksum);
+            Assert.Equal(64, staged.Checksum.Length);
 
             Assert.Contains("PRIMARY KEY (client_registration_id)", sql, StringComparison.Ordinal);
             Assert.Contains("FOREIGN KEY (identity_scope_id, application_key, service_principal_id)", sql, StringComparison.Ordinal);
