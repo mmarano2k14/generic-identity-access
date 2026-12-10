@@ -47,6 +47,12 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             CancellationToken cancellationToken) =>
             MigrateCoreAsync(route, stagedThroughVersion: 31, cancellationToken);
 
+        /// <summary>Explicit staging path through service token migration 0032 for isolated qualification.</summary>
+        internal Task MigrateWithStagedServiceTokensAsync(
+            ResolvedDatabaseRoute route,
+            CancellationToken cancellationToken) =>
+            MigrateCoreAsync(route, stagedThroughVersion: 32, cancellationToken);
+
         private async Task MigrateCoreAsync(
             ResolvedDatabaseRoute route,
             int stagedThroughVersion,
@@ -65,6 +71,9 @@ namespace IdentityAccess.Infrastructure.PostgreSql
                 31 => baseline.Append(LoadStagedServiceIdentityMigration())
                     .Append(LoadStagedServiceClientMigration()).Append(LoadStagedServiceReplayMigration())
                     .OrderBy(m => m.Version).ToArray(),
+                32 => baseline.Append(LoadStagedServiceIdentityMigration())
+                    .Append(LoadStagedServiceClientMigration()).Append(LoadStagedServiceReplayMigration())
+                    .Append(LoadStagedServiceTokenMigration()).OrderBy(m => m.Version).ToArray(),
                 _ => throw IntegrityFailure()
             };
             if (migrations.Select(m => m.Version).Distinct().Count() != migrations.Count)
@@ -250,6 +259,19 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             using var reader = new StreamReader(stream);
             var sql = reader.ReadToEnd();
             return new EmbeddedMigration(31, file, sql, MigrationChecksum.Compute(sql));
+        }
+
+        /// <summary>Loads only the explicitly staged service access-token migration.</summary>
+        internal static EmbeddedMigration LoadStagedServiceTokenMigration()
+        {
+            const string file = "0032_service_access_tokens.sql";
+            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
+            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
+            using var stream = assembly.GetManifestResourceStream(resource)
+                ?? throw new InvalidOperationException("The staged service token migration is unavailable.");
+            using var reader = new StreamReader(stream);
+            var sql = reader.ReadToEnd();
+            return new EmbeddedMigration(32, file, sql, MigrationChecksum.Compute(sql));
         }
 
         private static async Task<Dictionary<int, AppliedMigration>> LoadAppliedAsync(
