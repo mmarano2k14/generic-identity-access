@@ -231,6 +231,12 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: fresh lookup, audience and client isolation, retained placement and terminal revocation");
             output.WriteLine("PASS: simulated committed response loss, post-commit cancellation and revocation before readback");
             output.WriteLine("SI-03d2b NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+
+            await ServicePolicyAssignmentNativeScenario.RunAsync(factory, routeA, token);
+            output.WriteLine("PASS: staged 0033 upgrade, historical checksums and prior migration refusal");
+            output.WriteLine("PASS: published policy provenance, exact tenant/resource projection, concurrent activation and terminal revocation");
+            output.WriteLine("PASS: inactive parent refusal, current-state projection and transactional mutation ledger");
+            output.WriteLine("SI-04b NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
