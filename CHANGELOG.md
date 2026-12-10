@@ -1,3 +1,12 @@
+# Service Identity — SI-02c2a (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-02c1 ALL GREEN; final counts not separately supplied.
+- Added a trusted route-bound scope authorization contract implemented by the existing scope evaluator; ordinary authorization retains its original entry point. Catalog validation, grant projection and governed directory operations share one immutable route.
+- Added internal Get/List/Register/Transition composition with fresh admission, actor audit projection and missing-activity mutation refusal. Eight new behavior cases; build/tests pending. No new permission, production DI, endpoints, schema application or SDK release.
+- Native composed administration, migration promotion and shared-schema compatibility review remain open. [Governed service administration](docs/service-identity/GOVERNED_SERVICE_ADMINISTRATION.md).
+
 # Service Identity — SI-02c1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
