@@ -2015,3 +2015,74 @@ test("OrganisationProfile clients expose focused API routes and deterministic co
   );
 });
 
+
+
+test("service identity exchange and validation use separate credential transports", async () => {
+  const registration = "42111111-2222-3333-4444-555555555555";
+  const clientId = "svc-" + registration.replaceAll("-", "");
+  const machineToken = "sat1_" + registration.replaceAll("-", "") + "." + "A".repeat(43);
+  const tokenId = "42111111-6666-7777-8888-999999999999";
+  const expiresAt = "2026-12-11T12:00:00Z";
+  const calls = [];
+  const api = new IdentityAccessClient({
+    baseUrl: "https://identity.example.test/",
+    fetch: async (url, init) => {
+      const request = new URL(url);
+      const headers = new Headers(init.headers);
+      calls.push(request.pathname);
+      assert.equal(init.redirect, "error");
+      assert.equal(init.cache, "no-store");
+      if (request.pathname === "/connect/service-token") {
+        assert.equal(headers.has("Authorization"), false);
+        const form = new URLSearchParams(init.body);
+        assert.equal(form.get("grant_type"), "client_credentials");
+        assert.equal(form.get("client_id"), clientId);
+        assert.equal(form.get("client_assertion"), "fixture.header.signature");
+        return new Response(JSON.stringify({ access_token: machineToken, token_type: "Bearer",
+          token_id: tokenId, expires_in: 30, expires_at: expiresAt }), { status: 200 });
+      }
+      assert.equal(headers.get("Authorization"), "Bearer " + machineToken);
+      return new Response(JSON.stringify({ identityScopeId: registration, applicationKey: "worker",
+        servicePrincipalId: registration, tokenId, clientId, expiresAt, validatedAt: expiresAt }), { status: 200 });
+    },
+  });
+  const issued = await api.serviceIdentity.issue(clientId, "fixture.header.signature");
+  assert.equal(issued.accessToken, machineToken);
+  assert.equal(issued.expiresIn, 30);
+  const session = await api.serviceIdentity.validate(issued.accessToken);
+  assert.equal(session.tokenId, tokenId);
+  assert.equal(Object.hasOwn(session, "accessToken"), false);
+  assert.deepEqual(calls, ["/connect/service-token", "/api/v1/service-identity/session"]);
+  await assert.rejects(api.serviceIdentity.validate("human.jwt.fixture"));
+  assert.equal(calls.length, 2);
+});
+
+test("governed service administration retains exact route and human credential", async () => {
+  const identityScopeId = "42111111-1111-1111-1111-111111111111";
+  const registrationId = "42111111-2222-3333-4444-555555555555";
+  const servicePrincipalId = "42111111-6666-7777-8888-999999999999";
+  const tokenId = "42111111-aaaa-bbbb-cccc-dddddddddddd";
+  const clientId = "svc-" + registrationId.replaceAll("-", "");
+  const context = { identityScopeId, applicationKey: "worker",
+    credential: { kind: "bearer", accessToken: "fixture.human.jwt" } };
+  let calls = 0;
+  const api = new IdentityAccessClient({
+    baseUrl: "https://identity.example.test/",
+    fetch: async (url, init) => {
+      calls++;
+      assert.equal(new Headers(init.headers).get("Authorization"), "Bearer fixture.human.jwt");
+      assert.equal(new URL(url).pathname,
+        "/api/v1/identity-scopes/" + identityScopeId + "/applications/worker/service-identity/clients/" + clientId + "/tokens/" + tokenId + "/revoke");
+      assert.equal(init.method, "POST");
+      const row = { identityScopeId, applicationKey: "worker", servicePrincipalId, registrationId,
+        clientId, tokenId, keyId: registrationId, issuedAt: "2026-12-11T12:00:00Z",
+        expiresAt: "2026-12-11T12:05:00Z", revokedAt: "2026-12-11T12:01:00Z" };
+      return new Response(JSON.stringify(calls === 1 ? row : { ...row, identityScopeId: registrationId }), { status: 200 });
+    },
+  });
+  const revoked = await api.serviceIdentity.revokeToken(context, clientId, tokenId);
+  assert.equal(revoked.tokenId, tokenId);
+  assert.equal(Object.hasOwn(revoked, "accessToken"), false);
+  await assert.rejects(api.serviceIdentity.revokeToken(context, clientId, tokenId));
+  assert.equal(calls, 2);
+});
