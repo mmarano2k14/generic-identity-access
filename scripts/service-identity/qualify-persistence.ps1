@@ -96,7 +96,7 @@ try {
     }
 
     $tokenComposition = Join-Path $results "service-access-token-composition.trx"
-    dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~ServiceAccessTokenServiceTests" --logger "trx;LogFileName=service-access-token-composition.trx" --results-directory $results
+    dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~IdentityAccess.Tests.Authentication.ServiceAccessTokenServiceTests." --logger "trx;LogFileName=service-access-token-composition.trx" --results-directory $results
     if ($LASTEXITCODE -ne 0) { throw "SI-03d2b TOKEN COMPOSITION TESTS FAILED" }
     if (-not (Test-Path -LiteralPath $tokenComposition)) { throw "Service token composition TRX missing." }
     [xml]$compositionReport = Get-Content -LiteralPath $tokenComposition -Raw
