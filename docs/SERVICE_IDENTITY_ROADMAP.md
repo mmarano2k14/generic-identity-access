@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 ALL GREEN reported by operator. SI-02a ALL GREEN reported by operator. SI-02b native passed-TRX gate reached; two architecture regressions failed and HF1 source-layout correction delivered. Corrected-revision qualification pending. No service authentication, administrative endpoint, credential issuance, grant or worker admission is enabled.  
+**Status:** SI-01-HF1, SI-02a and SI-02b ALL GREEN reported by operator. SI-02c1 service administration admission source published; tests/build pending. Directory mutation composition, migration promotion, service authentication, grants and worker admission remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -62,3 +62,7 @@ The operator reported `SI-02a - ALL GREEN` after the prescribed focused and full
 ## SI-02b-HF1 source-layout correction
 
 The operator reached ordinary regression after the native TRX gate; 683/685 ordinary tests passed, both failures from the same one-type-per-file rule. Extracted the qualification connection factory without changing the scenario or production code. Corrected-revision build/native/regression qualification remains open. See [persistent service directory](service-identity/PERSISTENT_SERVICE_DIRECTORY.md).
+
+## SI-02b acceptance / SI-02c1 candidate
+
+Operator reported `SI-02b - ALL GREEN` after the corrected layout qualification. Native scenario and ordinary regression gates are accepted on operator evidence; final TRX/counts were not separately supplied. The SQL remains non-embedded. SI-02c1 adds the internal [governed service administration admission guard](service-identity/GOVERNED_SERVICE_ADMINISTRATION.md) using the existing trusted human context, exact registered manifest pin, identity-scope RBAC and audit activity context. Nineteen test cases added; execution pending. No permissions or production composition added. SI-02c2 must ensure consistent route-bound mutation composition, then qualify actual governed administration and explicitly promote the migration after shared-schema compatibility review. No merge or release.
