@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-03b2b2 ALL GREEN reported by operator. SI-03c1 isolated assertion-proof candidate delivered; new build and tests pending. Durable replay admission, production rollout and worker admission remain open.
+**Status:** SI-01-HF1 through SI-03c1 ALL GREEN reported by operator. SI-03c2 durable replay storage candidate delivered; new build/native/regression checks pending. Trusted authentication composition, operational rollout and worker admission remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -102,3 +102,7 @@ Operator reported `SI-03b2b1 - ALL GREEN`. SI-03b2b2 adds immutable sequential i
 ## SI-03b2b2 acceptance / SI-03c1 isolated assertion proof
 
 Operator reported `SI-03b2b2 - ALL GREEN`; the isolated persistence and staged migration gate is accepted on operator evidence, with detailed TRX/counts not separately supplied. [SI-03c1](service-identity/CRYPTOGRAPHIC_ASSERTION_PROOF.md) adds the internal signed assertion verifier, 35 ordinary cases and a separate local qualification runner. New execution remains NOT_RUN. A proof is not service admission. The next gate SI-03c2 must qualify atomic durable replay consumption and fresh lifecycle checks on the resolved route. No production DI, endpoint, operational migration, SDK release or merge.
+
+## SI-03c1 acceptance / SI-03c2 durable replay storage
+
+Operator reported `SI-03c1 - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-03c2](service-identity/ATOMIC_REPLAY_PROTECTION.md) adds internal route-bound PostgreSQL replay consumption with exact version and active-state checks, client-wide durable uniqueness, database clock checks, retained receipts and explicitly staged 0031. Fifteen ordinary cases and the extended scratch native scenario remain NOT_RUN. The next gate SI-03c3 must establish trusted proof-to-reservation composition and typed service admission. No operational migration, endpoint, token issuance, production DI, SDK release or merge.
