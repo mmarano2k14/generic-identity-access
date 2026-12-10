@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-03c1 ALL GREEN reported by operator. SI-03c2 durable replay storage candidate delivered; new build/native/regression checks pending. Trusted authentication composition, operational rollout and worker admission remain open.
+**Status:** SI-01-HF1 through SI-03c2 ALL GREEN reported by operator. SI-03c3 trusted authentication composition candidate delivered; new native and regression checks pending. Service token issuance, operational rollout and worker admission remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -106,3 +106,7 @@ Operator reported `SI-03b2b2 - ALL GREEN`; the isolated persistence and staged m
 ## SI-03c1 acceptance / SI-03c2 durable replay storage
 
 Operator reported `SI-03c1 - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-03c2](service-identity/ATOMIC_REPLAY_PROTECTION.md) adds internal route-bound PostgreSQL replay consumption with exact version and active-state checks, client-wide durable uniqueness, database clock checks, retained receipts and explicitly staged 0031. Fifteen ordinary cases and the extended scratch native scenario remain NOT_RUN. The next gate SI-03c3 must establish trusted proof-to-reservation composition and typed service admission. No operational migration, endpoint, token issuance, production DI, SDK release or merge.
+
+## SI-03c3 — trusted authentication composition
+
+The signed assertion verifier, independently pinned inventory, exact routed directory and durable replay authority are now composed in an isolated internal service. See [Trusted service authentication](service-identity/TRUSTED_SERVICE_AUTHENTICATION.md). No production endpoint or token issuance is activated. Qualification is pending; SI-03d follows after this gate.
