@@ -242,6 +242,9 @@ namespace IdentityAccess.Tests.PostgreSql
                 Assert.Equal(sql.StartsWith("UPDATE", StringComparison.Ordinal) ? "23514" : "55000", error.SqlState);
             }
             Assert.Equal(3L, await LedgerCountAsync(native, tenantAssignment.AssignmentId, token));
+
+            await ServiceOperationNativeScenario.RunAsync(factory, route, registered,
+                replacement, resourceAssignment, otherResource, anotherTenant, token);
         }
 
         private static async Task<string> HistoricalAsync(NpgsqlConnection connection, CancellationToken token)
