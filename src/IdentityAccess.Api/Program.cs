@@ -78,6 +78,11 @@ app.UseSwaggerUI(options =>
 });
 
 app.MapControllers();
+if (app.Services.GetService<ServiceIdentityHostPreparation>() is { } serviceIdentity)
+{
+    ServiceTokenHttpEndpoints.Map(app, serviceIdentity.Runtime, app.Services.GetRequiredService<TimeProvider>());
+    ServiceIdentityAdministrationHttpEndpoints.Map(app, serviceIdentity.Runtime);
+}
 app.Run();
 
 /// <summary>Defines the ASP.NET Core application entry point used for hosting and integration testing.</summary>
