@@ -1,4 +1,5 @@
 using System.Data;
+using IdentityAccess.Application.Authentication;
 using IdentityAccess.Application.Routing;
 using IdentityAccess.Application.Storage;
 using Npgsql;
@@ -10,6 +11,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
     /// select routes, establish an authenticated actor or issue tokens. No production DI.
     /// </summary>
     internal sealed class PostgreSqlServiceAssertionReplayStore(IIdentityDatabaseConnectionFactory connectionFactory)
+        : IServiceAssertionReplayStore
     {
         /// <summary>
         /// True means the exact reservation committed after current-state checks.
@@ -71,7 +73,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                 SELECT @client, @assertion, @scope, @application, @principal, @key,
                        @principal_version, @client_version, @key_version, @issued, @expires, instant
                 FROM admission_clock
-                WHERE @issued <= instant AND instant < @expires
+                WHERE @not_before <= instant AND instant < @expires
                 ON CONFLICT (client_registration_id, assertion_id) DO NOTHING
                 RETURNING 1;
                 """, connection, transaction);
@@ -83,9 +85,9 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
             // token-issuance/use gate must also revalidate time and lifecycle independently.
             await using var fresh = new NpgsqlCommand("""
                 WITH admission_clock AS MATERIALIZED (SELECT clock_timestamp() AS instant)
-                SELECT @issued <= instant AND instant < @expires FROM admission_clock;
+                SELECT @not_before <= instant AND instant < @expires FROM admission_clock;
                 """, connection, transaction);
-            fresh.Parameters.AddWithValue("issued", reservation.IssuedAt);
+            fresh.Parameters.AddWithValue("not_before", reservation.EffectiveNotBefore);
             fresh.Parameters.AddWithValue("expires", reservation.ExpiresAt);
             if (await fresh.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
                 return false;
@@ -123,9 +125,11 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
 
             var issued = reservation.IssuedAt;
             var expires = reservation.ExpiresAt;
-            if (issued.Offset != TimeSpan.Zero || expires.Offset != TimeSpan.Zero ||
+            var notBefore = reservation.EffectiveNotBefore;
+            if (issued.Offset != TimeSpan.Zero || expires.Offset != TimeSpan.Zero || notBefore.Offset != TimeSpan.Zero ||
                 issued == DateTimeOffset.MinValue || expires == DateTimeOffset.MaxValue ||
                 issued.Ticks % TimeSpan.TicksPerSecond != 0 || expires.Ticks % TimeSpan.TicksPerSecond != 0 ||
+                notBefore.Ticks % TimeSpan.TicksPerSecond != 0 || notBefore < issued || notBefore >= expires ||
                 expires <= issued || expires - issued > TimeSpan.FromSeconds(120))
                 throw new ArgumentException("A bounded UTC assertion interval is required.", nameof(reservation));
         }
@@ -141,6 +145,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
             command.Parameters.AddWithValue("assertion", reservation.AssertionId);
             command.Parameters.AddWithValue("fingerprint", reservation.PublicKeySha256);
             command.Parameters.AddWithValue("issued", reservation.IssuedAt);
+            command.Parameters.AddWithValue("not_before", reservation.EffectiveNotBefore);
             command.Parameters.AddWithValue("expires", reservation.ExpiresAt);
             command.Parameters.AddWithValue("principal_version", reservation.PrincipalVersion);
             command.Parameters.AddWithValue("client_version", reservation.ClientVersion);
