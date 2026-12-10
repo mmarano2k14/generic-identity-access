@@ -1,3 +1,13 @@
+# Service Identity — SI-04c2b (development qualification candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-04c2a ALL GREEN; detailed TRX/counts not separately supplied.
+- Require an explicitly selected real Multiplexed RBAC distribution, consistent SHA-256 pins, all 17 existing external integration cases and the complete native service authorization scenario using the actual adapter.
+- Extended native exact-grant/audit qualification with twelve concurrent read/write decisions, real adapter revocation boundaries and typed missing-distribution failure. Added twelve evaluator/real-engine pattern evaluations with an explicitly synthetic projection and real registered manifest.
+- Verified source-level limitation: migration 0023 requires concrete managed-policy statements; native test asserts the foreign-key refusal. Durable wildcard support remains a separate decision. Actual external/native/regression execution NOT_RUN.
+- No production code, historical SQL, new migration, human OIDC/audit, SDK, production endpoint/DI or main change. [Real RBAC qualification](docs/service-identity/REAL_MULTIPLEXED_RBAC_QUALIFICATION.md).
+
 # Service Identity — SI-04c2a (development candidate, unreleased)
 
 **Date:** 2026-12-10
