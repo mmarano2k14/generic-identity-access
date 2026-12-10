@@ -74,3 +74,7 @@ HF1 extracts the factory as ServicePrincipalQualificationConnectionFactory.cs an
 ## SI-02b acceptance checkpoint
 
 Operator reported `SI-02b - ALL GREEN` after the corrected HF1 qualification script. The script gates that result on a fresh passed native TRX and successful ordinary build/full regression rerun. Final counts, database name and candidate checksum were not separately supplied. Accept the operator-reported native directory scenario and ordinary regressions on the isolated qualification path. Do not claim live production routing, service RBAC, or authentication qualification. The SQL candidate is not promoted or applied to any shared database. [SI-02c1 admission and remaining gates](GOVERNED_SERVICE_ADMINISTRATION.md).
+
+## SI-02c2b extended native qualification
+
+The same opt-in native test and scratch database creation now also exercise governed directory administration with the actual PostgreSQL catalog, grant reader, directory repository and pooled audit propagation. The earlier persistence, concurrency, retention and rollback checks remain unchanged. The final wrapper label is SI-02c2b - ALL GREEN. See [governed administration](GOVERNED_SERVICE_ADMINISTRATION.md) for exact fixture limitations and assertions. Extended scenario/native compilation and full regression rerun are pending. No embedded migration promotion or production configuration change.
