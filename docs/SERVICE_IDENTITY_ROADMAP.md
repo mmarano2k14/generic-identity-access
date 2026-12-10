@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-04c2b ALL GREEN reported by operator. SI-05a1 governed service policy assignment administration candidate delivered; new build/real RBAC/native/regression qualification pending. Governed token revocation, transport and SDK integration, operational activation remain open.
+**Status:** SI-01-HF1 through SI-05a1 ALL GREEN reported by operator. SI-05a2 governed service token revocation candidate delivered; new build/real RBAC/native/regression qualification pending. Protected transport, SDK and operational activation remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -146,3 +146,7 @@ Operator reported `SI-04c2a - ALL GREEN`; detailed TRX/counts not separately sup
 ## SI-04c2b acceptance / SI-05a1 governed service assignment administration
 
 Operator reported `SI-04c2b - ALL GREEN` with the real RBAC qualification runner. Detailed final TRX and binary fingerprints were not separately supplied. [SI-05a1](service-identity/GOVERNED_SERVICE_POLICY_ASSIGNMENT_ADMINISTRATION.md) adds dedicated identity-scope human read/write authority, exact assignment operations, bounded native listing and transactionally attributed mutation qualification. Thirty-three new administration cases and seven additional store cases, plus extended native qualification, remain NOT_RUN. SI-05a2 covers governed token revocation; production endpoints, SDK, release qualification and tenant-local delegation remain separate. No schema or historical migration change.
+
+## SI-05a1 acceptance / SI-05a2 governed token revocation
+
+Operator reported `SI-05a1 - ALL GREEN`; detailed final TRX not separately supplied. [SI-05a2](service-identity/GOVERNED_SERVICE_TOKEN_REVOCATION.md) adds dedicated human token administration authority, safe retained metadata and exact terminal revocation with mandatory co-committed actor evidence using staged migration 0035. Twenty-nine administration cases and twenty-three contract cases, plus extended native qualification, remain NOT_RUN. SI-05b covers explicit host/API and protected transport activation. No historical SQL, production endpoint, SDK or main change.
