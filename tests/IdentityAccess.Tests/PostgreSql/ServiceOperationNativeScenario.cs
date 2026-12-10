@@ -3,13 +3,17 @@ using System.Security.Cryptography;
 using IdentityAccess.Api.Security;
 using IdentityAccess.Application.Authentication;
 using IdentityAccess.Application.Routing;
+using IdentityAccess.Application.Security;
 using IdentityAccess.Authorization;
 using IdentityAccess.Domain;
 using IdentityAccess.Infrastructure.Authentication;
+using IdentityAccess.Infrastructure.PostgreSql;
 using IdentityAccess.Infrastructure.PostgreSql.Directory;
+using IdentityAccess.Infrastructure.PostgreSql.Security;
 using IdentityAccess.Rbac;
 using IdentityAccess.Tests.Authentication;
 using IdentityAccess.Tests.Authorization;
+using Npgsql;
 
 namespace IdentityAccess.Tests.PostgreSql
 {
@@ -23,6 +27,24 @@ namespace IdentityAccess.Tests.PostgreSql
             ServicePolicyAssignment tenantAssignment, ServicePolicyAssignment resourceAssignment,
             ResourceScopeReference otherResource, TenantReference otherTenant, CancellationToken token)
         {
+            await using var native = await factory.OpenNativeAsync(route, token);
+            var historical = await HistoricalAsync(native, token);
+            var migrator = new PostgreSqlSchemaMigrator(factory);
+            await migrator.MigrateWithStagedServiceAuditAsync(route, token);
+            await migrator.MigrateWithStagedServiceAuditAsync(route, token);
+            Assert.Equal(historical, await HistoricalAsync(native, token));
+            var earlier = await Assert.ThrowsAsync<PostgreSqlStorageException>(() =>
+                migrator.MigrateWithStagedServiceAssignmentsAsync(route, token));
+            Assert.Equal(PostgreSqlStorageFailure.MigrationIntegrityViolation, earlier.Failure);
+            await using (var version = new NpgsqlCommand("""
+                SELECT checksum FROM identity_access.schema_migrations
+                WHERE version = 34 AND name = '0034_service_authorization_audit.sql';
+                """, native))
+            {
+                Assert.Equal(PostgreSqlSchemaMigrator.LoadStagedServiceAuditMigration().Checksum,
+                    (string?)await version.ExecuteScalarAsync(token));
+            }
+
             var principal = tenantAssignment.Principal;
             var tenant = tenantAssignment.Tenant;
             var resource = resourceAssignment.TargetScope
@@ -65,11 +87,13 @@ namespace IdentityAccess.Tests.PostgreSql
                 new ServiceOperationDefinition("write-resource", catalog.Reference, catalog.ManifestSha256,
                     "fixture", "services", write, true)
             };
-            ServiceOperationAuthorizationGate Gate(IRbacAuthorizationAdapter? adapter = null) =>
+            var auditWriter = new PostgreSqlServiceAuthorizationAuditWriter(factory);
+            ServiceOperationAuthorizationGate Gate(IRbacAuthorizationAdapter? adapter = null,
+                IServiceAuthorizationAuditWriter? audit = null) =>
                 new(TokenService(), new ServiceCapabilityAuthorizationEvaluator(
                     new PostgreSqlApplicationSecurityCatalogStore(factory),
                     new PostgreSqlServiceAssignedCapabilityReader(factory), new RbacTrnCompiler(),
-                    adapter ?? new ServicePrincipalQualificationExactRbacAdapter()), definitions);
+                    adapter ?? new ServicePrincipalQualificationExactRbacAdapter()), definitions, audit ?? auditWriter);
 
             async Task<IssuedServiceAccessToken> IssueAsync()
             {
@@ -133,10 +157,95 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Equal(ServiceOperationAuthorizationDecision.Denied,
                 (await Gate().AuthorizeAsync(second.RevealBearer(), "read-resource", tenant, resource, token)).Decision);
 
+            var unavailable = await Gate(audit: new ServiceAuthorizationAuditWriterFake { Result = false })
+                .AuthorizeAsync(second.RevealBearer(), "read-tenant", tenant, null, token);
+            Assert.Equal(ServiceOperationAuthorizationDecision.TechnicalFailure, unavailable.Decision);
+            Assert.Equal(ServiceOperationAuthorizationFailure.AuditUnavailable, unavailable.Failure);
+            Assert.Null(unavailable.Admission);
+
+            var rbacFailure = await Gate(new AdapterFake(_ => RbacAuthorizationResult.Failure(
+                RbacAuthorizationFailureCode.ExternalInvocationFailed)))
+                .AuthorizeAsync(second.RevealBearer(), "read-tenant", tenant, null, token);
+            Assert.Equal(ServiceOperationAuthorizationDecision.TechnicalFailure, rbacFailure.Decision);
+
             await principals.TransitionAsync(route, principal, ServicePrincipalStatus.Active,
                 ServicePrincipalStatus.Suspended, 4, token);
             Assert.Equal(ServiceOperationAuthorizationDecision.Unauthenticated,
                 (await Gate().AuthorizeAsync(second.RevealBearer(), "read-tenant", tenant, null, token)).Decision);
+
+            // Initially unauthenticated calls and failed audit writes never acquire actor evidence.
+            // Allowed rows describe checked evaluations, not a subsequent business effect.
+            await using (var inspect = new NpgsqlCommand("""
+                SELECT decision, count(*) FROM identity_access.service_authorization_events
+                WHERE identity_scope_id = @scope AND application_key = @app
+                  AND service_principal_id = @principal AND client_registration_id = @client
+                GROUP BY decision ORDER BY decision;
+                """, native))
+            {
+                inspect.Parameters.AddWithValue("scope", principal.IdentityScopeId);
+                inspect.Parameters.AddWithValue("app", placement.Application.Value);
+                inspect.Parameters.AddWithValue("principal", principal.ServicePrincipalId);
+                inspect.Parameters.AddWithValue("client", placement.RegistrationId);
+                var counts = new Dictionary<short, long>();
+                await using var rows = await inspect.ExecuteReaderAsync(token);
+                while (await rows.ReadAsync(token))
+                    counts.Add(rows.GetInt16(0), rows.GetInt64(1));
+                Assert.Equal(4, counts.Count);
+                Assert.Equal(1L, counts[(short)ServiceAuthorizationAuditDecision.Unauthenticated]);
+                Assert.Equal(7L, counts[(short)ServiceAuthorizationAuditDecision.Denied]);
+                Assert.Equal(1L, counts[(short)ServiceAuthorizationAuditDecision.TechnicalFailure]);
+                Assert.Equal(4L, counts[(short)ServiceAuthorizationAuditDecision.Allowed]);
+            }
+            await using (var details = new NpgsqlCommand("""
+                SELECT count(*) FROM identity_access.service_authorization_events
+                WHERE token_id = @token AND operation_key = 'read-resource' AND decision = 4
+                  AND tenant_id = @tenant AND resource_scope_id = @resource AND model_version = @model
+                  AND capability_resource = 'asset' AND capability_feature = 'registry' AND capability_action = 'read';
+                """, native))
+            {
+                details.Parameters.AddWithValue("token", first.TokenId);
+                details.Parameters.AddWithValue("tenant", tenant.TenantId);
+                details.Parameters.AddWithValue("resource", resource.ResourceScopeId);
+                details.Parameters.AddWithValue("model", catalog.Reference.Version);
+                Assert.Equal(1L, (long)(await details.ExecuteScalarAsync(token)
+                    ?? throw new InvalidOperationException("Missing audit count.")));
+            }
+
+            // Audit evidence is retained and exact-token actor provenance is enforced.
+            var foreignPlacement = new ServiceClientPlacement(Guid.NewGuid(), principal, placement.Application);
+            var invalidActor = new ServiceAuthorizationAuditEvent(Guid.NewGuid(), foreignPlacement, first.TokenId,
+                null, null, null, null, null, ServiceAuthorizationAuditDecision.Denied);
+            var invalid = await Assert.ThrowsAsync<PostgresException>(() =>
+                auditWriter.TryWriteAsync(route, invalidActor, token));
+            Assert.Equal("23503", invalid.SqlState);
+
+            var duplicate = new ServiceAuthorizationAuditEvent(Guid.NewGuid(), placement, first.TokenId,
+                null, null, null, null, null, ServiceAuthorizationAuditDecision.Denied);
+            Assert.True(await auditWriter.TryWriteAsync(route, duplicate, token));
+            Assert.False(await auditWriter.TryWriteAsync(route, duplicate, token));
+            foreach (var sql in new[]
+            {
+                "DELETE FROM identity_access.service_authorization_events WHERE event_id = @id;",
+                "UPDATE identity_access.service_authorization_events SET decision = 2 WHERE event_id = @id;",
+                "TRUNCATE identity_access.service_authorization_events;"
+            })
+            {
+                await using var command = new NpgsqlCommand(sql, native);
+                if (sql.Contains("@id", StringComparison.Ordinal))
+                    command.Parameters.AddWithValue("id", duplicate.EventId);
+                var refused = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync(token));
+                Assert.Equal("55000", refused.SqlState);
+            }
+        }
+
+        private static async Task<string> HistoricalAsync(NpgsqlConnection connection, CancellationToken token)
+        {
+            await using var command = new NpgsqlCommand("""
+                SELECT jsonb_agg(to_jsonb(m) ORDER BY version)::text
+                FROM identity_access.schema_migrations AS m WHERE version <= 33;
+                """, connection);
+            return (string)(await command.ExecuteScalarAsync(token)
+                ?? throw new InvalidOperationException("Missing historical migration metadata."));
         }
     }
 }
