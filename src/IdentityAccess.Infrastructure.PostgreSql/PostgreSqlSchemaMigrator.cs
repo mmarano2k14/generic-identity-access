@@ -59,6 +59,12 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             CancellationToken cancellationToken) =>
             MigrateCoreAsync(route, stagedThroughVersion: 33, cancellationToken);
 
+        /// <summary>Explicit staging path through service authorization audit migration 0034.</summary>
+        internal Task MigrateWithStagedServiceAuditAsync(
+            ResolvedDatabaseRoute route,
+            CancellationToken cancellationToken) =>
+            MigrateCoreAsync(route, stagedThroughVersion: 34, cancellationToken);
+
         private async Task MigrateCoreAsync(
             ResolvedDatabaseRoute route,
             int stagedThroughVersion,
@@ -84,6 +90,10 @@ namespace IdentityAccess.Infrastructure.PostgreSql
                     .Append(LoadStagedServiceClientMigration()).Append(LoadStagedServiceReplayMigration())
                     .Append(LoadStagedServiceTokenMigration()).Append(LoadStagedServiceAssignmentMigration())
                     .OrderBy(m => m.Version).ToArray(),
+                34 => baseline.Append(LoadStagedServiceIdentityMigration())
+                    .Append(LoadStagedServiceClientMigration()).Append(LoadStagedServiceReplayMigration())
+                    .Append(LoadStagedServiceTokenMigration()).Append(LoadStagedServiceAssignmentMigration())
+                    .Append(LoadStagedServiceAuditMigration()).OrderBy(m => m.Version).ToArray(),
                 _ => throw IntegrityFailure()
             };
             if (migrations.Select(m => m.Version).Distinct().Count() != migrations.Count)
@@ -295,6 +305,19 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             using var reader = new StreamReader(stream);
             var sql = reader.ReadToEnd();
             return new EmbeddedMigration(33, file, sql, MigrationChecksum.Compute(sql));
+        }
+
+        /// <summary>Loads only the explicitly staged service authorization audit migration.</summary>
+        internal static EmbeddedMigration LoadStagedServiceAuditMigration()
+        {
+            const string file = "0034_service_authorization_audit.sql";
+            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
+            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
+            using var stream = assembly.GetManifestResourceStream(resource)
+                ?? throw new InvalidOperationException("The staged service audit migration is unavailable.");
+            using var reader = new StreamReader(stream);
+            var sql = reader.ReadToEnd();
+            return new EmbeddedMigration(34, file, sql, MigrationChecksum.Compute(sql));
         }
 
         private static async Task<Dictionary<int, AppliedMigration>> LoadAppliedAsync(
