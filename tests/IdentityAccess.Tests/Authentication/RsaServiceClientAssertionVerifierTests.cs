@@ -42,6 +42,7 @@ namespace IdentityAccess.Tests.Authentication
             Assert.Equal(KeyId, proof.KeyId);
             Assert.Equal(AssertionId, proof.AssertionId);
             Assert.Equal(Now.AddSeconds(-10), proof.IssuedAt);
+            Assert.Equal(variant == "not-before" ? Now : Now.AddSeconds(-10), proof.NotBefore);
             Assert.Equal(Now.AddSeconds(60), proof.ExpiresAt);
             Assert.Equal(Fingerprint(rsa), proof.PublicKeySha256);
         }
