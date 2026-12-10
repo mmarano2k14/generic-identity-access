@@ -106,7 +106,7 @@ namespace IdentityAccess.Tests.PostgreSql
             ServiceIdentityAdministrationHttpEndpoints.Map(app, runtime);
             await app.StartAsync(token);
             using var http = app.GetTestClient();
-            http.BaseAddress = new Uri("https://identity.example.test");
+            http.BaseAddress = new Uri("https://localhost");
 
             FormUrlEncodedContent Form(string signed) => new(new Dictionary<string, string>
             {
@@ -118,7 +118,7 @@ namespace IdentityAccess.Tests.PostgreSql
 
             var fresh = assertion();
             using var insecureRequest = new HttpRequestMessage(HttpMethod.Post,
-                new Uri("http://identity.example.test" + ServiceTokenHttpEndpoints.TokenPath))
+                new Uri("http://localhost" + ServiceTokenHttpEndpoints.TokenPath))
                 { Content = Form(fresh) };
             using var insecure = await http.SendAsync(insecureRequest, token);
             Assert.Equal(HttpStatusCode.BadRequest, insecure.StatusCode);
