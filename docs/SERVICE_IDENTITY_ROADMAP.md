@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-02c2a ALL GREEN reported by operator. SI-02c2b native composed-administration qualification harness delivered; execution pending. Migration promotion, production composition, service authentication and worker admission remain open.
+**Status:** SI-01-HF1 through SI-02c2b ALL GREEN reported by operator. SI-02 final staged migration 0029 qualification candidate delivered; execution pending. Production rollout, service authentication and worker admission remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -74,3 +74,7 @@ Operator reported `SI-02c1 - ALL GREEN`. SI-02c2a adds operation-bound reuse of 
 ## SI-02c2a acceptance / SI-02c2b native candidate
 
 Operator reported `SI-02c2a - ALL GREEN`. SI-02c2b extends the isolated native PostgreSQL scenario with real catalog, grant projection, directory and transactional human audit readback, including authority removal and no unauthorized mutations. Authentication and external RBAC remain explicit test doubles; no live service authentication is claimed. Native build/execution and ordinary regression pending. Migration candidate remains non-embedded; explicit promotion/compatibility review follows qualification. [Governed service administration](service-identity/GOVERNED_SERVICE_ADMINISTRATION.md).
+
+## SI-02c2b acceptance / SI-02 final staged migration
+
+Operator reported `SI-02c2b - ALL GREEN`. Native governed administration acceptance is limited to the verified test composition; detailed TRX/counts not separately supplied. The [final migration gate](service-identity/MIGRATION_PROMOTION_AND_COMPATIBILITY.md) stages the identical reviewed SQL as version 0029, explicitly invokes the existing checksum-aware migrator on a fresh scratch database, and qualifies old-version-set rejection without weakening integrity. The ordinary migration set stays at 0001–0028. New build/native/regression runs remain open. No operational activation or rollout, no merge or SDK release. After successful final qualification, SI-03 may proceed while production schema compatibility and activation remain separate controlled rollout gates.
