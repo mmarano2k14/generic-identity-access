@@ -1,7 +1,7 @@
 # SI-04c2b — Real Multiplexed RBAC qualification
 
 **Date:** 2026-12-10  
-**Status:** SI-04c2a ALL GREEN reported by operator. SI-04c2b qualification source published; actual external binaries, build, native and regression execution NOT_RUN in the authoring environment.
+**Status:** SI-04c2b ALL GREEN reported by operator. SI-05a1 governed assignment administration candidate delivered; new qualification pending.
 
 ## Required distribution and evidence
 
@@ -38,3 +38,7 @@ Run from the development/service-identity worktree:
 The runner also accepts the existing MULTIPLEXED_RBAC_REFERENCE_DIR environment variable, or prompts for the directory when absent. It requires the actual 17-case engine TRX, the complete passed native scenario, previous focused gates and ordinary solution regression before printing SI-04c2b - ALL GREEN. Missing/incompatible binaries, fingerprint mismatch, any failed/skipped test or native failure prevent that marker. The PostgreSQL target remains a newly created local scratch database.
 
 No new ordinary test cases, production source, schema migration, external engine change, human authentication/audit, production DI, SDK or endpoint is introduced. External RBAC execution and native verification require the operator's real local distribution and PostgreSQL. Governed administration, transport activation, retention and consumer-owned mandate/effect authorization remain subsequent gates.
+
+## SI-05a1 follow-up
+
+See [Governed service policy assignment administration](GOVERNED_SERVICE_POLICY_ASSIGNMENT_ADMINISTRATION.md). The real pinned adapter remains mandatory in the native runner and is reused for the new scope-administration scenario. Prior managed-policy wildcard storage limitations remain unchanged.
