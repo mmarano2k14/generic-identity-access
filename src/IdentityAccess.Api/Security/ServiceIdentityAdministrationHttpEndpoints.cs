@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using IdentityAccess.Application.Authentication;
 using IdentityAccess.Application.Routing;
@@ -178,6 +179,10 @@ namespace IdentityAccess.Api.Security
             ServiceIdentityHttpRequest.Protect(http);
             if (!http.Request.IsHttps)
                 return Results.Problem(statusCode: 400, title: "HTTPS is required.");
+            if (!HasHumanCredentialTransport(http.Request))
+                return Results.Problem(statusCode: 401, title: "Human administration authentication required.");
+
+            using var activity = Activity.Current is null ? new Activity("service-identity-administration").Start() : null;
             try
             {
                 token.ThrowIfCancellationRequested();
@@ -205,6 +210,27 @@ namespace IdentityAccess.Api.Security
                 // Preserve fail-closed behavior without exposing credential or provider details.
                 return Results.Problem(statusCode: 503, title: "Service identity administration unavailable.");
             }
+        }
+
+        private static bool HasHumanCredentialTransport(HttpRequest request)
+        {
+            var headers = request.Headers["Authorization"];
+            if (headers.Count != 1 || headers[0] is not { } authorization)
+                return false;
+            const string bearerPrefix = "Bearer ";
+            const string sessionPrefix = "IdentitySession ";
+            if (authorization.StartsWith(bearerPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                var bearer = authorization[bearerPrefix.Length..];
+                return bearer.Length > 0 && !bearer.Any(char.IsWhiteSpace) &&
+                    !bearer.StartsWith("sat1_", StringComparison.OrdinalIgnoreCase) &&
+                    !request.Headers.ContainsKey("X-Identity-Access-Client") &&
+                    !request.Headers.ContainsKey("X-Identity-Access-Session");
+            }
+            if (!authorization.StartsWith(sessionPrefix, StringComparison.Ordinal))
+                return false;
+            var session = authorization[sessionPrefix.Length..];
+            return session.Length > 0 && !session.Any(char.IsWhiteSpace);
         }
 
         private static async Task<IResult> CompleteAsync<T>(
