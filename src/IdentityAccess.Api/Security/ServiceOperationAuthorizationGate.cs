@@ -1,4 +1,5 @@
 using IdentityAccess.Authorization;
+using IdentityAccess.Application.Security;
 using IdentityAccess.Domain;
 using IdentityAccess.Infrastructure.Authentication;
 
@@ -13,17 +14,20 @@ namespace IdentityAccess.Api.Security
     {
         private readonly ServiceAccessTokenService authentication;
         private readonly ServiceCapabilityAuthorizationEvaluator authorization;
+        private readonly IServiceAuthorizationAuditWriter audit;
         private readonly Dictionary<(string Operation, Guid Scope, ApplicationKey Application), ServiceOperationDefinition>
             operations = new();
 
         internal ServiceOperationAuthorizationGate(ServiceAccessTokenService authentication,
-            ServiceCapabilityAuthorizationEvaluator authorization, IEnumerable<ServiceOperationDefinition> definitions)
+            ServiceCapabilityAuthorizationEvaluator authorization, IEnumerable<ServiceOperationDefinition> definitions,
+            IServiceAuthorizationAuditWriter audit)
         {
             ArgumentNullException.ThrowIfNull(authentication);
             ArgumentNullException.ThrowIfNull(authorization);
             ArgumentNullException.ThrowIfNull(definitions);
             this.authentication = authentication;
             this.authorization = authorization;
+            this.audit = audit ?? throw new ArgumentNullException(nameof(audit));
 
             foreach (var definition in definitions)
             {
@@ -62,14 +66,16 @@ namespace IdentityAccess.Api.Security
             if (actor is null)
                 return ServiceOperationAuthorizationResult.Unauthenticated();
 
+            ServiceOperationDefinition? operation = null;
             if (string.IsNullOrEmpty(operationKey) ||
                 !operations.TryGetValue((operationKey, actor.Principal.IdentityScopeId, actor.Application),
-                    out var operation) ||
+                    out operation) ||
                 tenant.IdentityScopeId != actor.Principal.IdentityScopeId ||
                 operation.RequiresResource != (targetScope is not null) ||
                 (targetScope is not null &&
                     (targetScope.Tenant != tenant || targetScope.Application != actor.Application)))
-                return ServiceOperationAuthorizationResult.Denied();
+                return await RecordAsync(actor, operation, tenant, targetScope,
+                    ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
 
             var request = new ServiceAuthorizationRequest(actor.Principal, tenant, operation.Model,
                 operation.ManifestSha256, operation.RbacProject, operation.RbacNamespace,
@@ -84,16 +90,19 @@ namespace IdentityAccess.Api.Security
             catch (OperationCanceledException) { throw; }
             catch
             {
-                return ServiceOperationAuthorizationResult.Unavailable(
-                    ServiceOperationAuthorizationFailure.AuthorizationUnavailable);
+                return await RecordAsync(actor, operation, tenant, targetScope,
+                    ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthorizationUnavailable),
+                    cancellationToken).ConfigureAwait(false);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             if (evaluated.Decision == IdentityAuthorizationDecision.Denied)
-                return ServiceOperationAuthorizationResult.Denied();
+                return await RecordAsync(actor, operation, tenant, targetScope,
+                    ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
             if (evaluated.Decision != IdentityAuthorizationDecision.Allowed)
-                return ServiceOperationAuthorizationResult.Unavailable(
-                    ServiceOperationAuthorizationFailure.AuthorizationUnavailable, evaluated);
+                return await RecordAsync(actor, operation, tenant, targetScope,
+                    ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthorizationUnavailable, evaluated),
+                    cancellationToken).ConfigureAwait(false);
 
             // A slow RBAC evaluation cannot carry an expired/revoked bearer forward.
             // Recheck the exact token on the original trusted route, not a new resolution.
@@ -106,16 +115,77 @@ namespace IdentityAccess.Api.Security
             catch (OperationCanceledException) { throw; }
             catch
             {
-                return ServiceOperationAuthorizationResult.Unavailable(
-                    ServiceOperationAuthorizationFailure.AuthenticationUnavailable);
+                return await RecordAsync(actor, operation, tenant, targetScope,
+                    ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthenticationUnavailable),
+                    cancellationToken).ConfigureAwait(false);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             if (current is null)
-                return ServiceOperationAuthorizationResult.Unauthenticated();
+                return await RecordAsync(actor, operation, tenant, targetScope,
+                    ServiceOperationAuthorizationResult.Unauthenticated(), cancellationToken).ConfigureAwait(false);
 
-            return ServiceOperationAuthorizationResult.Allowed(
-                new ServiceOperationAdmission(operation.OperationKey, current, request));
+            var recorded = await RecordAsync(current, operation, tenant, targetScope,
+                ServiceOperationAuthorizationResult.Allowed(
+                    new ServiceOperationAdmission(operation.OperationKey, current, request)),
+                cancellationToken).ConfigureAwait(false);
+            if (recorded.Decision != ServiceOperationAuthorizationDecision.Allowed)
+                return recorded;
+
+            // The audit write may take time. Do not deliver an admission if the same
+            // credential is no longer current after its evaluation was recorded.
+            try
+            {
+                var final = await authentication.RevalidateOnRouteAsync(bearer, current, cancellationToken)
+                    .ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                return final is null ? ServiceOperationAuthorizationResult.Unauthenticated() :
+                    ServiceOperationAuthorizationResult.Allowed(new ServiceOperationAdmission(operation.OperationKey, final, request));
+            }
+            catch (OperationCanceledException) { throw; }
+            catch
+            {
+                return ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthenticationUnavailable);
+            }
+        }
+
+        private async Task<ServiceOperationAuthorizationResult> RecordAsync(AuthenticatedServiceTokenContext actor,
+            ServiceOperationDefinition? operation, TenantReference tenant, ResourceScopeReference? target,
+            ServiceOperationAuthorizationResult result, CancellationToken cancellationToken)
+        {
+            var safeTenant = tenant.IdentityScopeId == actor.Principal.IdentityScopeId ? tenant : null;
+            var safeTarget = target is not null && safeTenant is not null && target.Tenant == safeTenant &&
+                target.Application == actor.Application ? target : null;
+
+            var decision = result.Decision switch
+            {
+                ServiceOperationAuthorizationDecision.Allowed => ServiceAuthorizationAuditDecision.Allowed,
+                ServiceOperationAuthorizationDecision.Denied => ServiceAuthorizationAuditDecision.Denied,
+                ServiceOperationAuthorizationDecision.Unauthenticated => ServiceAuthorizationAuditDecision.Unauthenticated,
+                _ => ServiceAuthorizationAuditDecision.TechnicalFailure
+            };
+            ServiceAuthorizationAuditFailure? failure = result.Failure switch
+            {
+                ServiceOperationAuthorizationFailure.AuthenticationUnavailable => ServiceAuthorizationAuditFailure.AuthenticationUnavailable,
+                ServiceOperationAuthorizationFailure.AuthorizationUnavailable => ServiceAuthorizationAuditFailure.AuthorizationUnavailable,
+                _ => null
+            };
+
+            try
+            {
+                var auditEvent = new ServiceAuthorizationAuditEvent(Guid.NewGuid(), actor.Registration.Placement,
+                    actor.TokenId, operation is null ? null : new ApplicationKey(operation.OperationKey),
+                    operation?.Model, operation?.Capability, safeTenant, safeTarget, decision, failure);
+                if (!await audit.TryWriteAsync(actor.Route, auditEvent, cancellationToken).ConfigureAwait(false))
+                    return ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuditUnavailable);
+                cancellationToken.ThrowIfCancellationRequested();
+                return result;
+            }
+            catch (OperationCanceledException) { throw; }
+            catch
+            {
+                return ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuditUnavailable);
+            }
         }
     }
 }
