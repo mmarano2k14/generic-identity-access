@@ -1,7 +1,7 @@
 # SI-03d1 — Opaque service access-token profile and candidate foundation
 
 **Date:** 2026-12-10  
-**Status:** SI-03d1 ALL GREEN reported by operator. SI-03d2a persistent token authority candidate delivered; new qualification pending. No production issuance enabled.
+**Status:** SI-03d2a ALL GREEN reported by operator. SI-03d2b internal token composition candidate delivered; new qualification pending. No production issuance enabled.
 
 ## Decision and trust boundary
 
@@ -38,3 +38,7 @@ No new tests have been executed in the authoring environment.
 ## SI-03d2a follow-up
 
 The isolated [persistent service token authority](PERSISTENT_SERVICE_ACCESS_TOKENS.md) introduces staged migration 0032 and the digest-only storage primitives. The preceding SI-03d2 requirements are split into the storage qualification gate SI-03d2a and trusted issuance/online validation composition gate SI-03d2b. No usable production token is exposed.
+
+## SI-03d2b follow-up
+
+See [Trusted service token issuance and online authentication](TRUSTED_SERVICE_TOKEN_AUTHENTICATION.md) for the internal composition and qualification boundary. SI-04 remains responsible for permissions; public endpoint activation is not performed.
