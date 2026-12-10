@@ -25,3 +25,11 @@ export type * from "./security-operations/index";
 
 export type * from "./user-access-insight";
 export type * from "./entity-references";
+
+export type {
+  IdentityServiceBoundary, IdentityServicePrincipalStatus, IdentityServiceKeyStatus,
+  IdentityServiceAssignmentStatus, IdentityServicePrincipalRecord, IdentityServiceClientRecord,
+  IdentityServiceKeyRecord, IdentityServicePolicyCoordinates, IdentityServiceAssignmentRecord,
+  IdentityServiceTokenRecord, IdentityServiceSession, IdentityServiceTransition,
+  IdentityServicePage, IdentityServicePublicKeyRequest,
+} from "@identity-access/client";
