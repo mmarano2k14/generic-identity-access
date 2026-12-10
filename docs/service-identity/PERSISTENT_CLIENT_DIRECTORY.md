@@ -1,7 +1,7 @@
 # SI-03b2a — Persistent service client and public-key directory
 
 **Date:** 2026-12-10  
-**Status:** SI-03b1 ALL GREEN reported by operator. SI-03b2a internal persistence source and native qualification scenario delivered; new build/test execution pending.  
+**Status:** SI-03b2a ALL GREEN reported by operator. SI-03b2b1 governed provisioning and native qualification candidate delivered; execution pending.
 **Scope:** structural persistence and native lifecycle qualification only, not governed provisioning or service authentication.
 
 ## Placement and persistence ownership
@@ -45,3 +45,7 @@ The same wrapper requires exactly one passed combined native TRX, restores the o
 SI-03b2b: governed provisioning, explicit client/key management capabilities, trusted inventory publication/retirement and consistency between instances, parent lifecycle enforcement, and native human actor audit through the real operation composition. Review explicit staged promotion as migration 0030 with existing 0029 compatibility rules only after qualification. No live provisioning, production composition or shared database application is authorized.
 
 SI-03c and SI-03d: cryptographic client authentication, atomic replay protection, typed service token issuance/validation and revocation. SI-04: scoped service RBAC. This increment does not implement any of those protocol functions.
+
+## SI-03b2a acceptance / SI-03b2b1 governed provisioning
+
+Operator reported `SI-03b2a - ALL GREEN` after the combined native and ordinary qualification script; detailed TRX and counts were not separately supplied. SI-03b2a is accepted on operator evidence. SI-03b2b1 adds reserved-placement administration, independent client/key capabilities, fresh route-bound authorization and human audit projection. Activation now checks active parent state under row locks inside the same PostgreSQL transaction. Pending creation prechecks are not an atomic parent fence. Eighteen new ordinary cases and a native governed scenario with eight expected audit events are delivered, retaining previous native checks. See [governed client provisioning](GOVERNED_CLIENT_PROVISIONING.md). The SQL candidate is unchanged. New build/native/regression execution remains pending. Coordinated inventory publication and staged migration 0030 promotion are separate remaining gates; no production activation.
