@@ -1,7 +1,7 @@
 # SI-03a — Non-interactive service authentication foundation
 
 **Date:** 2026-12-10  
-**Status:** SI-03a and SI-03b1 ALL GREEN reported by operator. SI-03b2a client/key persistence candidate and native qualification delivered; execution pending. No service authentication or credential issuance enabled.
+**Status:** SI-03b2a ALL GREEN reported by operator. SI-03b2b1 governed client provisioning and native qualification candidate delivered; execution pending. No service authentication or credential issuance enabled.
 
 ## Protocol decision
 
@@ -49,3 +49,7 @@ Operator reported `SI-03a - ALL GREEN` after the focused and full solution regre
 ## SI-03b1 acceptance / SI-03b2a persistent directory candidate
 
 Operator reported `SI-03b1 - ALL GREEN`. SI-03b2a introduces exact scoped client/key persistence with canonical public-key validation, local uniqueness, compare-and-set lifecycle changes, transactional audit and retention. The review SQL candidate is outside all migration discovery; the existing isolated native scenario is extended to test actual persistence and rollback. Ten ordinary cases added; new build/native/regression execution NOT_RUN. See [persistent client directory](PERSISTENT_CLIENT_DIRECTORY.md). Issuer-wide coordinated inventory provisioning, governed registration/rotation, parent lifecycle rules and staged migration promotion remain separate gates before cryptographic authentication. No live credentials, JWT verification, endpoint or production activation.
+
+## SI-03b2a acceptance / SI-03b2b1 candidate
+
+Operator reported `SI-03b2a - ALL GREEN`. SI-03b2b1 composes governed client/key management with existing manifest and identity-scope authority, trusted pre-reserved placement, active parent checks and transactional audit. Store activation uses parent locks within its optimistic write transaction. Eighteen ordinary cases and a composed native scenario delivered; not yet executed. [Governed client provisioning](GOVERNED_CLIENT_PROVISIONING.md). Coordinated issuer inventory provisioning and migration promotion remain separate gates before SI-03c. No live service authentication.
