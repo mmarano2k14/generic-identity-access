@@ -1,3 +1,13 @@
+# Service Identity — SI-05a2 (development candidate, unreleased)
+
+**Date:** 2026-12-11
+
+- Recorded operator-reported SI-05a1 ALL GREEN; final TRX not separately supplied.
+- Added dedicated human scope-authorized service token administration, identifier-only metadata, bounded listings and exact terminal revocation.
+- Staged migration 0035 reuses the transactional mutation ledger for the first revocation transition. Governed revocation verifies exact human and target evidence in its transaction before confirmed commit.
+- Added 29 focused administration cases, 23 storage/metadata contract cases and extended native qualification with rollback, concurrency and real RBAC. New execution NOT_RUN.
+- No historical migration, production endpoint/DI, human OIDC, SDK or main change. [Governed token revocation](docs/service-identity/GOVERNED_SERVICE_TOKEN_REVOCATION.md).
+
 # Service Identity — SI-05a1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
