@@ -1,7 +1,7 @@
 # SI-03a — Non-interactive service authentication foundation
 
 **Date:** 2026-12-10  
-**Status:** SI-03b2a ALL GREEN reported by operator. SI-03b2b1 governed client provisioning and native qualification candidate delivered; execution pending. No service authentication or credential issuance enabled.
+**Status:** SI-03b2b1 ALL GREEN reported by operator. SI-03b2b2 pinned inventory and staged migration candidate delivered; new qualification pending. No service authentication or token issuance enabled.
 
 ## Protocol decision
 
@@ -53,3 +53,7 @@ Operator reported `SI-03b1 - ALL GREEN`. SI-03b2a introduces exact scoped client
 ## SI-03b2a acceptance / SI-03b2b1 candidate
 
 Operator reported `SI-03b2a - ALL GREEN`. SI-03b2b1 composes governed client/key management with existing manifest and identity-scope authority, trusted pre-reserved placement, active parent checks and transactional audit. Store activation uses parent locks within its optimistic write transaction. Eighteen ordinary cases and a composed native scenario delivered; not yet executed. [Governed client provisioning](GOVERNED_CLIENT_PROVISIONING.md). Coordinated issuer inventory provisioning and migration promotion remain separate gates before SI-03c. No live service authentication.
+
+## SI-03b2b1 acceptance / SI-03b2b2 foundation gate
+
+Operator reported `SI-03b2b1 - ALL GREEN`. SI-03b2b2 adds append-only, revision/fingerprint-pinned inventory validation and the explicit staged 0030 migration path. Eighteen new ordinary cases plus extended native upgrade and retirement retention checks; not yet executed. [Inventory and migration](CLIENT_INVENTORY_AND_MIGRATION.md). SI-03c may follow isolated foundation qualification; real issuer-wide publication/activation, coordinated rollout and external protocol/RBAC qualification remain required before enabling any workload authentication.
