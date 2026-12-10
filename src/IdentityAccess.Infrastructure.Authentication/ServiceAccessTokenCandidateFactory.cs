@@ -22,9 +22,12 @@ namespace IdentityAccess.Infrastructure.Authentication
             if (admission.Issuer != profile.Issuer || admission.InventoryRevision <= 0 ||
                 admission.Route.Request.IdentityScopeId != admission.Placement.Principal.IdentityScopeId ||
                 admission.Route.Request.Application != admission.Placement.Application ||
-                admission.IssuedAt > admission.NotBefore || admission.AdmittedAt < admission.NotBefore ||
+                admission.IssuedAt > admission.NotBefore || admission.NotBefore >= admission.ExpiresAt ||
+                admission.ExpiresAt - admission.IssuedAt > TimeSpan.FromSeconds(RsaServiceClientAssertionVerifier.MaximumLifetimeSeconds) ||
+                admission.AdmittedAt < admission.NotBefore ||
                 admission.AdmittedAt >= admission.ExpiresAt || now < admission.AdmittedAt ||
-                now >= admission.ExpiresAt || key is null)
+                now >= admission.ExpiresAt || key is null ||
+                admission.IssuedAt < key.Value.NotBefore || admission.ExpiresAt > key.Value.ExpiresAt)
                 return null;
 
             // Preserve PostgreSQL microsecond precision without creating a longer lifetime.
