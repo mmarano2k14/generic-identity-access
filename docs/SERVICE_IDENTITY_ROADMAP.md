@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-03b1 ALL GREEN reported by operator. SI-03b2a persistent client/key directory and native scenario delivered; execution pending. Governed provisioning, authentication, production rollout and worker admission remain open.
+**Status:** SI-01-HF1 through SI-03b2a ALL GREEN reported by operator. SI-03b2b1 governed provisioning and extended native scenario delivered; execution pending. Inventory coordination, migration promotion, authentication and production rollout remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -90,3 +90,7 @@ Operator reported `SI-03a - ALL GREEN`. SI-03b1 adds 46 cases and the trusted is
 ## SI-03b1 acceptance / SI-03b2a candidate
 
 Operator reported `SI-03b1 - ALL GREEN`. SI-03b2a implements the internal service client/key store, exact relational coordinates, public-key validation and readback, local uniqueness, lifecycle/version/retention guards and identifier-only transactional audit in a non-embedded SQL review candidate. Ten ordinary cases and an extended native scenario delivered; qualification pending. [Persistent client directory](service-identity/PERSISTENT_CLIENT_DIRECTORY.md). SI-03b2b coordinated issuer inventory, governed provisioning and migration promotion remain open. No global database uniqueness claim, no service authentication or production registration, no operational migration, SDK release or merge.
+
+## SI-03b2a acceptance / SI-03b2b1 candidate
+
+Operator reported `SI-03b2a - ALL GREEN`. SI-03b2b1 adds governed client/key operations on pre-reserved trusted placements, fixed independent capabilities, parent activation locks, and native human actor/audit and grant revocation qualification. Eighteen new ordinary cases. Source delivered, new build/native/regression qualification pending. [Governed provisioning](service-identity/GOVERNED_CLIENT_PROVISIONING.md). SI-03b2b2 coordinated inventory publication/retirement and staged migration 0030 promotion remain open. No token issuance, production DI, SDK release, shared migration or merge.
