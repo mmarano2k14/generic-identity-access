@@ -52,12 +52,7 @@ namespace IdentityAccess.Tests.PostgreSql
             var durable = new PostgreSqlServiceAccessTokenStore(factory);
             var adminStore = new PostgreSqlServiceAccessTokenAdministrationStore(factory);
             var routes = new ServicePrincipalTestRouteResolver(route);
-            var manifest = new ApplicationSecurityManifest(1, app, 1, "fixture", ["services"],
-                [
-                    new ApplicationSecurityManifestCapability(new CapabilityKey("identity-access", "service-access-token", "read"), "Read token metadata"),
-                    new ApplicationSecurityManifestCapability(new CapabilityKey("identity-access", "service-access-token", "write"), "Revoke tokens"),
-                    new ApplicationSecurityManifestCapability(new CapabilityKey("identity-access", "service-client", "write"), "Manage clients")
-                ]);
+            var manifest = ServiceIdentityHostTestConfiguration.Manifest(app);
             var pin = new ApplicationSecurityManifestFingerprint().Compute(manifest);
             var registered = await catalog.RegisterAsync(route,
                 new RegisteredApplicationSecurityModel(scope, manifest, pin), token);
@@ -188,6 +183,10 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Null(original.RevokedAt);
             Assert.NotNull(await Service().TryAuthenticateAsync(first.RevealBearer(), token));
 
+            var readiness = new PostgreSqlServiceIdentitySchemaReadinessProbe(factory);
+            var incomplete = await Assert.ThrowsAsync<PostgreSqlStorageException>(() => readiness.VerifyAsync(route, token));
+            Assert.Equal(PostgreSqlStorageFailure.MigrationIntegrityViolation, incomplete.Failure);
+
             var history = await HistoricalAsync(native, token);
             var migrator = new PostgreSqlSchemaMigrator(factory);
             await migrator.MigrateWithStagedServiceTokenRevocationAuditAsync(route, token);
@@ -197,6 +196,18 @@ namespace IdentityAccess.Tests.PostgreSql
             var earlier = await Assert.ThrowsAsync<PostgreSqlStorageException>(() =>
                 migrator.MigrateWithStagedServiceAuditAsync(route, token));
             Assert.Equal(PostgreSqlStorageFailure.MigrationIntegrityViolation, earlier.Failure);
+
+            await readiness.VerifyAsync(route, token);
+            string FreshAssertion()
+            {
+                var instant = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                return ServiceAssertionTestSigner.Sign(rsa, key.KeyId, placement.ClientId, issuer,
+                    Guid.NewGuid(), instant.AddSeconds(-5), instant.AddSeconds(-2), instant.AddSeconds(100));
+            }
+            await ServiceIdentityHostNativeScenario.RunAsync(factory, route, registered, inventory, placement,
+                humans, context, externalRbac, FreshAssertion, token);
+            await readiness.VerifyAsync(route, token);
+            Assert.Equal(history, await HistoricalAsync(native, token));
 
             // The actor expected by the store must match the actual transaction's ledger row.
             AdministrationAuditActivityContext.Apply(context);
