@@ -1,3 +1,13 @@
+# Service Identity — SI-04b (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-04a ALL GREEN; detailed TRX/counts not separately supplied.
+- Added staged migration 0033, explicit service policy assignment lifecycle, exact published policy/model and tenant/resource coordinates, optimistic concurrency, terminal revocation and identifier-only mutation ledger.
+- Added current route-bound PostgreSQL projection with active parent checks, no human memberships, no resource inheritance and no local wildcard evaluator.
+- Added 22 focused contract cases and extended native scratch qualification; new build/native/regression execution NOT_RUN. Trusted bearer-to-operation authorization and governed administration remain open.
+- No historical migration, human OIDC/RBAC engine, endpoint, production DI, SDK or main change. [Persistent service policy assignments](docs/service-identity/PERSISTENT_SERVICE_POLICY_ASSIGNMENTS.md).
+
 # Service Identity — SI-04a (development candidate, unreleased)
 
 **Date:** 2026-12-10
