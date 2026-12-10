@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-03d2b ALL GREEN reported by operator. SI-04a service assignment and RBAC projection foundation candidate delivered; build and regression qualification pending. Persistent service grants, authenticated authorization composition and operational activation remain open.
+**Status:** SI-01-HF1 through SI-04a ALL GREEN reported by operator. SI-04b persistent service policy assignment and current projection candidate delivered; build/native/regression pending. Authenticated authorization composition, governed administration and operational activation remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -126,3 +126,7 @@ Operator reported `SI-03d2a - ALL GREEN`; detailed TRX/counts not separately sup
 ## SI-03d2b acceptance / SI-04a service authorization foundation
 
 Operator reported `SI-03d2b - ALL GREEN` after correcting the focused filter in commit 1fbb2ac8. Detailed final TRX/counts not separately supplied. [SI-04a](service-identity/SERVICE_AUTHORIZATION_FOUNDATION.md) adds explicit service-policy assignment, published grant provenance and isolated route-bound evaluation reusing the existing TRN compiler and RBAC adapter. Fifty-one focused cases and ordinary regression remain NOT_RUN. SI-04b adds persistent lifecycle and projection; SI-04c binds fresh typed service identity and trusted service-eligible operations. No schema, human OIDC, endpoint, production DI, SDK or main change.
+
+## SI-04a acceptance / SI-04b persistent service policy assignments
+
+Operator reported `SI-04a - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-04b](service-identity/PERSISTENT_SERVICE_POLICY_ASSIGNMENTS.md) adds staged migration 0033, retained versioned assignment lifecycle, exact published managed-policy/model and tenant/resource binding, current grant projection and the existing mutation ledger. Twenty-two new focused cases and extended native qualification remain NOT_RUN. SI-04c must bind the live non-human authentication context to explicitly eligible operations and the current projection. No production activation, historical migration edits, human OIDC or SDK change.
