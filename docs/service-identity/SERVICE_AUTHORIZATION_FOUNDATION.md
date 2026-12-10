@@ -1,7 +1,7 @@
 # SI-04a — Explicit service policy assignment and RBAC projection foundation
 
 **Date:** 2026-12-10  
-**Status:** SI-03d2b ALL GREEN reported by operator after the focused test-filter hotfix. SI-04a source candidate delivered; build and ordinary test execution NOT_RUN.
+**Status:** SI-04a ALL GREEN reported by operator. SI-04b persistent service assignment/projection candidate delivered; new qualification pending.
 
 ## Separation of authority
 
@@ -43,3 +43,7 @@ SI-04b: explicit durable service assignment lifecycle and current-state projecti
 SI-04c: bind fresh service-token authentication to a trusted service-eligible operation and exact resource target, consume the persistent projection through this evaluator, preserve typed outcomes and service audit attribution, and qualify the actual external adapter integration. A positive authorization check is point-in-time; subsequent business execution must handle revocation and the separate consumer-owned mandate.
 
 SI-05 and SI-06 remain SDK/admin and consumer integration. Operational migration, route coordination, public protocol activation, rate limits, retention and deployment qualification remain open.
+
+## SI-04b follow-up
+
+The [persistent service assignment authority](PERSISTENT_SERVICE_POLICY_ASSIGNMENTS.md) now implements staged assignment persistence and current-state projection using existing managed policies. Earlier foundation-only statements describe the preceding gate. Service-token-bound authorization, governed administration and external adapter qualification remain open.
