@@ -1,3 +1,12 @@
+# Service Identity — SI-03a (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-02 FINAL ALL GREEN; isolated staged migration and native gates accepted, detailed TRX/counts not separately supplied.
+- Added confidential service-client and public verification-key registration metadata, distinct identifiers, validity/status checks and metadata-only eligibility. Added 28 domain cases; new build/tests pending.
+- Documented the planned standard asymmetric OAuth client-credentials profile, including the updated issuer-only assertion audience requirement in RFC 10070. No cryptography, live service authentication, credential storage, grants, endpoints, operational migration or SDK changes.
+- See [non-interactive authentication](docs/service-identity/NON_INTERACTIVE_AUTHENTICATION.md).
+
 # Service Identity — SI-02 final staged migration (development candidate, unreleased)
 
 **Date:** 2026-12-10
