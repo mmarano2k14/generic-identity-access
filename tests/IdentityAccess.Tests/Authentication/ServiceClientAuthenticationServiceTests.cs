@@ -157,6 +157,20 @@ namespace IdentityAccess.Tests.Authentication
         }
 
         [Fact]
+        public async Task Wrong_route_provenance_is_rejected_before_directory_reads()
+        {
+            using var f = new ServiceAuthenticationTestFixture();
+            f.ResolvedRoute = new IdentityAccess.Application.Routing.ResolvedDatabaseRoute(
+                new IdentityAccess.Application.Routing.DatabaseRouteRequest(f.Placement.Application, Guid.NewGuid()),
+                "identity-default", f.Route.ConnectionSecretReference, 1, 1);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                f.Service().TryAuthenticateAsync(f.Placement.ClientId, f.Assertion(), TestContext.Current.CancellationToken));
+            Assert.Equal(1, f.RouteCalls);
+            Assert.Equal(0, f.ReadCalls);
+            Assert.Equal(0, f.ReplayCalls);
+        }
+
+        [Fact]
         public async Task Failed_replay_or_lifecycle_recheck_does_not_admit()
         {
             using var f = new ServiceAuthenticationTestFixture { ConsumeResult = false };
