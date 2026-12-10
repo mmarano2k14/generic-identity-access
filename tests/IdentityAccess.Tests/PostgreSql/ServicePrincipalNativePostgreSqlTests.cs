@@ -254,6 +254,11 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: dedicated human scope-authority, governed service assignment lifecycle, bounded tenant listing and real RBAC");
             output.WriteLine("PASS: transactional human actor/session/correlation attribution, stale mutation rejection and authority revocation");
             output.WriteLine("SI-05a1 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+
+            await ServiceAccessTokenGovernedNativeScenario.RunAsync(settings.ConnectionString, database, externalRbac, token);
+            output.WriteLine("PASS: staged 0035, safe token metadata, human scope authority and exact terminal revocation");
+            output.WriteLine("PASS: missing or mismatched mutation audit rolls back, twelve competing revocations commit exactly once");
+            output.WriteLine("SI-05a2 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
