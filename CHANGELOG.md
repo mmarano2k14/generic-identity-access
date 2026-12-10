@@ -1,3 +1,12 @@
+# Service Identity — SI-03b2b1 (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-03b2a ALL GREEN; detailed TRX/counts not separately supplied.
+- Added governed client/key administration with exact independent capabilities, reserved placements, fresh route-bound admission and human audit. Activation checks active parent state under PostgreSQL row locks within the mutation transaction; pending creation checks remain prechecks.
+- Added 18 ordinary cases and native governed provisioning/rotation/authority removal and eight-event audit readback; extended existing native parent-state refusal tests. New compilation and qualification pending.
+- Candidate SQL unchanged; coordinated issuer inventory and staged migration promotion remain open. No live authentication, endpoint, production DI, shared migration or SDK release. [Governed provisioning](docs/service-identity/GOVERNED_CLIENT_PROVISIONING.md).
+
 # Service Identity — SI-03b2a (development candidate, unreleased)
 
 **Date:** 2026-12-10
