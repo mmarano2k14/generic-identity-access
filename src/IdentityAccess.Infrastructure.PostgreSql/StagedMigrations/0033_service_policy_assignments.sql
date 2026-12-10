@@ -67,10 +67,14 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'New service assignment must be pending at version one';
         END IF;
     ELSE
-        -- Ignore the generated column: BEFORE triggers cannot depend on its new computed value.
-        IF (to_jsonb(NEW) - ARRAY['status', 'row_version', 'updated_at', 'target_key'])
+        -- Compare immutable coordinates explicitly, without reading a generated column.
+        IF ROW(NEW.identity_scope_id, NEW.application_key, NEW.service_principal_id,
+               NEW.tenant_id, NEW.assignment_id, NEW.policy_id, NEW.policy_version,
+               NEW.model_version, NEW.resource_scope_id, NEW.created_at)
             IS DISTINCT FROM
-           (to_jsonb(OLD) - ARRAY['status', 'row_version', 'updated_at', 'target_key'])
+           ROW(OLD.identity_scope_id, OLD.application_key, OLD.service_principal_id,
+               OLD.tenant_id, OLD.assignment_id, OLD.policy_id, OLD.policy_version,
+               OLD.model_version, OLD.resource_scope_id, OLD.created_at)
            OR NEW.row_version <> OLD.row_version + 1
            OR NOT ((OLD.status = 1 AND NEW.status IN (2, 3))
                    OR (OLD.status = 2 AND NEW.status = 3)) THEN
