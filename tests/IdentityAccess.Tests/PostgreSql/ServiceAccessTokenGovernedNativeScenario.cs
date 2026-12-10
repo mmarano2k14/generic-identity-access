@@ -221,7 +221,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 concurrent.SetTag(SecurityAuditActivityTagNames.CorrelationId, correlation);
                 return await operations.RevokeAsync(Request(), placement.ClientId, first.TokenId, token);
             }, token)));
-            var successful = Assert.Single(attempts.Where(r => r.Access.Decision == AdministrationAccessDecision.Allowed));
+            var successful = Assert.Single(attempts, r => r.Access.Decision == AdministrationAccessDecision.Allowed);
             Assert.NotNull(successful.Value);
             Assert.Equal(first.TokenId, successful.Value.TokenId);
             Assert.NotNull(successful.Value.RevokedAt);
