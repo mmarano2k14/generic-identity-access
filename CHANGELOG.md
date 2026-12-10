@@ -1,3 +1,13 @@
+# Service Identity — SI-05b1 (development candidate, unreleased)
+
+**Date:** 2026-12-11
+
+- Recorded operator-reported SI-05a2 ALL GREEN after analyzer-only HF1 bdfea86; final TRX not separately supplied.
+- Added explicit disabled-by-default Development/Testing host preparation, immutable inventory/model/engine pins, strict configuration and read-only exact 0001–0035 migration metadata verification.
+- Composed the existing token service, service operation gate, audit and route-specific governed administration only after successful preflight. Reject unprepared or changed route snapshots.
+- Added 46 focused cases and extended native composition qualification. New execution NOT_RUN.
+- No new migration, automatic upgrade, public service endpoint, human OIDC change, SDK publication or main merge. [Trusted host preparation](docs/service-identity/TRUSTED_SERVICE_IDENTITY_HOST_PREPARATION.md).
+
 # Service Identity — SI-05a2 (development candidate, unreleased)
 
 **Date:** 2026-12-11
