@@ -1,7 +1,7 @@
 # SI-03a — Non-interactive service authentication foundation
 
 **Date:** 2026-12-10  
-**Status:** SI-03b2b1 ALL GREEN reported by operator. SI-03b2b2 pinned inventory and staged migration candidate delivered; new qualification pending. No service authentication or token issuance enabled.
+**Status:** SI-03c2 ALL GREEN reported by operator. SI-03c3 trusted authentication composition candidate delivered; new qualification pending. No production service authentication or token issuance enabled.
 
 ## Protocol decision
 
@@ -57,3 +57,7 @@ Operator reported `SI-03b2a - ALL GREEN`. SI-03b2b1 composes governed client/key
 ## SI-03b2b1 acceptance / SI-03b2b2 foundation gate
 
 Operator reported `SI-03b2b1 - ALL GREEN`. SI-03b2b2 adds append-only, revision/fingerprint-pinned inventory validation and the explicit staged 0030 migration path. Eighteen new ordinary cases plus extended native upgrade and retirement retention checks; not yet executed. [Inventory and migration](CLIENT_INVENTORY_AND_MIGRATION.md). SI-03c may follow isolated foundation qualification; real issuer-wide publication/activation, coordinated rollout and external protocol/RBAC qualification remain required before enabling any workload authentication.
+
+## SI-03c3 follow-up
+
+The internal service now composes pinned client resolution, signed assertion verification and durable replay consumption. See [Trusted service authentication](TRUSTED_SERVICE_AUTHENTICATION.md). Earlier foundation descriptions are retained as historical increment boundaries. The next token issuance gate is SI-03d; neither production endpoint nor public SDK has changed.
