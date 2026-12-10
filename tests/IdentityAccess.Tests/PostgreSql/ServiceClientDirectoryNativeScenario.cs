@@ -70,8 +70,13 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.NotNull(pendingClient);
             Assert.Equal(ServiceClientStatus.Pending, pendingClient.Value.Status);
             Assert.Equal(1L, pendingClient.Version);
-            Assert.Equal(2L, await directory.TransitionClientAsync(routeA, clientA,
-                ServiceClientStatus.Pending, ServiceClientStatus.Active, 1, token));
+            // A structurally valid pending registration must not become active under a pending principal.
+            await Assert.ThrowsAsync<IdentityConcurrencyException>(() => directory.TransitionClientAsync(routeB,
+                clientB, ServiceClientStatus.Pending, ServiceClientStatus.Active, 1, token));
+            var blockedClient = await directory.GetClientAsync(routeB, clientB, token);
+            Assert.NotNull(blockedClient);
+            Assert.Equal(ServiceClientStatus.Pending, blockedClient.Value.Status);
+            Assert.Equal(1L, blockedClient.Version);
 
             using var rsaA = RSA.Create(2048);
             using var rsaB = RSA.Create(2048);
@@ -82,6 +87,21 @@ namespace IdentityAccess.Tests.PostgreSql
             var keyB = Registration(clientA, Guid.NewGuid(), validator.ValidateAndGetFingerprint(derB), start);
             Assert.Equal(1L, await directory.CreateKeyAsync(routeA, clientA, keyA, derA, token));
             Assert.Equal(1L, await directory.CreateKeyAsync(routeA, clientA, keyB, derB, token));
+
+            // Pending key material may be staged under a pending client, but cannot activate yet.
+            await Assert.ThrowsAsync<IdentityConcurrencyException>(() => directory.TransitionKeyAsync(routeA,
+                clientA, keyA.KeyId, ServiceClientKeyStatus.Pending, ServiceClientKeyStatus.Active, 1, token));
+            Assert.Equal(2L, await directory.TransitionClientAsync(routeA, clientA,
+                ServiceClientStatus.Pending, ServiceClientStatus.Active, 1, token));
+
+            // The store independently rechecks principal state inside the activation transaction.
+            var suspendedPrincipal = await principals.TransitionAsync(routeA, principalA,
+                ServicePrincipalStatus.Active, ServicePrincipalStatus.Suspended, parent.Version, token);
+            await Assert.ThrowsAsync<IdentityConcurrencyException>(() => directory.TransitionKeyAsync(routeA,
+                clientA, keyA.KeyId, ServiceClientKeyStatus.Pending, ServiceClientKeyStatus.Active, 1, token));
+            parent = await principals.TransitionAsync(routeA, principalA,
+                ServicePrincipalStatus.Suspended, ServicePrincipalStatus.Active, suspendedPrincipal.Version, token);
+
             Assert.Null(await directory.GetKeyAsync(routeB, sameIdElsewhere, keyA.KeyId, token));
             Assert.Null(await directory.GetKeyAsync(routeA, clientA, Guid.NewGuid(), token));
 
