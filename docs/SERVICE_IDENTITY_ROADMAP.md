@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1, SI-02a, SI-02b and SI-02c1 ALL GREEN reported by operator. SI-02c2a route-bound directory operation source delivered; tests/build pending. Native governed administration, migration promotion, service authentication, grants and worker admission remain open.
+**Status:** SI-01-HF1 through SI-02c2a ALL GREEN reported by operator. SI-02c2b native composed-administration qualification harness delivered; execution pending. Migration promotion, production composition, service authentication and worker admission remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -70,3 +70,7 @@ Operator reported `SI-02b - ALL GREEN` after the corrected layout qualification.
 ## SI-02c1 acceptance / SI-02c2a route-bound directory operations
 
 Operator reported `SI-02c1 - ALL GREEN`. SI-02c2a adds operation-bound reuse of the existing scope RBAC evaluator and internal governed directory reads/registration/transitions, with one immutable route shared by manifest lookup, grant projection and storage. Human audit activity is required for mutations. Eight new behavior cases, new tests/build NOT_RUN. No production DI, endpoints, SDK version or new grants; SQL candidate remains outside embedded migrations. SI-02c2b native composed administration and migration promotion/compatibility review remain OPEN. [Governed service administration](service-identity/GOVERNED_SERVICE_ADMINISTRATION.md).
+
+## SI-02c2a acceptance / SI-02c2b native candidate
+
+Operator reported `SI-02c2a - ALL GREEN`. SI-02c2b extends the isolated native PostgreSQL scenario with real catalog, grant projection, directory and transactional human audit readback, including authority removal and no unauthorized mutations. Authentication and external RBAC remain explicit test doubles; no live service authentication is claimed. Native build/execution and ordinary regression pending. Migration candidate remains non-embedded; explicit promotion/compatibility review follows qualification. [Governed service administration](service-identity/GOVERNED_SERVICE_ADMINISTRATION.md).
