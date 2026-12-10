@@ -143,6 +143,43 @@ namespace IdentityAccess.Infrastructure.Authentication
                 inventoryRevision, inventorySha256, validatedAt);
         }
 
+        /// <summary>
+        /// Rechecks the same credential on the original operation route after authorization.
+        /// No route re-resolution, cached positive result or replacement of the identity.
+        /// The prior context must originate from this trusted service, not request data.
+        /// </summary>
+        internal async Task<AuthenticatedServiceTokenContext?> RevalidateOnRouteAsync(string? bearer,
+            AuthenticatedServiceTokenContext previous, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(previous);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var lookup = CryptographicServiceAccessTokenService.ReadLookup(bearer);
+            var placement = previous.Registration.Placement;
+            if (lookup is null || lookup.ClientId != placement.ClientId ||
+                previous.CurrentInventoryRevision != inventoryRevision ||
+                previous.CurrentInventorySha256 != inventorySha256 ||
+                previous.Route.Request != new DatabaseRouteRequest(placement.Application, placement.Principal.IdentityScopeId) ||
+                !HasExpectedMetadata(previous.Registration, placement))
+                return null;
+
+            var current = await tokens.FindCurrentAsync(previous.Route, profile, placement,
+                lookup.TokenSha256, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (current is null)
+                return null;
+
+            if (current != previous.Registration || !HasExpectedMetadata(current, placement))
+                throw new InvalidOperationException("Service token revalidation provenance mismatch.");
+
+            var now = clock.GetUtcNow();
+            if (now < previous.ValidatedAt || now < current.IssuedAt || now >= current.ExpiresAt)
+                return null;
+
+            return new AuthenticatedServiceTokenContext(current, previous.Route,
+                inventoryRevision, inventorySha256, now);
+        }
+
         private bool HasExpectedMetadata(ServiceAccessTokenRegistration registration,
             ServiceClientPlacement placement) =>
             registration.Placement == placement &&
