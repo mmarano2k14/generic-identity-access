@@ -1,3 +1,12 @@
+# Service Identity — SI-03c3 (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-03c2 ALL GREEN; detailed TRX/counts not separately supplied.
+- Added isolated trusted signed-assertion composition: pinned issuer inventory, one resolved route, exact principal/client/key provenance, cryptographic proof, durable consumption and typed non-human admission.
+- Preserved signed not-before through PostgreSQL time checks, without changing existing migration SQL. Added 32 composition and four replay contract cases, plus native signed concurrency, suspension-before-consumption and simulated committed response loss.
+- New build/native/regression execution NOT_RUN. No operational migration, human OIDC change, endpoint, token issuance, production DI, SDK release or main change. [Trusted authentication](docs/service-identity/TRUSTED_SERVICE_AUTHENTICATION.md).
+
 # Service Identity — SI-03c2 (development candidate, unreleased)
 
 **Date:** 2026-12-10
