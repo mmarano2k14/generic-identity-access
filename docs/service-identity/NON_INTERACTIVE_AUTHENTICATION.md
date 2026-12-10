@@ -1,7 +1,7 @@
 # SI-03a — Non-interactive service authentication foundation
 
 **Date:** 2026-12-10  
-**Status:** SI-03c2 ALL GREEN reported by operator. SI-03c3 trusted authentication composition candidate delivered; new qualification pending. No production service authentication or token issuance enabled.
+**Status:** SI-03c3 ALL GREEN reported by operator. SI-03d1 opaque service access-token profile candidate delivered; qualification pending. No production service authentication or token issuance enabled.
 
 ## Protocol decision
 
@@ -61,3 +61,7 @@ Operator reported `SI-03b2b1 - ALL GREEN`. SI-03b2b2 adds append-only, revision/
 ## SI-03c3 follow-up
 
 The internal service now composes pinned client resolution, signed assertion verification and durable replay consumption. See [Trusted service authentication](TRUSTED_SERVICE_AUTHENTICATION.md). Earlier foundation descriptions are retained as historical increment boundaries. The next token issuance gate is SI-03d; neither production endpoint nor public SDK has changed.
+
+## SI-03d1 follow-up
+
+The initial access-token representation is proposed as opaque random material with separate audience and online validation, not a human JWT. See [Service access-token profile](SERVICE_ACCESS_TOKEN_PROFILE.md). This source-only increment prepares candidates; SI-03d2 remains responsible for their durable issuance and current-state validation.
