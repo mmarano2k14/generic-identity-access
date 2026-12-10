@@ -87,7 +87,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 "src",
                 "IdentityAccess.Infrastructure.PostgreSql",
                 "Migrations",
-                "0013_oidc_refresh_token_rotation.sql");
+                "0013_oidc_refresh_token_rotation.sql").ReplaceLineEndings("\n");
 
             Assert.Contains(
                 "token_hash bytea",
