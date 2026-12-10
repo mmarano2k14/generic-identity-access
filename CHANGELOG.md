@@ -1,3 +1,12 @@
+# Service Identity — SI-02b (native qualification candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded operator-reported SI-02a ALL GREEN; final counts not separately supplied.
+- Added explicitly opt-in native PostgreSQL qualification against a newly generated local database, including the unchanged baseline migrations, native scoped directory operations, concurrent lifecycle transition, version/retention guards and transactional audit co-commit/rollback.
+- Added a guarded local qualification runner requiring a fresh passed TRX, with temporary credential environment and an ordinary-build/full-regression rerun. Scratch database retained for evidence review.
+- Native build and database execution are pending. No schema promotion, operational database mutation, production DI, authentication, RBAC or SDK changes. See [persistent service directory](docs/service-identity/PERSISTENT_SERVICE_DIRECTORY.md).
+
 # Service Identity — SI-02a (development candidate, unreleased)
 
 **Date:** 2026-12-10
