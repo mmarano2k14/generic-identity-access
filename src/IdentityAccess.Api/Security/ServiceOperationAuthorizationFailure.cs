@@ -4,6 +4,7 @@ namespace IdentityAccess.Api.Security
     internal enum ServiceOperationAuthorizationFailure
     {
         AuthenticationUnavailable = 1,
-        AuthorizationUnavailable = 2
+        AuthorizationUnavailable = 2,
+        AuditUnavailable = 3
     }
 }
