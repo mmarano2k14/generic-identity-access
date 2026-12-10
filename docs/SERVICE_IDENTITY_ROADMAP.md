@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 ALL GREEN reported by operator. SI-02a ALL GREEN reported by operator. SI-02b opt-in native PostgreSQL qualification harness delivered; native build and execution pending. No service authentication, administrative endpoint, credential issuance, grant or worker admission is enabled.  
+**Status:** SI-01-HF1 ALL GREEN reported by operator. SI-02a ALL GREEN reported by operator. SI-02b native passed-TRX gate reached; two architecture regressions failed and HF1 source-layout correction delivered. Corrected-revision qualification pending. No service authentication, administrative endpoint, credential issuance, grant or worker admission is enabled.  
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -58,3 +58,7 @@ The operator reported `SI-01-HF1 - ALL GREEN` after the prescribed full build/re
 ## SI-02a acceptance / SI-02b native qualification candidate
 
 The operator reported `SI-02a - ALL GREEN` after the prescribed focused and full regression runs. Final test counts were not separately supplied. SI-02a source qualification is accepted. SI-02b adds a deliberately opt-in native PostgreSQL scenario and a guarded PowerShell runner that creates a new local scratch database, applies existing embedded migrations and the non-embedded service-directory candidate only there, checks native persistence, logical scope/application isolation, concurrent compare-and-set, lifecycle enforcement and transactional audit rollback. The runner checks a fresh TRX and restores the ordinary build before full regression. The native scenario remains NOT_RUN until actual operator evidence is supplied. Migration promotion and SI-02c trusted administration remain OPEN. See [persistent service directory](service-identity/PERSISTENT_SERVICE_DIRECTORY.md).
+
+## SI-02b-HF1 source-layout correction
+
+The operator reached ordinary regression after the native TRX gate; 683/685 ordinary tests passed, both failures from the same one-type-per-file rule. Extracted the qualification connection factory without changing the scenario or production code. Corrected-revision build/native/regression qualification remains open. See [persistent service directory](service-identity/PERSISTENT_SERVICE_DIRECTORY.md).
