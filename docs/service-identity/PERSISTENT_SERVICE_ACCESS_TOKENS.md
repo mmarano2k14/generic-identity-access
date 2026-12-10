@@ -1,7 +1,7 @@
 # SI-03d2a — Persistent service token authority
 
 **Date:** 2026-12-10  
-**Status:** SI-03d1 ALL GREEN reported by operator. SI-03d2a source candidate published; new build/native/regression execution NOT_RUN.
+**Status:** SI-03d2a ALL GREEN reported by operator. SI-03d2b trusted token composition candidate delivered; new qualification pending.
 
 ## Storage boundary
 
@@ -38,3 +38,7 @@ The updated qualification runner checks the native scenario, previous focused re
 ## Remaining gates
 
 SI-03d2b must compose issuance and online bearer validation, including cancellation/commit ambiguity, typed service-only context and explicit separation from human authentication. A governed administrative revocation path, operational rate limits, logging/audit, retention, coordinated deployment pins, multi-physical-database recovery/handover and production endpoint activation remain open. No human OIDC, SDK, operational migration or production DI change is introduced here.
+
+## SI-03d2b follow-up
+
+The [trusted token composition](TRUSTED_SERVICE_TOKEN_AUTHENTICATION.md) now connects the signed admission and persistent store in an isolated internal service. The preceding storage-only qualification section records the previous gate. Public protocol activation, governed revocation administration and service RBAC remain separate.
