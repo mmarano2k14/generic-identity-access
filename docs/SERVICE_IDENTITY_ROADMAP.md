@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-04b ALL GREEN reported by operator. SI-04c1 authenticated service authorization composition candidate delivered; new build/native/regression qualification pending. Typed service audit, actual external RBAC qualification, governed administration and operational activation remain open.
+**Status:** SI-01-HF1 through SI-04c1 ALL GREEN reported by operator. SI-04c2a typed service authorization audit candidate delivered; build/native/regression pending. Actual external RBAC qualification, governed administration and operational activation remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -134,3 +134,7 @@ Operator reported `SI-04a - ALL GREEN`; detailed TRX/counts not separately suppl
 ## SI-04b acceptance / SI-04c1 authenticated operation gate
 
 Operator reported `SI-04b - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-04c1](service-identity/AUTHENTICATED_SERVICE_AUTHORIZATION.md) binds fresh service authentication to explicit server-owned operations and exact persistent service grants, reusing existing TRN/RBAC and confirming grants and token after positive evaluation on the original route. Thirty-six focused cases and extended native scratch qualification remain NOT_RUN. SI-04c2 adds typed service audit and external RBAC qualification. No new migration, public endpoint, production DI, SDK or main change.
+
+## SI-04c1 acceptance / SI-04c2a typed service audit
+
+Operator reported `SI-04c1 - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-04c2a](service-identity/SERVICE_AUTHORIZATION_AUDIT.md) adds staged migration 0034, exact typed non-human actor evidence, mandatory confirmed audit before admission, correlation and post-audit token revalidation. Nineteen audit contract cases and thirteen additional operation gate cases, plus extended native qualification, remain NOT_RUN. SI-04c2b must qualify the actual external Multiplexed RBAC binaries and service integration. No historical migration, human audit/OIDC, production endpoint, SDK or main change.
