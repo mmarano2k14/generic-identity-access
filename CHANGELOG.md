@@ -1,3 +1,12 @@
+# Service Identity — SI-02a (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded SI-01-HF1 ALL GREEN on the operator's isolated Windows worktree; final rerun counts not separately supplied.
+- Added explicit service lifecycle transitions, scoped directory store contract and PostgreSQL implementation using existing immutable route, bounded reads and optimistic status/version matching.
+- Added non-embedded additive SQL review candidate with immutable registration identity, lifecycle/retention guards and existing transactional mutation ledger; no schema applied or automatic migration enabled.
+- Added 21 test cases; local build/regression/native qualification pending. No new API, DI registration, credential, grant, SDK release or modification of human directory/RBAC. See [persistent service directory](docs/service-identity/PERSISTENT_SERVICE_DIRECTORY.md).
+
 # Service Identity — SI-01 (development candidate, unreleased)
 
 **Date:** 2026-12-10
