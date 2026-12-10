@@ -4,6 +4,10 @@
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
+  <!-- Native PostgreSQL qualification is deliberately absent from ordinary builds. -->
+  <PropertyGroup Condition="'$(ServiceIdentityNativeQualification)' == 'true'">
+    <DefineConstants>$(DefineConstants);SERVICE_IDENTITY_NATIVE_QUALIFICATION</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
