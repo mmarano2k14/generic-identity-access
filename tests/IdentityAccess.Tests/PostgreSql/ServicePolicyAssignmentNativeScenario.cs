@@ -7,18 +7,20 @@ using IdentityAccess.Domain;
 using IdentityAccess.Infrastructure.PostgreSql;
 using IdentityAccess.Infrastructure.PostgreSql.Directory;
 using IdentityAccess.Rbac;
+using IdentityAccess.Rbac.MultiplexedAdapter;
 using Npgsql;
 
 namespace IdentityAccess.Tests.PostgreSql
 {
     /// <summary>
     /// Real assignment lifecycle and projection against existing managed policies in the
-    /// isolated scratch database. RBAC delegation uses the exact test adapter only.
+    /// isolated scratch database. Earlier assignment checks use the exact test adapter; the
+    /// final operation scenario requires the real pinned external adapter.
     /// </summary>
     internal static class ServicePolicyAssignmentNativeScenario
     {
         public static async Task RunAsync(ServicePrincipalQualificationConnectionFactory factory,
-            ResolvedDatabaseRoute route, CancellationToken token)
+            ResolvedDatabaseRoute route, MultiplexedRbacAuthorizationAdapter externalRbac, CancellationToken token)
         {
             await using var native = await factory.OpenNativeAsync(route, token);
             var historical = await HistoricalAsync(native, token);
@@ -103,6 +105,15 @@ namespace IdentityAccess.Tests.PostgreSql
                 new CapabilityPattern(capability));
             await versions.CreateAsync(route, new ManagedPolicyVersion(policyVersion, model), token);
             await statements.AddAsync(route, statement, token);
+
+            // Migration 0023 retains a concrete capability foreign key for managed-policy statements.
+            // Verify the actual database boundary rather than claiming persistent wildcard support.
+            var wildcard = new ManagedPolicyStatement(Guid.NewGuid(), policyVersion, model,
+                new CapabilityPattern("asset", "registry", "*"));
+            var wildcardRefused = await Assert.ThrowsAsync<PostgresException>(() =>
+                statements.AddAsync(route, wildcard, token));
+            Assert.Equal("23503", wildcardRefused.SqlState);
+            Assert.Equal("fk_managed_policy_statements_capability", wildcardRefused.ConstraintName);
 
             var storeA = new PostgreSqlServicePolicyAssignmentStore(factory);
             var storeB = new PostgreSqlServicePolicyAssignmentStore(factory);
@@ -244,7 +255,7 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Equal(3L, await LedgerCountAsync(native, tenantAssignment.AssignmentId, token));
 
             await ServiceOperationNativeScenario.RunAsync(factory, route, registered,
-                replacement, resourceAssignment, otherResource, anotherTenant, token);
+                replacement, resourceAssignment, otherResource, anotherTenant, externalRbac, token);
         }
 
         private static async Task<string> HistoricalAsync(NpgsqlConnection connection, CancellationToken token)
