@@ -1,6 +1,4 @@
 #if SERVICE_IDENTITY_NATIVE_QUALIFICATION
-using System.Security.Cryptography;
-using System.Text;
 using IdentityAccess.Application.Routing;
 using IdentityAccess.Application.Storage;
 using IdentityAccess.Domain;
@@ -46,17 +44,10 @@ namespace IdentityAccess.Tests.PostgreSql
             await migrator.MigrateAsync(routeA, token);
             output.WriteLine("PASS: existing embedded migrations and repeat checksum verification");
 
-            var candidate = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "service-identity",
-                "service_principals.candidate.sql")).ReplaceLineEndings("\n");
-            output.WriteLine("Candidate SHA-256 (normalized LF): " +
-                Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(candidate))).ToLowerInvariant());
-            await using (var connection = await factory.OpenNativeAsync(routeA, token))
-            {
-                await using var transaction = await connection.BeginTransactionAsync(token);
-                await using var install = new NpgsqlCommand(candidate, connection, transaction);
-                await install.ExecuteNonQueryAsync(token);
-                await transaction.CommitAsync(token);
-            }
+            await ServicePrincipalMigrationNativeScenario.RunAsync(factory, routeA, token);
+            output.WriteLine("PASS: staged migration 0029 upgrade, original metadata, human record, repeat application and old-version-set refusal");
+            output.WriteLine("Migration 0029 SHA-256 (normalized LF): " +
+                PostgreSqlSchemaMigrator.LoadStagedServiceIdentityMigration().Checksum);
 
             var store = new PostgreSqlServicePrincipalDirectoryStore(factory);
             var principalA = new ServicePrincipalReference(scopeA, Guid.NewGuid());
@@ -205,7 +196,7 @@ namespace IdentityAccess.Tests.PostgreSql
             await ServicePrincipalGovernedNativeScenario.RunAsync(settings.ConnectionString, database, token);
             output.WriteLine("PASS: registered manifest, current native grants, governed operations and revocation");
             output.WriteLine("PASS: exact human actor/session/correlation audit readback; rejected mutations leave no service ledger effects");
-            output.WriteLine("SI-02c2b NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+            output.WriteLine("SI-02 FINAL NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
@@ -265,14 +256,6 @@ namespace IdentityAccess.Tests.PostgreSql
         {
             command.Parameters.AddWithValue("scope", reference.IdentityScopeId);
             command.Parameters.AddWithValue("principal", reference.ServicePrincipalId);
-        }
-
-        private static string RepositoryRoot()
-        {
-            for (DirectoryInfo? current = new DirectoryInfo(AppContext.BaseDirectory); current is not null; current = current.Parent)
-                if (File.Exists(Path.Combine(current.FullName, "IdentityAccess.sln")))
-                    return current.FullName;
-            throw new InvalidOperationException("Repository root could not be located.");
         }
 
         private static ResolvedDatabaseRoute Route(Guid scope, ApplicationKey application) => new(
