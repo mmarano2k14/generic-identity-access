@@ -22,6 +22,8 @@ namespace IdentityAccess.Api.Security
         TimeProvider clock)
     {
         internal const string Feature = "service-principal";
+        internal const string ClientFeature = "service-client";
+        internal const string KeyFeature = "service-client-key";
 
         /// <summary>Checks the exact read capability.</summary>
         public ValueTask<AdministrationAccessResult> AuthorizeReadAsync(HttpContext httpContext,
@@ -36,22 +38,42 @@ namespace IdentityAccess.Api.Security
         private async ValueTask<AdministrationAccessResult> AuthorizeAsync(HttpContext httpContext, string action,
             CancellationToken cancellationToken)
         {
-            var admitted = await CheckAsync(httpContext, action, cancellationToken).ConfigureAwait(false);
+            var admitted = await CheckAsync(httpContext, Feature, action, cancellationToken).ConfigureAwait(false);
             return admitted.Access;
         }
 
         internal ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteReadAsync<T>(
             HttpContext httpContext, Func<ResolvedDatabaseRoute, CancellationToken, Task<T?>> operation,
             CancellationToken cancellationToken) where T : class =>
-            ExecuteAsync(httpContext, IdentityAccessAdministrationCapabilities.Read, operation, cancellationToken);
+            ExecuteAsync(httpContext, Feature, IdentityAccessAdministrationCapabilities.Read, operation, cancellationToken);
 
         internal ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteWriteAsync<T>(
             HttpContext httpContext, Func<ResolvedDatabaseRoute, CancellationToken, Task<T?>> operation,
             CancellationToken cancellationToken) where T : class =>
-            ExecuteAsync(httpContext, IdentityAccessAdministrationCapabilities.Write, operation, cancellationToken);
+            ExecuteAsync(httpContext, Feature, IdentityAccessAdministrationCapabilities.Write, operation, cancellationToken);
+
+        internal ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteClientReadAsync<T>(
+            HttpContext httpContext, Func<ResolvedDatabaseRoute, CancellationToken, Task<T?>> operation,
+            CancellationToken cancellationToken) where T : class =>
+            ExecuteAsync(httpContext, ClientFeature, IdentityAccessAdministrationCapabilities.Read, operation, cancellationToken);
+
+        internal ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteClientWriteAsync<T>(
+            HttpContext httpContext, Func<ResolvedDatabaseRoute, CancellationToken, Task<T?>> operation,
+            CancellationToken cancellationToken) where T : class =>
+            ExecuteAsync(httpContext, ClientFeature, IdentityAccessAdministrationCapabilities.Write, operation, cancellationToken);
+
+        internal ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteKeyReadAsync<T>(
+            HttpContext httpContext, Func<ResolvedDatabaseRoute, CancellationToken, Task<T?>> operation,
+            CancellationToken cancellationToken) where T : class =>
+            ExecuteAsync(httpContext, KeyFeature, IdentityAccessAdministrationCapabilities.Read, operation, cancellationToken);
+
+        internal ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteKeyWriteAsync<T>(
+            HttpContext httpContext, Func<ResolvedDatabaseRoute, CancellationToken, Task<T?>> operation,
+            CancellationToken cancellationToken) where T : class =>
+            ExecuteAsync(httpContext, KeyFeature, IdentityAccessAdministrationCapabilities.Write, operation, cancellationToken);
 
         private async ValueTask<(AdministrationAccessResult Access, T? Value)> ExecuteAsync<T>(
-            HttpContext httpContext, string action,
+            HttpContext httpContext, string feature, string action,
             Func<ResolvedDatabaseRoute, CancellationToken, Task<T?>> operation,
             CancellationToken cancellationToken) where T : class
         {
@@ -77,7 +99,7 @@ namespace IdentityAccess.Api.Security
             Refused(AdministrationAccessResult access) => (access, null, null);
 
         private async ValueTask<(AdministrationAccessResult Access, ResolvedDatabaseRoute? Route, AdministrationRequestContext? Context)>
-            CheckAsync(HttpContext httpContext, string action, CancellationToken cancellationToken)
+            CheckAsync(HttpContext httpContext, string feature, string action, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(httpContext);
             cancellationToken.ThrowIfCancellationRequested();
@@ -109,7 +131,7 @@ namespace IdentityAccess.Api.Security
                 context.Application != modelPin.Application)
                 return Refused(AdministrationAccessResult.Deny(AdministrationAccessFailureCode.AuthenticationContextMismatch));
 
-            var capability = new CapabilityKey(IdentityAccessAdministrationCapabilities.Resource, Feature, action);
+            var capability = new CapabilityKey(IdentityAccessAdministrationCapabilities.Resource, feature, action);
             try
             {
                 if (manifestSha256 is null || manifestSha256.Length != 64 ||
