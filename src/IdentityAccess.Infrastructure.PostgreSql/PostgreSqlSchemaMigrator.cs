@@ -18,14 +18,34 @@ namespace IdentityAccess.Infrastructure.PostgreSql
         /// Applies pending embedded migrations and fails when historical migration metadata has
         /// drifted from the embedded migration set.
         /// </summary>
-        public async Task MigrateAsync(
+        public Task MigrateAsync(
             ResolvedDatabaseRoute route,
+            CancellationToken cancellationToken) =>
+            MigrateCoreAsync(route, includeStagedServiceIdentity: false, cancellationToken);
+
+        /// <summary>
+        /// Explicit server-side staging entry point for isolated service-identity qualification.
+        /// Not registered in the ordinary migration contract or an operational endpoint.
+        /// </summary>
+        internal Task MigrateWithStagedServiceIdentityAsync(
+            ResolvedDatabaseRoute route,
+            CancellationToken cancellationToken) =>
+            MigrateCoreAsync(route, includeStagedServiceIdentity: true, cancellationToken);
+
+        private async Task MigrateCoreAsync(
+            ResolvedDatabaseRoute route,
+            bool includeStagedServiceIdentity,
             CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(route);
             cancellationToken.ThrowIfCancellationRequested();
 
-            var migrations = LoadMigrations();
+            var baseline = LoadMigrations();
+            var migrations = includeStagedServiceIdentity
+                ? baseline.Append(LoadStagedServiceIdentityMigration()).OrderBy(m => m.Version).ToArray()
+                : baseline;
+            if (migrations.Select(m => m.Version).Distinct().Count() != migrations.Count)
+                throw IntegrityFailure();
 
             await using var connection = (NpgsqlConnection)await connectionFactory
                 .OpenAsync(route, cancellationToken)
@@ -168,6 +188,19 @@ namespace IdentityAccess.Infrastructure.PostgreSql
                 })
                 .OrderBy(migration => migration.Version)
                 .ToArray();
+        }
+
+        /// <summary>Loads only the explicitly staged service identity migration.</summary>
+        internal static EmbeddedMigration LoadStagedServiceIdentityMigration()
+        {
+            const string file = "0029_service_principals.sql";
+            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
+            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
+            using var stream = assembly.GetManifestResourceStream(resource)
+                ?? throw new InvalidOperationException("The staged service identity migration is unavailable.");
+            using var reader = new StreamReader(stream);
+            var sql = reader.ReadToEnd();
+            return new EmbeddedMigration(29, file, sql, MigrationChecksum.Compute(sql));
         }
 
         private static async Task<Dictionary<int, AppliedMigration>> LoadAppliedAsync(
