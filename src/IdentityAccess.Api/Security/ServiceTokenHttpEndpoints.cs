@@ -130,8 +130,8 @@ namespace IdentityAccess.Api.Security
                 var separator = pair.IndexOf('=');
                 if (separator <= 0)
                     throw new ArgumentException("Invalid service token form.");
-                var name = WebUtility.UrlDecode(pair[..separator]);
-                var value = WebUtility.UrlDecode(pair[(separator + 1)..]);
+                var name = WebUtility.UrlDecode(pair[..separator]) ?? string.Empty;
+                var value = WebUtility.UrlDecode(pair[(separator + 1)..]) ?? string.Empty;
                 if (!allowed.Contains(name, StringComparer.Ordinal) || string.IsNullOrEmpty(value) ||
                     value.Any(char.IsWhiteSpace) || value.Any(char.IsControl) || !result.TryAdd(name, value))
                     throw new ArgumentException("Invalid service token form.");
