@@ -201,6 +201,11 @@ namespace IdentityAccess.Tests.PostgreSql
                 ?? throw new InvalidOperationException("Missing audit total.")));
             output.WriteLine("PASS: exact audit keys, co-committed mutations and transaction rollback");
             output.WriteLine("SI-02b NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+
+            await ServicePrincipalGovernedNativeScenario.RunAsync(settings.ConnectionString, database, token);
+            output.WriteLine("PASS: registered manifest, current native grants, governed operations and revocation");
+            output.WriteLine("PASS: exact human actor/session/correlation audit readback; rejected mutations leave no service ledger effects");
+            output.WriteLine("SI-02c2b NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
