@@ -1,7 +1,7 @@
 # SI-03a — Non-interactive service authentication foundation
 
 **Date:** 2026-12-10  
-**Status:** SI-03a ALL GREEN reported by operator. SI-03b1 trusted placement, public verification-key and lifecycle foundation delivered; build/test execution pending. No service authentication or credential issuance enabled.
+**Status:** SI-03a and SI-03b1 ALL GREEN reported by operator. SI-03b2a client/key persistence candidate and native qualification delivered; execution pending. No service authentication or credential issuance enabled.
 
 ## Protocol decision
 
@@ -45,3 +45,7 @@ No existing authentication code, database migration, RBAC evaluator, endpoint, p
 ## SI-03a acceptance / SI-03b1 foundation
 
 Operator reported `SI-03a - ALL GREEN` after the focused and full solution regression sequence. Final individual counts were not supplied. SI-03a is accepted on operator evidence. SI-03b1 adds a trusted issuer-wide immutable placement inventory candidate, collision checks with human clients, exact logical route resolution, canonical RSA public-key validation using platform cryptography, and explicit client/key lifecycle rules. Forty-six new cases; new compilation/tests pending. No persistent registry, credentials, governed key mutation, endpoint, production DI or database migration is enabled. [Placement and key contract](CONFIDENTIAL_CLIENT_PLACEMENT_AND_KEYS.md). SI-03b2 must complete persistence/provisioning and governed lifecycle, with isolated native qualification. The human OIDC implementation remains unchanged.
+
+## SI-03b1 acceptance / SI-03b2a persistent directory candidate
+
+Operator reported `SI-03b1 - ALL GREEN`. SI-03b2a introduces exact scoped client/key persistence with canonical public-key validation, local uniqueness, compare-and-set lifecycle changes, transactional audit and retention. The review SQL candidate is outside all migration discovery; the existing isolated native scenario is extended to test actual persistence and rollback. Ten ordinary cases added; new build/native/regression execution NOT_RUN. See [persistent client directory](PERSISTENT_CLIENT_DIRECTORY.md). Issuer-wide coordinated inventory provisioning, governed registration/rotation, parent lifecycle rules and staged migration promotion remain separate gates before cryptographic authentication. No live credentials, JWT verification, endpoint or production activation.
