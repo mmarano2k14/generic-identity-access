@@ -1,0 +1,121 @@
+using IdentityAccess.Authorization;
+using IdentityAccess.Domain;
+using IdentityAccess.Infrastructure.Authentication;
+
+namespace IdentityAccess.Api.Security
+{
+    /// <summary>
+    /// Isolated host composition. The host supplies explicitly configured operations and
+    /// resolves the actual business target before calling this gate. No public endpoint,
+    /// DI activation, operation executor or caller-controlled grant context is introduced.
+    /// </summary>
+    internal sealed class ServiceOperationAuthorizationGate
+    {
+        private readonly ServiceAccessTokenService authentication;
+        private readonly ServiceCapabilityAuthorizationEvaluator authorization;
+        private readonly Dictionary<(string Operation, Guid Scope, ApplicationKey Application), ServiceOperationDefinition>
+            operations = new();
+
+        internal ServiceOperationAuthorizationGate(ServiceAccessTokenService authentication,
+            ServiceCapabilityAuthorizationEvaluator authorization, IEnumerable<ServiceOperationDefinition> definitions)
+        {
+            ArgumentNullException.ThrowIfNull(authentication);
+            ArgumentNullException.ThrowIfNull(authorization);
+            ArgumentNullException.ThrowIfNull(definitions);
+            this.authentication = authentication;
+            this.authorization = authorization;
+
+            foreach (var definition in definitions)
+            {
+                ArgumentNullException.ThrowIfNull(definition);
+                if (!operations.TryAdd((definition.OperationKey, definition.Model.IdentityScopeId,
+                    definition.Model.Application), definition))
+                    throw new InvalidOperationException("Duplicate service operation definition.");
+            }
+        }
+
+        /// <summary>
+        /// The operation key is selected by the trusted host handler; tenant and resource
+        /// references must be the resolved actual target, not an unverified payload.
+        /// Only the bearer identifies the actor. The returned admission is not continuing
+        /// authorization for a subsequent effect.
+        /// </summary>
+        internal async Task<ServiceOperationAuthorizationResult> AuthorizeAsync(string? bearer, string operationKey,
+            TenantReference tenant, ResourceScopeReference? targetScope, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(tenant);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            AuthenticatedServiceTokenContext? actor;
+            try
+            {
+                actor = await authentication.TryAuthenticateAsync(bearer, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch
+            {
+                return ServiceOperationAuthorizationResult.Unavailable(
+                    ServiceOperationAuthorizationFailure.AuthenticationUnavailable);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (actor is null)
+                return ServiceOperationAuthorizationResult.Unauthenticated();
+
+            if (string.IsNullOrEmpty(operationKey) ||
+                !operations.TryGetValue((operationKey, actor.Principal.IdentityScopeId, actor.Application),
+                    out var operation) ||
+                tenant.IdentityScopeId != actor.Principal.IdentityScopeId ||
+                operation.RequiresResource != (targetScope is not null) ||
+                (targetScope is not null &&
+                    (targetScope.Tenant != tenant || targetScope.Application != actor.Application)))
+                return ServiceOperationAuthorizationResult.Denied();
+
+            var request = new ServiceAuthorizationRequest(actor.Principal, tenant, operation.Model,
+                operation.ManifestSha256, operation.RbacProject, operation.RbacNamespace,
+                operation.Capability, targetScope);
+
+            IdentityAuthorizationResult evaluated;
+            try
+            {
+                evaluated = await authorization.EvaluateConfirmedOnRouteAsync(request, actor.Route, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch
+            {
+                return ServiceOperationAuthorizationResult.Unavailable(
+                    ServiceOperationAuthorizationFailure.AuthorizationUnavailable);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (evaluated.Decision == IdentityAuthorizationDecision.Denied)
+                return ServiceOperationAuthorizationResult.Denied();
+            if (evaluated.Decision != IdentityAuthorizationDecision.Allowed)
+                return ServiceOperationAuthorizationResult.Unavailable(
+                    ServiceOperationAuthorizationFailure.AuthorizationUnavailable, evaluated);
+
+            // A slow RBAC evaluation cannot carry an expired/revoked bearer forward.
+            // Recheck the exact token on the original trusted route, not a new resolution.
+            AuthenticatedServiceTokenContext? current;
+            try
+            {
+                current = await authentication.RevalidateOnRouteAsync(bearer, actor, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch
+            {
+                return ServiceOperationAuthorizationResult.Unavailable(
+                    ServiceOperationAuthorizationFailure.AuthenticationUnavailable);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (current is null)
+                return ServiceOperationAuthorizationResult.Unauthenticated();
+
+            return ServiceOperationAuthorizationResult.Allowed(
+                new ServiceOperationAdmission(operation.OperationKey, current, request));
+        }
+    }
+}
