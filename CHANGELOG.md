@@ -1,3 +1,9 @@
+# Service Identity — SI-02b-HF1 (development candidate, unreleased)
+
+- Recorded operator native qualification reaching its passed-TRX gate and ordinary regression results: 683/685, two source-layout failures, no skips.
+- Extracted ServicePrincipalQualificationConnectionFactory into its own file; preserved both architecture checks, conditional native compilation, database selection guards and test assertions.
+- Corrected-revision verification pending; no changes to production code, schema, permissions, SDK or main.
+
 # Service Identity — SI-02b (native qualification candidate, unreleased)
 
 **Date:** 2026-12-10
