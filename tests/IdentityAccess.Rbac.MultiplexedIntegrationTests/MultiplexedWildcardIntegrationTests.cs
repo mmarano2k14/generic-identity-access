@@ -133,7 +133,7 @@ namespace IdentityAccess.Rbac.MultiplexedIntegrationTests
         {
             var adapter = Adapter();
             var cancellationToken = TestContext.Current.CancellationToken;
-            var tasks = Enumerable.Range(0, 64).Select(async i =>
+            var tasks = Enumerable.Range(0, 64).Select(i => Task.Run(async () =>
             {
                 var allow = i % 2 == 0;
                 var grant = allow
@@ -142,7 +142,7 @@ namespace IdentityAccess.Rbac.MultiplexedIntegrationTests
                 var result = await adapter.AuthorizeAsync(
                     Request(grant, "billing", "invoice", "read"), cancellationToken);
                 return (allow, result.Decision, result.FailureCode, result.DiagnosticDetail);
-            });
+            }, cancellationToken)).ToArray();
 
             foreach (var item in await Task.WhenAll(tasks))
             {
