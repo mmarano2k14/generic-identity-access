@@ -38,7 +38,7 @@ try {
     [Environment]::SetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_PORT", $Port.ToString(), "Process")
 
     dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-restore -p:ServiceIdentityNativeQualification=true --filter "FullyQualifiedName~ServicePrincipalNativePostgreSqlTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=service-identity-native.trx" --results-directory $results
-    if ($LASTEXITCODE -ne 0) { throw "SI-03b2b2 NATIVE POSTGRESQL FAILED" }
+    if ($LASTEXITCODE -ne 0) { throw "SI-03c2 NATIVE POSTGRESQL FAILED" }
 
     if (-not (Test-Path -LiteralPath $trx)) { throw "Native TRX result missing." }
     [xml]$report = Get-Content -LiteralPath $trx -Raw
@@ -62,12 +62,24 @@ try {
     dotnet build IdentityAccess.sln -c Release --no-restore -p:ServiceIdentityNativeQualification=false
     if ($LASTEXITCODE -ne 0) { throw "ORDINARY BUILD FAILED" }
 
+    $focused = Join-Path $results "service-identity-replay.trx"
+    dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~ServiceAssertionReplayContractTests" --logger "trx;LogFileName=service-identity-replay.trx" --results-directory $results
+    if ($LASTEXITCODE -ne 0) { throw "SI-03c2 REPLAY CONTRACT TESTS FAILED" }
+    if (-not (Test-Path -LiteralPath $focused)) { throw "Replay contract TRX missing." }
+    [xml]$focusedReport = Get-Content -LiteralPath $focused -Raw
+    $focusedCases = @($focusedReport.SelectNodes("//*[local-name()='UnitTestResult']"))
+    if ($focusedCases.Count -ne 15) { throw "Expected exactly 15 replay contract cases, got $($focusedCases.Count)." }
+    foreach ($case in $focusedCases) {
+        if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-03c2 replay contract case not passed." }
+    }
+
     dotnet test IdentityAccess.sln -c Release --no-build --no-restore
     if ($LASTEXITCODE -ne 0) { throw "ORDINARY REGRESSION TESTS FAILED" }
 
     Write-Host "Native TRX: $trx"
+    Write-Host "Replay contract TRX: $focused"
     Write-Host "The isolated identity_service_qual_* database is retained for inspection."
-    Write-Host "SI-03b2b2 - ALL GREEN" -ForegroundColor Green
+    Write-Host "SI-03c2 - ALL GREEN" -ForegroundColor Green
 }
 finally {
     Pop-Location
