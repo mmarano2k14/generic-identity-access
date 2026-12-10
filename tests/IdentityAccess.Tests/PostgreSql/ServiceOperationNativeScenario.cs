@@ -198,11 +198,12 @@ namespace IdentityAccess.Tests.PostgreSql
             }
             await using (var details = new NpgsqlCommand("""
                 SELECT count(*) FROM identity_access.service_authorization_events
-                WHERE token_id = @token AND operation_key = 'read-resource' AND decision = 4
+                WHERE event_id = @event AND token_id = @token AND operation_key = 'read-resource' AND decision = 4
                   AND tenant_id = @tenant AND resource_scope_id = @resource AND model_version = @model
                   AND capability_resource = 'asset' AND capability_feature = 'registry' AND capability_action = 'read';
                 """, native))
             {
+                details.Parameters.AddWithValue("event", admission.AuditEventId);
                 details.Parameters.AddWithValue("token", first.TokenId);
                 details.Parameters.AddWithValue("tenant", tenant.TenantId);
                 details.Parameters.AddWithValue("resource", resource.ResourceScopeId);
