@@ -1,5 +1,4 @@
 #if SERVICE_IDENTITY_NATIVE_QUALIFICATION
-using System.Data.Common;
 using System.Security.Cryptography;
 using System.Text;
 using IdentityAccess.Application.Routing;
@@ -14,8 +13,6 @@ namespace IdentityAccess.Tests.PostgreSql
     /// <summary>Explicitly opted-in native qualification against a newly created local database.</summary>
     public sealed class ServicePrincipalNativePostgreSqlTests(ITestOutputHelper output)
     {
-        private const string Destination = "service-identity-qualification";
-        private const string DatabasePrefix = "identity_service_qual_";
         private static readonly ApplicationKey Application = new("example-worker");
         private static readonly ApplicationKey OtherApplication = new("other-worker");
 
@@ -23,7 +20,7 @@ namespace IdentityAccess.Tests.PostgreSql
         public async Task FreshDatabaseQualifiesServiceDirectory()
         {
             var token = TestContext.Current.CancellationToken;
-            var database = DatabasePrefix + Guid.NewGuid().ToString("N");
+            var database = ServicePrincipalQualificationConnectionFactory.DatabasePrefix + Guid.NewGuid().ToString("N");
             var settings = MaintenanceSettings();
             await using (var maintenance = new NpgsqlConnection(settings.ConnectionString))
             {
@@ -38,7 +35,7 @@ namespace IdentityAccess.Tests.PostgreSql
 
             output.WriteLine("Isolated database: " + database);
             settings.Database = database;
-            var factory = new QualificationConnectionFactory(settings.ConnectionString, database);
+            var factory = new ServicePrincipalQualificationConnectionFactory(settings.ConnectionString, database);
             var scopeA = Guid.NewGuid();
             var scopeB = Guid.NewGuid();
             var routeA = Route(scopeA, Application);
@@ -275,36 +272,9 @@ namespace IdentityAccess.Tests.PostgreSql
 
         private static ResolvedDatabaseRoute Route(Guid scope, ApplicationKey application) => new(
             new DatabaseRouteRequest(application, scope),
-            Destination,
+            ServicePrincipalQualificationConnectionFactory.Destination,
             new ConnectionSecretReference("env:IDENTITY_SERVICE_QUALIFICATION_TEST_ONLY"),
             1, 1);
-
-        private sealed class QualificationConnectionFactory(string connectionString, string database)
-            : IIdentityDatabaseConnectionFactory
-        {
-            public async ValueTask<DbConnection> OpenAsync(ResolvedDatabaseRoute route, CancellationToken cancellationToken) =>
-                await OpenNativeAsync(route, cancellationToken);
-
-            public async Task<NpgsqlConnection> OpenNativeAsync(ResolvedDatabaseRoute route, CancellationToken token)
-            {
-                if (route.DestinationKey != Destination || !database.StartsWith(DatabasePrefix, StringComparison.Ordinal))
-                    throw new InvalidOperationException("Qualification route is invalid.");
-                var connection = new NpgsqlConnection(connectionString);
-                try
-                {
-                    await connection.OpenAsync(token);
-                    await using var verify = new NpgsqlCommand("SELECT current_database();", connection);
-                    if (!string.Equals((string?)await verify.ExecuteScalarAsync(token), database, StringComparison.Ordinal))
-                        throw new InvalidOperationException("Qualification database mismatch.");
-                    return connection;
-                }
-                catch
-                {
-                    await connection.DisposeAsync();
-                    throw;
-                }
-            }
-        }
     }
 }
 #endif
