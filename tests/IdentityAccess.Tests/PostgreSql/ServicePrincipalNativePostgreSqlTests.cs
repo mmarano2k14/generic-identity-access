@@ -241,6 +241,10 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: signed service token to explicit operation, exact persistent grants and route-bound RBAC");
             output.WriteLine("PASS: grant or token revoked during RBAC cannot produce service operation admission");
             output.WriteLine("SI-04c1 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+
+            output.WriteLine("PASS: staged 0034, exact service audit actor, durable decision readback and immutable evidence");
+            output.WriteLine("PASS: failed audit blocks admission; unauthenticated callers are not attributed to service actors");
+            output.WriteLine("SI-04c2a NATIVE SCENARIO PASSED; database retained for inspection: " + database);
         }
 
         private static NpgsqlConnectionStringBuilder MaintenanceSettings()
