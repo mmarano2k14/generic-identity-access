@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** source candidate; build and tests pending. No non-interactive authentication, new grant, credential issuance, persistent service principal, or worker admission is enabled.  
+**Status:** SI-01 build and nine focused tests passed on the operator's Windows worktree; full regression qualification pending rerun after a pre-existing line-ending-sensitive test correction. No non-interactive authentication, new grant, credential issuance, persistent service principal, or worker admission is enabled.  
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -46,3 +46,7 @@ dotnet test IdentityAccess.sln -c Release --no-build --no-restore
 ```
 
 Native PostgreSQL, live authentication, service RBAC and consumer qualification remain NOT_RUN / not implemented for this increment. Current human and SDK releases are not superseded.
+
+## SI-01-HF1 — Windows worktree qualification checkpoint
+
+The operator reported a successful Release build and 9/9 focused ServicePrincipalDomainTests, with zero skipped. The complete solution test command reported 663/664 successful and one failure, in Refresh_schema_persists_hash_not_raw_token (expected LF substring, checked-out file contained CRLF). No SI-01 test failed. Both the original test and migration 0013 have identical Git blobs on main and the pre-fix service-identity branch; the exact expected ledger-key sequence exists in the migration. The correction normalizes line endings only in the test's migration read. All assertions, SQL migration bytes, token implementation, SDK and RBAC remain unchanged. Source fix: 3e455b8f9ea1c76bb53dd0d3030b9ac7db232692. Full regression rerun is required before closing SI-01. No native database or service authentication qualification is claimed.
