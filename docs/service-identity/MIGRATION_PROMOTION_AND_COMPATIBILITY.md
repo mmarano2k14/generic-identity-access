@@ -1,7 +1,7 @@
 # SI-02 final gate — staged migration promotion and compatibility
 
 **Date:** 2026-12-10  
-**Status:** SI-02c2b ALL GREEN reported by operator. Staged migration 0029 and qualification source delivered; new compilation/native/regression runs pending.  
+**Status:** SI-02 FINAL ALL GREEN reported by operator; staged migration qualification accepted on the isolated path. Operational rollout remains open.
 **Scope:** source-level promotion and isolated qualification, not a production rollout.
 
 ## Migration ownership
@@ -46,3 +46,7 @@ From the isolated service identity worktree:
 ```
 
 The existing script asks for local PostgreSQL credentials and creates a new random identity_service_qual_* database. The complete native scenario and ordinary regression suite must pass before the final label SI-02 FINAL - ALL GREEN is printed. The scratch database and native TRX are retained for inspection. Neither the new build nor database execution is claimed at publication. The operator-reported SI-02c2b result closes the previous native gate; detailed TRX/counts were not independently supplied.
+
+## SI-02 final acceptance
+
+The operator reported `SI-02 FINAL - ALL GREEN` after the guarded native migration and regression runner. Accept the isolated migration, directory and governed administration gates on this operator evidence. Final TRX/counts were not separately supplied. The staged migration remains outside ordinary discovery and is not applied to shared operational databases by this change. Proceed with [SI-03a non-interactive authentication foundation](NON_INTERACTIVE_AUTHENTICATION.md); coordinated schema/host deployment remains separate.
