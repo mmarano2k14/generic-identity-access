@@ -3,6 +3,7 @@ using IdentityAccess.Application.Administration;
 using IdentityAccess.Application.Authentication;
 using IdentityAccess.Application.Authorization;
 using IdentityAccess.Application.Routing;
+using IdentityAccess.Application.Security;
 using IdentityAccess.Authorization;
 using IdentityAccess.Domain;
 using IdentityAccess.Infrastructure.Authentication;
@@ -46,7 +47,7 @@ namespace IdentityAccess.Tests.Authorization
             Assert.Same(f.Route, reader.Route);
             Assert.Equal(2, reader.Calls);
             Assert.Equal(2, f.RouteCalls); // issue, then authorize; no second route resolution
-            Assert.Equal(3, store.LookupCalls); // issue readback, authenticate, revalidate
+            Assert.Equal(4, store.LookupCalls); // issue readback, authenticate, revalidate, post-audit revalidate
             Assert.All(store.Routes, route => Assert.Same(f.Route, route));
             Assert.NotNull(adapter.Request);
             Assert.Equal(new[] { "trn:fixture:services:asset:registry:read" }, adapter.Request.GrantedTrns);
@@ -317,6 +318,130 @@ namespace IdentityAccess.Tests.Authorization
                     issued.RevealBearer(), "read-asset", tenant, null, cts.Token));
         }
 
+        [Theory]
+        [InlineData("allowed")]
+        [InlineData("denied")]
+        [InlineData("unknown-operation")]
+        [InlineData("foreign-target")]
+        [InlineData("rbac-failure")]
+        [InlineData("token-revoked")]
+        [InlineData("invalid-token")]
+        public async Task Audit_uses_only_established_service_actor_and_safe_operation_metadata(string variant)
+        {
+            using var f = new ServiceAuthenticationTestFixture();
+            var store = new ServiceAccessTokenCompositionTestStore();
+            var service = TokenService(f, store);
+            var issued = await IssueAsync(f, service);
+            var tenant = Tenant(f);
+            var catalog = Catalog(f);
+            var grant = Grant(f, tenant, catalog.Reference);
+            var audit = new ServiceAuthorizationAuditWriterFake();
+            var reader = new ServiceAssignedCapabilityReaderFake(() => variant == "denied" ? [] : [grant]);
+            var adapter = new AdapterFake(_ =>
+            {
+                if (variant == "token-revoked")
+                    store.SuppressLookup = true;
+                return variant == "rbac-failure"
+                    ? RbacAuthorizationResult.Failure(RbacAuthorizationFailureCode.ExternalInvocationFailed)
+                    : RbacAuthorizationResult.Allow();
+            });
+            var gate = Gate(service, catalog, reader, adapter, [Definition(catalog, false)], audit);
+            var result = await gate.AuthorizeAsync(
+                variant == "invalid-token" ? "invalid" : issued.RevealBearer(),
+                variant == "unknown-operation" ? issued.RevealBearer() : "read-asset",
+                variant == "foreign-target" ? new TenantReference(Guid.NewGuid(), Guid.NewGuid()) : tenant,
+                null, TestContext.Current.CancellationToken);
+            if (variant == "invalid-token")
+            {
+                Assert.Empty(audit.Events);
+                Assert.Equal(ServiceOperationAuthorizationDecision.Unauthenticated, result.Decision);
+                return;
+            }
+            var entry = Assert.Single(audit.Events);
+            Assert.Equal(f.Placement, entry.Actor);
+            Assert.Equal(issued.TokenId, entry.TokenId);
+            Assert.Same(f.Route, Assert.Single(audit.Routes));
+            Assert.Equal(variant switch
+            {
+                "allowed" => ServiceAuthorizationAuditDecision.Allowed,
+                "rbac-failure" => ServiceAuthorizationAuditDecision.TechnicalFailure,
+                "token-revoked" => ServiceAuthorizationAuditDecision.Unauthenticated,
+                _ => ServiceAuthorizationAuditDecision.Denied
+            }, entry.Decision);
+            Assert.Equal((int)result.Decision, (int)entry.Decision);
+            if (variant == "unknown-operation")
+            {
+                Assert.Null(entry.Operation);
+                Assert.Null(entry.Model);
+                Assert.Null(entry.Capability);
+            }
+            else
+            {
+                Assert.Equal("read-asset", entry.Operation?.Value);
+                Assert.Equal(catalog.Reference, entry.Model);
+                Assert.Equal(Read, entry.Capability);
+            }
+            Assert.Equal(variant == "foreign-target" ? null : tenant, entry.Tenant);
+            Assert.Equal(variant == "rbac-failure" ? ServiceAuthorizationAuditFailure.AuthorizationUnavailable :
+                (ServiceAuthorizationAuditFailure?)null, entry.Failure);
+        }
+
+        [Theory]
+        [InlineData("false")]
+        [InlineData("exception")]
+        [InlineData("cancelled")]
+        [InlineData("revoked-after-write")]
+        [InlineData("expired-after-write")]
+        [InlineData("lookup-failure-after-write")]
+        public async Task Audit_failure_or_delayed_confirmation_never_releases_admission(string variant)
+        {
+            using var f = new ServiceAuthenticationTestFixture();
+            using var cts = new CancellationTokenSource();
+            var store = new ServiceAccessTokenCompositionTestStore();
+            var service = TokenService(f, store);
+            var issued = await IssueAsync(f, service);
+            var tenant = Tenant(f);
+            var catalog = Catalog(f);
+            var grant = Grant(f, tenant, catalog.Reference);
+            var audit = new ServiceAuthorizationAuditWriterFake
+            {
+                Result = variant != "false",
+                Failure = variant == "exception" ? new TimeoutException("fixture audit failure") : null,
+                AfterWrite = () =>
+                {
+                    if (variant == "cancelled") cts.Cancel();
+                    if (variant == "revoked-after-write") store.SuppressLookup = true;
+                    if (variant == "expired-after-write") f.Now = issued.ExpiresAt;
+                    if (variant == "lookup-failure-after-write") store.LookupFailure = new TimeoutException("fixture lookup failure");
+                }
+            };
+            var gate = Gate(service, catalog, new ServiceAssignedCapabilityReaderFake(() => [grant]),
+                new AdapterFake(_ => RbacAuthorizationResult.Allow()), [Definition(catalog, false)], audit);
+            if (variant == "cancelled")
+            {
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                    gate.AuthorizeAsync(issued.RevealBearer(), "read-asset", tenant, null, cts.Token));
+                Assert.Single(audit.Events);
+                return;
+            }
+            var result = await gate.AuthorizeAsync(issued.RevealBearer(), "read-asset", tenant, null, cts.Token);
+            Assert.Null(result.Admission);
+            Assert.Equal(variant is "revoked-after-write" or "expired-after-write"
+                ? ServiceOperationAuthorizationDecision.Unauthenticated
+                : ServiceOperationAuthorizationDecision.TechnicalFailure, result.Decision);
+            if (variant is "false" or "exception")
+            {
+                Assert.Empty(audit.Events);
+                Assert.Equal(ServiceOperationAuthorizationFailure.AuditUnavailable, result.Failure);
+                Assert.Equal(3, store.LookupCalls);
+            }
+            else
+            {
+                Assert.Equal(ServiceAuthorizationAuditDecision.Allowed, Assert.Single(audit.Events).Decision);
+                Assert.Equal(4, store.LookupCalls);
+            }
+        }
+
         private static ServiceAccessTokenService TokenService(ServiceAuthenticationTestFixture f,
             ServiceAccessTokenCompositionTestStore store) =>
             new(new OidcOptions { Issuer = ServiceAuthenticationTestFixture.Issuer },
@@ -371,8 +496,9 @@ namespace IdentityAccess.Tests.Authorization
 
         private static ServiceOperationAuthorizationGate Gate(ServiceAccessTokenService service,
             RegisteredApplicationSecurityModel catalog, IServiceAssignedCapabilityReader reader,
-            IRbacAuthorizationAdapter adapter, IEnumerable<ServiceOperationDefinition> definitions) =>
+            IRbacAuthorizationAdapter adapter, IEnumerable<ServiceOperationDefinition> definitions,
+            IServiceAuthorizationAuditWriter? audit = null) =>
             new(service, new ServiceCapabilityAuthorizationEvaluator(new ServicePrincipalTestCatalogStore(catalog),
-                reader, new RbacTrnCompiler(), adapter), definitions);
+                reader, new RbacTrnCompiler(), adapter), definitions, audit ?? new ServiceAuthorizationAuditWriterFake());
     }
 }
