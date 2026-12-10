@@ -1,0 +1,48 @@
+# Service Identity — SI-01 domain foundation and integration roadmap
+
+**Date:** 2026-12-10  
+**Status:** source candidate; build and tests pending. No non-interactive authentication, new grant, credential issuance, persistent service principal, or worker admission is enabled.  
+**Branch:** development/service-identity  
+**Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
+
+## Motivation and boundaries
+
+Generic Identity needs a consumer-neutral non-human identity for independently hosted services and workers. Existing SubjectReference carries UserId and the trusted human authentication path is session-bound. The existing OIDC protocol explicitly excludes client credentials and client secrets. These exclusions remain true for SI-01; a future reviewed extension must not weaken human authentication.
+
+Service identity establishes who the workload is. RBAC determines which capabilities it may invoke. The consumer owns any business processing mandate, including the authorized operation and its scope, version and revocation. A configured worker, its identifier, or a valid credential alone is not a business mandate.
+
+## SI-01 — implemented source
+
+- ServicePrincipalReference: stable IdentityScopeId and ServicePrincipalId, no physical database coordinate, distinct from SubjectReference.
+- ServicePrincipal: immutable registration metadata with one registered ApplicationKey, display name and lifecycle status. No credential or trusted context is represented by this object.
+- ServicePrincipalStatus: Pending, Active, Suspended, Retired. New registrations default to Pending. These are metadata states, not implemented lifecycle operations.
+- Existing ModelGuard and ApplicationKey validation are reused. No existing human domain contract, project dependency, API, schema or public SDK contract has been modified.
+- Six test methods (five facts and four theory cases, nine cases total) validate reference separation, empty identifiers, registration defaults and application metadata, invalid inputs, and lifecycle-state representation. No test is yet reported executed.
+
+The model does not enforce lifecycle transitions or persist registration state. Constructing Active metadata does not establish actual admission. Scope membership, grant projection and audit attribution remain separate future contracts.
+
+## Sequential acceptance gates
+
+| Increment | Scope | Acceptance |
+| --- | --- | --- |
+| SI-01 | Distinct domain reference and registration metadata | Build, domain tests, unchanged human contracts, existing backend regressions. |
+| SI-02 | Persistent directory and lifecycle | Review additive schema, routing placement, scoped uniqueness, optimistic concurrency, controlled registration/activation/suspension/retirement and audit. No automatic grants. |
+| SI-03 | Non-interactive authentication | Review standard confidential-client/workload authentication and credential lifecycle; independently qualify authentication, expiry, revocation and failure handling. Keep human protocol and session behavior unchanged. |
+| SI-04 | Service authorization | Design explicit service scope assignments and trusted typed actor propagation; reuse the existing grant provenance checks, TRN compiler and external RBAC evaluator. Distinguish denial from technical failure. Never cast a service into UserId or give it implicit human memberships. |
+| SI-05 | SDK and administration | Integrate new typed contracts into the existing categorized SDK and reusable admin surfaces. Qualify permission boundaries, versioning, compatibility, package artifacts and regression behavior before any release. |
+| SI-06 | Consumer integration and native qualification | Prove independent worker admission for explicit scopes, current authority checks, revocation, cross-scope isolation, audit and restart behavior using the real Identity service and consumer-owned mandate. |
+
+The precise schema, service grant model, protocol and public SDK category placement are design gates, not frozen implementation choices. Scope routing must retain one logical authority and the existing multi-database routing contract. No new package release, database migration or merge to main is authorized by SI-01.
+
+## Local verification
+
+Run from the Generic Identity repository root on development/service-identity. The existing repository verification uses IdentityAccess.sln and .NET 10. Start with the focused test project and then the complete existing solution checks. Any pre-existing environment-dependent tests or external RBAC gates must be reported separately; a skipped test is not a pass.
+
+```powershell
+dotnet restore IdentityAccess.sln
+dotnet build IdentityAccess.sln -c Release --no-restore
+dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~ServicePrincipalDomainTests
+dotnet test IdentityAccess.sln -c Release --no-build --no-restore
+```
+
+Native PostgreSQL, live authentication, service RBAC and consumer qualification remain NOT_RUN / not implemented for this increment. Current human and SDK releases are not superseded.
