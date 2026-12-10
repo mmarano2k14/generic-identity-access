@@ -1,3 +1,12 @@
+# Service Identity — SI-02c1 (development candidate, unreleased)
+
+**Date:** 2026-12-10
+
+- Recorded SI-02b ALL GREEN after HF1, as reported by the operator; final TRX/counts not separately supplied.
+- Added internal service administration admission guard: current human authentication, exact scope/application, pinned registered manifest and concrete capability, identity-scope RBAC, existing audit actor projection and fail-closed outcomes.
+- Added 19 behavior cases with explicit test doubles. Build and tests NOT_RUN. No new grants, production registration, endpoints, operational migration, authentication or SDK changes.
+- Directory mutation composition, routing consistency and migration promotion remain open. See [governed service administration](docs/service-identity/GOVERNED_SERVICE_ADMINISTRATION.md).
+
 # Service Identity — SI-02b-HF1 (development candidate, unreleased)
 
 - Recorded operator native qualification reaching its passed-TRX gate and ordinary regression results: 683/685, two source-layout failures, no skips.
