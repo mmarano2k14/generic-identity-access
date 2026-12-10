@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-05a2 ALL GREEN reported by operator (SI-05a2 after HF1). SI-05b1 trusted host composition and startup readiness candidate delivered; build/real RBAC/native/regression pending. Protected service transport, administration endpoints, SDK and operational rollout remain open.
+**Status:** SI-01-HF1 through SI-05b1 ALL GREEN reported by operator. Final integrated HTTP, SDK and reusable administration candidate published; one combined final qualification pending. Delivery scope frozen.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -154,3 +154,7 @@ Operator reported `SI-05a1 - ALL GREEN`; detailed final TRX not separately suppl
 ## SI-05a2 acceptance / SI-05b1 trusted host preparation
 
 Operator reported `SI-05a2 - ALL GREEN` after the xUnit2031-only HF1 (`bdfea86`); final TRX not separately supplied. [SI-05b1](service-identity/TRUSTED_SERVICE_IDENTITY_HOST_PREPARATION.md) adds explicit disabled-by-default Development/Testing host composition, independent inventory and RBAC pins, exact route/model preparation and read-only staged migration metadata verification through 0035. Forty-six focused tests and extended native qualification remain NOT_RUN. No HTTP service endpoint, automatic migration, human OIDC change, SDK publication or main merge. SI-05b2 addresses protected token transport, followed by governed administration endpoints.
+
+## Final integrated delivery
+
+Operator reported `SI-05b1 - ALL GREEN`. The [final delivery candidate](service-identity/SERVICE_IDENTITY_FINAL_DELIVERY.md) consolidates HTTP service token exchange and validation, governed human administration, TypeScript SDK, reusable React page and local package artifact qualification. The single remaining acceptance marker is `SI-FINAL - ALL GREEN`; do not introduce additional development milestones in this delivery. New execution is NOT_RUN. Consumer-specific business integration and production deployment are separate from the frozen Generic Identity deliverable.
