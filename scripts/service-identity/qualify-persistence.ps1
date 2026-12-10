@@ -86,7 +86,7 @@ try {
     Assert-RbacDistributionUnchanged
 
     dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-restore -p:ServiceIdentityNativeQualification=true --filter "FullyQualifiedName~ServicePrincipalNativePostgreSqlTests" --logger "console;verbosity=detailed" --logger "trx;LogFileName=service-identity-native.trx" --results-directory $results
-    if ($LASTEXITCODE -ne 0) { throw "SI-05a2 NATIVE POSTGRESQL FAILED" }
+    if ($LASTEXITCODE -ne 0) { throw "SI-05b1 NATIVE POSTGRESQL FAILED" }
 
     if (-not (Test-Path -LiteralPath $trx)) { throw "Native TRX result missing." }
     [xml]$report = Get-Content -LiteralPath $trx -Raw
@@ -221,6 +221,17 @@ try {
         if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-05a2 token administration store case not passed." }
     }
 
+    $hostPreparation = Join-Path $results "service-identity-host-preparation.trx"
+    dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~IdentityAccess.Tests.Authorization.ServiceIdentityHostPreparationTests." --logger "trx;LogFileName=service-identity-host-preparation.trx" --results-directory $results
+    if ($LASTEXITCODE -ne 0) { throw "SI-05b1 HOST PREPARATION TESTS FAILED" }
+    if (-not (Test-Path -LiteralPath $hostPreparation)) { throw "Service identity host preparation TRX missing." }
+    [xml]$hostPreparationReport = Get-Content -LiteralPath $hostPreparation -Raw
+    $hostPreparationCases = @($hostPreparationReport.SelectNodes("//*[local-name()='UnitTestResult']"))
+    if ($hostPreparationCases.Count -ne 46) { throw "Expected exactly 46 host preparation cases, got $($hostPreparationCases.Count)." }
+    foreach ($case in $hostPreparationCases) {
+        if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-05b1 host preparation case not passed." }
+    }
+
     dotnet test IdentityAccess.sln -c Release --no-build --no-restore
     if ($LASTEXITCODE -ne 0) { throw "ORDINARY REGRESSION TESTS FAILED" }
 
@@ -235,10 +246,11 @@ try {
     Write-Host "Service assignment administration TRX: $assignmentAdmin"
     Write-Host "Service token administration TRX: $tokenAdmin"
     Write-Host "Service token administration store TRX: $tokenAdminStore"
+    Write-Host "Service identity host preparation TRX: $hostPreparation"
     Write-Host "Service operation authorization TRX: $operationGate"
     Write-Host "Service authorization audit TRX: $serviceAudit"
     Write-Host "The isolated identity_service_qual_* database is retained for inspection."
-    Write-Host "SI-05a2 - ALL GREEN" -ForegroundColor Green
+    Write-Host "SI-05b1 - ALL GREEN" -ForegroundColor Green
 }
 finally {
     Pop-Location
