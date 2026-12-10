@@ -1,7 +1,7 @@
 # SI-05a2 — Governed service access token administration and revocation
 
 **Date:** 2026-12-11  
-**Status:** SI-05a1 ALL GREEN reported by operator. SI-05a2 source candidate delivered; new build, real RBAC, native and regression qualification NOT_RUN.
+**Status:** SI-05a2 ALL GREEN reported by operator after HF1. SI-05b1 trusted host preparation candidate delivered; new qualification pending.
 
 ## Authority and safe metadata
 
@@ -35,3 +35,7 @@ The existing qualify-persistence.ps1 runner requires all preceding gates, the re
 ## Next gates
 
 SI-05b: reviewed host composition and explicit protected API/transport activation, with dedicated administration manifest capabilities and service protocol boundaries. Follow with SDK, reusable administration UI, release/package qualification and actual consumer integration. Persisted managed-policy wildcard support remains a separate reviewed extension. No production DI, endpoint, SDK, human OIDC, operational migration or main merge is introduced here.
+
+## SI-05b1 follow-up
+
+See [Trusted host preparation](TRUSTED_SERVICE_IDENTITY_HOST_PREPARATION.md). The previous SI-05a2 qualification is accepted from the operator's final GREEN. HF1 changed only the xUnit single-result predicate overload. The staged schema and governed revocation semantics are unchanged.
