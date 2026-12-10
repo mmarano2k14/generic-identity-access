@@ -1,3 +1,13 @@
+# Service Identity — final integrated delivery candidate (unreleased)
+
+**Date:** 2026-12-11
+
+- Accepted operator-reported SI-05b1 ALL GREEN; freeze the remaining delivery scope.
+- Added explicit HTTPS service-token exchange/current identity validation and human-governed administration transport over the prepared runtime.
+- Integrated the existing TypeScript connector, Generic Identity contracts/auth exports and reusable React administration page with host-owned authenticated callbacks.
+- Consolidated HTTP/native regression, SDK tests, shared package typechecks and isolated local package artifact checks into one `SI-FINAL - ALL GREEN` qualification. Final execution NOT_RUN.
+- No historical migration, human OIDC, external RBAC, production activation, public package publication or main merge. [Frozen delivery](docs/service-identity/SERVICE_IDENTITY_FINAL_DELIVERY.md).
+
 # Service Identity — SI-05b1 (development candidate, unreleased)
 
 **Date:** 2026-12-11
