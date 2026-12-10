@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-03c2 ALL GREEN reported by operator. SI-03c3 trusted authentication composition candidate delivered; new native and regression checks pending. Service token issuance, operational rollout and worker admission remain open.
+**Status:** SI-01-HF1 through SI-03c3 ALL GREEN reported by operator. SI-03d1 opaque service token profile/candidate foundation delivered; new build and ordinary test qualification pending. Persistent token issuance, operational rollout and worker admission remain open.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -110,3 +110,7 @@ Operator reported `SI-03c1 - ALL GREEN`; detailed TRX/counts not separately supp
 ## SI-03c3 — trusted authentication composition
 
 The signed assertion verifier, independently pinned inventory, exact routed directory and durable replay authority are now composed in an isolated internal service. See [Trusted service authentication](service-identity/TRUSTED_SERVICE_AUTHENTICATION.md). No production endpoint or token issuance is activated. Qualification is pending; SI-03d follows after this gate.
+
+## SI-03c3 acceptance / SI-03d1 opaque service-token profile
+
+Operator reported `SI-03c3 - ALL GREEN`; detailed TRX/counts not separately supplied. [SI-03d1](service-identity/SERVICE_ACCESS_TOKEN_PROFILE.md) adds the server-only opaque token profile, typed metadata eligibility, cryptographic candidate material and admission-bound candidate preparation. Fifty-one ordinary focused cases and full regression execution remain NOT_RUN. SI-03d2 must establish the transactional persistent issuance and validation authority before any usable service access token may be exposed. No schema, public endpoint, human OIDC, production DI, SDK or main-branch change.
