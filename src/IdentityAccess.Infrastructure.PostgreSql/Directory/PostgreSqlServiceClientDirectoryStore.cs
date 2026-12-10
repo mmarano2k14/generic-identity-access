@@ -63,6 +63,12 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
 
             await using var connection = (NpgsqlConnection)await connectionFactory.OpenAsync(route, cancellationToken)
                 .ConfigureAwait(false);
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            if (nextStatus == ServiceClientStatus.Active)
+            {
+                await RequireActivePrincipalAsync(connection, transaction, placement, cancellationToken).ConfigureAwait(false);
+            }
+
             await using var command = new NpgsqlCommand("""
                 UPDATE identity_access.service_client_registrations
                 SET status = @next_status, row_version = row_version + 1, updated_at = transaction_timestamp()
@@ -70,10 +76,12 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                   AND service_principal_id = @principal AND client_registration_id = @client
                   AND status = @expected_status AND row_version = @expected_version
                 RETURNING row_version;
-                """, connection);
+                """, connection, transaction);
             BindPlacement(command, placement);
             BindTransition(command, (short)expectedStatus, (short)nextStatus, expectedVersion);
-            return await ReadVersionAsync(command, cancellationToken).ConfigureAwait(false);
+            var version = await ReadVersionAsync(command, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return version;
         }
 
         public async Task<(VersionedRecord<ServiceClientKeyRegistration> Record, byte[] PublicKeyDer)?> GetKeyAsync(
@@ -160,6 +168,13 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
 
             await using var connection = (NpgsqlConnection)await connectionFactory.OpenAsync(route, cancellationToken)
                 .ConfigureAwait(false);
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            if (nextStatus == ServiceClientKeyStatus.Active)
+            {
+                await RequireActivePrincipalAsync(connection, transaction, placement, cancellationToken).ConfigureAwait(false);
+                await RequireActiveClientAsync(connection, transaction, placement, cancellationToken).ConfigureAwait(false);
+            }
+
             await using var command = new NpgsqlCommand("""
                 UPDATE identity_access.service_client_keys
                 SET status = @next_status, row_version = row_version + 1, updated_at = transaction_timestamp()
@@ -167,11 +182,47 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                   AND service_principal_id = @principal AND client_registration_id = @client AND key_id = @key
                   AND status = @expected_status AND row_version = @expected_version
                 RETURNING row_version;
-                """, connection);
+                """, connection, transaction);
             BindPlacement(command, placement);
             command.Parameters.AddWithValue("key", keyId);
             BindTransition(command, (short)expectedStatus, (short)nextStatus, expectedVersion);
-            return await ReadVersionAsync(command, cancellationToken).ConfigureAwait(false);
+            var version = await ReadVersionAsync(command, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return version;
+        }
+
+        // Lock parents in principal -> client order. A concurrent suspension or retirement must
+        // either precede the check (and reject activation) or wait until this mutation commits.
+        private static async Task RequireActivePrincipalAsync(NpgsqlConnection connection,
+            NpgsqlTransaction transaction, ServiceClientPlacement placement, CancellationToken cancellationToken)
+        {
+            await using var command = new NpgsqlCommand("""
+                SELECT 1
+                FROM identity_access.service_principals
+                WHERE identity_scope_id = @scope AND application_key = @application
+                  AND service_principal_id = @principal AND status = 2
+                FOR SHARE;
+                """, connection, transaction);
+            command.Parameters.AddWithValue("scope", placement.Principal.IdentityScopeId);
+            command.Parameters.AddWithValue("application", placement.Application.Value);
+            command.Parameters.AddWithValue("principal", placement.Principal.ServicePrincipalId);
+            if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not int)
+                throw new IdentityConcurrencyException();
+        }
+
+        private static async Task RequireActiveClientAsync(NpgsqlConnection connection,
+            NpgsqlTransaction transaction, ServiceClientPlacement placement, CancellationToken cancellationToken)
+        {
+            await using var command = new NpgsqlCommand("""
+                SELECT 1
+                FROM identity_access.service_client_registrations
+                WHERE identity_scope_id = @scope AND application_key = @application
+                  AND service_principal_id = @principal AND client_registration_id = @client AND status = 2
+                FOR SHARE;
+                """, connection, transaction);
+            BindPlacement(command, placement);
+            if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not int)
+                throw new IdentityConcurrencyException();
         }
 
         private void ValidateMaterial(ServiceClientKeyRegistration registration, byte[] material)
