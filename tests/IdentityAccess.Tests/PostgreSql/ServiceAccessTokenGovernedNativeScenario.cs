@@ -204,7 +204,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 return ServiceAssertionTestSigner.Sign(rsa, key.KeyId, placement.ClientId, issuer,
                     Guid.NewGuid(), instant.AddSeconds(-5), instant.AddSeconds(-2), instant.AddSeconds(100));
             }
-            await ServiceIdentityHostNativeScenario.RunAsync(factory, route, registered, inventory, placement,
+            var httpTokenId = await ServiceIdentityHostNativeScenario.RunAsync(factory, route, registered, inventory, placement,
                 humans, context, externalRbac, FreshAssertion, token);
             await readiness.VerifyAsync(route, token);
             Assert.Equal(history, await HistoricalAsync(native, token));
@@ -280,8 +280,10 @@ namespace IdentityAccess.Tests.PostgreSql
                        (record_key ->> 'token_id')::uuid
                 FROM identity_access.security_mutation_events
                 WHERE table_name = 'service_access_tokens' AND identity_scope_id = @scope
+                  AND record_key ->> 'token_id' <> @http_token
                   AND application_key = @app ORDER BY mutation_event_id;
                 """, native);
+            ledger.Parameters.AddWithValue("http_token", httpTokenId.ToString("D"));
             ledger.Parameters.AddWithValue("scope", scope);
             ledger.Parameters.AddWithValue("app", app.Value);
             ledger.Parameters.AddWithValue("principal", principal.ServicePrincipalId);
