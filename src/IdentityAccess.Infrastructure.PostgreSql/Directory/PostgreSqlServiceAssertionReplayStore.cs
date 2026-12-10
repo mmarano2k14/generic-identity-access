@@ -81,8 +81,11 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
 
             // Guard against elapsed validity while the insert was waiting. The subsequent
             // token-issuance/use gate must also revalidate time and lifecycle independently.
-            await using var fresh = new NpgsqlCommand("SELECT clock_timestamp() < @expires;",
-                connection, transaction);
+            await using var fresh = new NpgsqlCommand("""
+                WITH admission_clock AS MATERIALIZED (SELECT clock_timestamp() AS instant)
+                SELECT @issued <= instant AND instant < @expires FROM admission_clock;
+                """, connection, transaction);
+            fresh.Parameters.AddWithValue("issued", reservation.IssuedAt);
             fresh.Parameters.AddWithValue("expires", reservation.ExpiresAt);
             if (await fresh.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
                 return false;
