@@ -1,7 +1,7 @@
 # Service Identity — SI-01 domain foundation and integration roadmap
 
 **Date:** 2026-12-10  
-**Status:** SI-01-HF1 through SI-05b1 ALL GREEN reported by operator. Final integrated HTTP, SDK and reusable administration candidate published; one combined final qualification pending. Delivery scope frozen.
+**Status:** SI-FINAL - ALL GREEN reported by operator on 2026-12-11. Frozen Service Identity development and combined qualification scope accepted and closed. No additional milestones. Historical milestone sections below retain their original point-in-time descriptions; the final acceptance record supersedes their pending statuses.
 **Branch:** development/service-identity  
 **Verified base:** main at eafc153e2282e6b863c554a880dbef11478fc743 (2026-10-08). The previous feature/shared-identity-integration branch is an ancestor, two commits behind main. All current SDK 1.5.0 source is retained.
 
@@ -157,4 +157,4 @@ Operator reported `SI-05a2 - ALL GREEN` after the xUnit2031-only HF1 (`bdfea86`)
 
 ## Final integrated delivery
 
-Operator reported `SI-05b1 - ALL GREEN`. The [final delivery candidate](service-identity/SERVICE_IDENTITY_FINAL_DELIVERY.md) consolidates HTTP service token exchange and validation, governed human administration, TypeScript SDK, reusable React page and local package artifact qualification. The single remaining acceptance marker is `SI-FINAL - ALL GREEN`; do not introduce additional development milestones in this delivery. New execution is NOT_RUN. Consumer-specific business integration and production deployment are separate from the frozen Generic Identity deliverable.
+Operator reported `SI-FINAL - ALL GREEN` on 2026-12-11 after hotfixes `3d2aba2` and `8833895`. The [accepted final delivery](service-identity/SERVICE_IDENTITY_FINAL_DELIVERY.md) consolidates HTTP service token exchange and validation, governed human administration, TypeScript SDK, reusable React page and local package artifact qualification. Accepted source commit: `8833895805182a98c1663bc4513f0b4334887b1d`. The frozen scope is complete; no additional development milestones remain. The final artifacts were not independently inspected. Main merge, package publication, operational deployment and consumer-specific business integration are separate from this accepted development scope.
