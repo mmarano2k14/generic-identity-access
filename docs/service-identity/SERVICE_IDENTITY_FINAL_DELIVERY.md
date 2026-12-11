@@ -127,7 +127,11 @@ cd D:\Dev\Personal\identity-access
 .\scripts\postgresql\upgrade-existing-local-default.ps1
 ```
 
-### Normal API startup (unchanged)
+### Preferred persistent JSON startup (2026-12-11 update)
+
+For the existing installation use the [local JSON configuration guide](../LOCAL_JSON_CONFIGURATION.md). It preserves the same PostgreSQL destination, signing key, issuer, clients and callbacks, with optional HTTPS and all approved Service Identity pins. No application environment exports are needed in this mode. The following legacy commands are retained for compatibility; they are not prerequisites for JSON mode. Local execution of the new JSON mode remains pending.
+
+### Legacy API startup
 
 Keep the running API in place while preparing the consumer catalog and activation profile. When starting the ordinary local host, reuse the established command and database environment:
 
