@@ -263,6 +263,16 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("PASS: read-only staged schema readiness, exact inventory/catalog/RBAC pins and all-or-nothing host preparation");
             output.WriteLine("PASS: prepared internal runtime issues and authenticates a real service token, evaluates current persisted grants and records audit evidence");
             output.WriteLine("SI-05b1 NATIVE SCENARIO PASSED; database retained for inspection: " + database);
+            // The released migration entry point must also accept the fully upgraded
+            // scratch database without rewriting existing records or checksums.
+            await migrator.MigrateAsync(routeA, token);
+            await new PostgreSqlServiceIdentitySchemaReadinessProbe(factory).VerifyAsync(routeA, token);
+            var retainedPrincipal = await store.GetAsync(routeA, principalA, token);
+            Assert.NotNull(retainedPrincipal);
+            Assert.Equal(final.Version, retainedPrincipal.Version);
+            Assert.Equal(final.Value.Status, retainedPrincipal.Value.Status);
+            output.WriteLine("PASS: canonical 0001-0035 migration replay and retained service registration");
+
             output.WriteLine("SI-FINAL HTTP SCENARIO PASSED: separate issuance, online validation, human admin, terminal revocation and persisted evidence.");
         }
 
