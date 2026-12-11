@@ -46,7 +46,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 migrator.MigrateWithStagedServiceIdentityAsync(route, token));
             Assert.Equal(PostgreSqlStorageFailure.MigrationIntegrityViolation, priorStaged.Failure);
             var ordinary = await Assert.ThrowsAsync<PostgreSqlStorageException>(() =>
-                migrator.MigrateAsync(route, token));
+                migrator.MigrateBaselineForQualificationAsync(route, token));
             Assert.Equal(PostgreSqlStorageFailure.MigrationIntegrityViolation, ordinary.Failure);
             Assert.Equal(after.ToArray(), (await ReadMetadataAsync(factory, route, token)).ToArray());
 
