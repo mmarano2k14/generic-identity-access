@@ -1,0 +1,96 @@
+{
+  "Urls": "http://127.0.0.1:5080",
+  "ConnectionStrings": {
+    "IdentityAccessDefault": "REPLACE_LOCALLY"
+  },
+  "IdentityAccess": {
+    "Routing": {
+      "Provider": "configuration",
+      "FilePath": "../../config/routing.admin-local.json.example"
+    },
+    "PostgreSql": {
+      "Enabled": "true"
+    },
+    "Authentication": {
+      "Enabled": "true",
+      "SessionLifetimeMinutes": "60",
+      "LockoutAttempts": "5",
+      "LockoutMinutes": "15",
+      "Clients": [
+        {
+          "ClientId": "admin-web",
+          "ApplicationKey": "admin-web",
+          "AuthenticationContextKey": "admin-web-primary",
+          "RedirectUris": [
+            "http://127.0.0.1:3000/auth/callback"
+          ],
+          "PostLogoutRedirectUris": [
+            "http://127.0.0.1:3000/"
+          ],
+          "OidcEnabled": "true",
+          "AllowedOidcScopes": [
+            "openid"
+          ]
+        },
+        {
+          "ClientId": "consumer-web",
+          "ApplicationKey": "consumer-app",
+          "AuthenticationContextKey": "consumer-primary",
+          "RedirectUris": [
+            "http://localhost:3002/settings/access"
+          ],
+          "PostLogoutRedirectUris": [
+            "http://localhost:3002/settings/access/login"
+          ],
+          "OidcEnabled": "false"
+        },
+        {
+          "ClientId": "runtime-web",
+          "ApplicationKey": "runtime-admin",
+          "AuthenticationContextKey": "runtime-primary",
+          "RedirectUris": [
+            "http://127.0.0.1:3100/auth/callback"
+          ],
+          "PostLogoutRedirectUris": [
+            "http://127.0.0.1:3100/login"
+          ],
+          "OidcEnabled": "false"
+        }
+      ],
+      "Oidc": {
+        "Enabled": "true",
+        "Issuer": "http://127.0.0.1:5080",
+        "AccessTokenAudience": "identity-access-api",
+        "AccessTokenLifetimeMinutes": "20",
+        "ActiveSigningKeyId": "admin-local-key",
+        "SigningKeys": [
+          {
+            "KeyId": "admin-local-key",
+            "PemPath": "../../secrets/oidc-dev-signing-key.pem"
+          }
+        ]
+      }
+    },
+    "Authorization": {
+      "Enabled": "true",
+      "Provider": "multiplexed",
+      "RbacProject": "identity-access",
+      "RbacNamespace": "administration",
+      "ReferenceDirectory": "REPLACE_LOCALLY"
+    },
+    "Mfa": {
+      "Totp": {
+        "Enabled": "false"
+      },
+      "Recovery": {
+        "Enabled": "false"
+      },
+      "WebAuthn": {
+        "Enabled": "false"
+      }
+    },
+    "ServiceIdentity": {
+      "Enabled": "false"
+    }
+  }
+}
