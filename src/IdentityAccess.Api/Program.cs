@@ -18,6 +18,29 @@ if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("
         "This foundation build may run only in Development or Testing. Production security is not implemented.");
 }
 
+// An explicitly selected local JSON deployment profile is loaded before registrations.
+var localConfigurationPath = builder.Configuration["local-config"];
+var useLocalConfiguration = !string.IsNullOrWhiteSpace(localConfigurationPath);
+if (useLocalConfiguration)
+{
+    if (!builder.Environment.IsDevelopment() || !Path.IsPathFullyQualified(localConfigurationPath!))
+        throw new InvalidOperationException("Local configuration requires Development and an absolute file path.");
+
+    // Reject mixed application configuration sources, including indexed array overrides.
+    if (Environment.GetEnvironmentVariables().Keys.Cast<string>().Any(key =>
+        key.StartsWith("IdentityAccess__", StringComparison.OrdinalIgnoreCase) ||
+        key.StartsWith("IdentityAccess:", StringComparison.OrdinalIgnoreCase) ||
+        key.StartsWith("ConnectionStrings__", StringComparison.OrdinalIgnoreCase) ||
+        key.StartsWith("ConnectionStrings:", StringComparison.OrdinalIgnoreCase) ||
+        key.StartsWith("CUSTOMCONNSTR_", StringComparison.OrdinalIgnoreCase) ||
+        key.StartsWith("SQLCONNSTR_", StringComparison.OrdinalIgnoreCase) ||
+        key.StartsWith("SQLAZURECONNSTR_", StringComparison.OrdinalIgnoreCase) ||
+        key.StartsWith("MYSQLCONNSTR_", StringComparison.OrdinalIgnoreCase)))
+        throw new InvalidOperationException("Remove conflicting application configuration overrides before using local JSON configuration.");
+
+    builder.Configuration.AddJsonFile(localConfigurationPath!, optional: false, reloadOnChange: false);
+}
+
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddControllers();
@@ -36,8 +59,9 @@ builder.Services.AddIdentityAccessConfigurationRouting(
     builder.Configuration.GetSection("IdentityAccess:Routing"),
     builder.Environment.ContentRootPath);
 builder.Services.AddIdentityAccessPostgreSql(
-    builder.Configuration.GetSection("IdentityAccess:PostgreSql"));
-builder.AddOrganizationDirectory();
+    builder.Configuration.GetSection("IdentityAccess:PostgreSql"),
+    useLocalConfiguration ? builder.Configuration.GetSection("ConnectionStrings") : null);
+builder.AddOrganizationDirectory(useLocalConfiguration);
 builder.AddIdentityAdministration();
 builder.Services.AddIdentityAccessAuthentication(
     builder.Configuration.GetSection("IdentityAccess:Authentication"),
