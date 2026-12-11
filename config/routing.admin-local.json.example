@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1",
+  "revision": 2,
+  "routingProvider": "configuration",
+  "placementGranularity": "identity-scope",
+  "destinations": [
+    {
+      "key": "identity-admin-local",
+      "provider": "postgresql",
+      "connectionSecretRef": "config:IdentityAccessDefault",
+      "state": "active"
+    }
+  ],
+  "routes": [
+    {
+      "applicationKey": "admin-web",
+      "identityScopeId": "00000000-0000-0000-0000-000000000001",
+      "dataSet": "identity-directory",
+      "destinationKey": "identity-admin-local",
+      "version": 1,
+      "state": "active"
+    },
+    {
+      "applicationKey": "consumer-app",
+      "identityScopeId": "00000000-0000-0000-0000-000000000001",
+      "dataSet": "identity-directory",
+      "destinationKey": "identity-admin-local",
+      "version": 1,
+      "state": "active"
+    },
+    {
+      "applicationKey": "runtime-admin",
+      "identityScopeId": "00000000-0000-0000-0000-000000000001",
+      "dataSet": "identity-directory",
+      "destinationKey": "identity-admin-local",
+      "version": 1,
+      "state": "active"
+    }
+  ],
+  "authenticationContexts": [
+    {
+      "key": "admin-web-primary",
+      "applicationKey": "admin-web",
+      "identityScopeId": "00000000-0000-0000-0000-000000000001",
+      "state": "active"
+    },
+    {
+      "key": "consumer-primary",
+      "applicationKey": "consumer-app",
+      "identityScopeId": "00000000-0000-0000-0000-000000000001",
+      "state": "active"
+    },
+    {
+      "key": "runtime-primary",
+      "applicationKey": "runtime-admin",
+      "identityScopeId": "00000000-0000-0000-0000-000000000001",
+      "state": "active"
+    }
+  ]
+}
