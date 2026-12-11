@@ -168,3 +168,8 @@ After startup, verify the existing HTTP clients still work, TLS certificate vali
 To return to ordinary local operation after a failed service-enabled startup, use the original launcher command without the optional configuration profile. Preserve the existing connection, signing key and configuration; do not reset the database or delete inventory history.
 
 **Current acceptance boundary:** On 2026-12-11 the consumer registered the ten service administration declarations, confirmed the operational model/policy/ResourceScope remained unchanged, prepared revision-one empty inventory and reported `dotnet dev-certs https --trust` succeeded. The running HTTP API was intentionally not stopped. Actual service-enabled startup, live TLS, human-authorized directory enrollment, reserved-client/key lifecycle, token exchange/revocation and consumer mandate/effect authorization remain unverified. The business worker must not start on authentication evidence alone. All workstation outcomes here are operator-reported, not independently executed in the authoring environment.
+
+
+## Shared administration UX follow-up — 2026-12-11
+
+The operator confirmed the VERIDYRA Service Identities page rendered after establishing the certificate-pinned HTTPS channel. At the operator's request, the shared React workspace now uses five contextual sections, a reusable right-side IdentityDrawer, explicit lifecycle confirmations and optional server-seeded initial principal page. No API/SDK transport contract, backend grant, signing material, schema or Service Identity inventory changes are part of this UI follow-up. The consumer refreshes its local shared SDK artifacts to receive the page and theme. Browser acceptance and actual enrollment are still separate pending gates.
