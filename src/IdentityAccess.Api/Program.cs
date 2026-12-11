@@ -38,7 +38,18 @@ if (useLocalConfiguration)
         key.StartsWith("MYSQLCONNSTR_", StringComparison.OrdinalIgnoreCase)))
         throw new InvalidOperationException("Remove conflicting application configuration overrides before using local JSON configuration.");
 
-    builder.Configuration.AddJsonFile(localConfigurationPath!, optional: false, reloadOnChange: false);
+    var localConfiguration = new ConfigurationBuilder()
+        .AddJsonFile(localConfigurationPath!, optional: false, reloadOnChange: false)
+        .Build();
+    builder.Configuration.AddConfiguration(localConfiguration);
+
+    // Configuration providers merge arrays by index. Do not inherit stale IdentityAccess
+    // settings or connection strings from appsettings, user secrets or other providers.
+    if (builder.Configuration.AsEnumerable().Any(pair => pair.Value is not null &&
+        (pair.Key.StartsWith("IdentityAccess:", StringComparison.OrdinalIgnoreCase) ||
+         pair.Key.StartsWith("ConnectionStrings:", StringComparison.OrdinalIgnoreCase)) &&
+        !string.Equals(pair.Value, localConfiguration[pair.Key], StringComparison.Ordinal)))
+        throw new InvalidOperationException("Local JSON configuration must supply all active IdentityAccess and connection settings.");
 }
 
 builder.Services.AddProblemDetails();
