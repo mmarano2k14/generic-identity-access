@@ -189,8 +189,8 @@ namespace IdentityAccess.Tests.PostgreSql
 
             var history = await HistoricalAsync(native, token);
             var migrator = new PostgreSqlSchemaMigrator(factory);
-            await migrator.MigrateWithStagedServiceTokenRevocationAuditAsync(route, token);
-            await migrator.MigrateWithStagedServiceTokenRevocationAuditAsync(route, token);
+            await migrator.MigrateAsync(route, token);
+            await migrator.MigrateAsync(route, token);
             Assert.Equal(history, await HistoricalAsync(native, token));
             Assert.Equal(original, await adminStore.GetAsync(route, placement, first.TokenId, token));
             var earlier = await Assert.ThrowsAsync<PostgreSqlStorageException>(() =>
