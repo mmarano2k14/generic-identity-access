@@ -12,15 +12,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql
         {
             ArgumentNullException.ThrowIfNull(route);
             cancellationToken.ThrowIfCancellationRequested();
-            var expected = PostgreSqlSchemaMigrator.LoadMigrations()
-                .Append(PostgreSqlSchemaMigrator.LoadStagedServiceIdentityMigration())
-                .Append(PostgreSqlSchemaMigrator.LoadStagedServiceClientMigration())
-                .Append(PostgreSqlSchemaMigrator.LoadStagedServiceReplayMigration())
-                .Append(PostgreSqlSchemaMigrator.LoadStagedServiceTokenMigration())
-                .Append(PostgreSqlSchemaMigrator.LoadStagedServiceAssignmentMigration())
-                .Append(PostgreSqlSchemaMigrator.LoadStagedServiceAuditMigration())
-                .Append(PostgreSqlSchemaMigrator.LoadStagedServiceTokenRevocationAuditMigration())
-                .OrderBy(m => m.Version).ToArray();
+            var expected = PostgreSqlSchemaMigrator.LoadMigrations();
 
             try
             {
