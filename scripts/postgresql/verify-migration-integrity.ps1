@@ -10,7 +10,7 @@ function Invoke-PsqlText {
         [string]$Sql
     )
 
-    $output = & psql `
+    $output = & psql -X `
         -U $postgresUser `
         -v ON_ERROR_STOP=1 `
         -d $databaseName `
