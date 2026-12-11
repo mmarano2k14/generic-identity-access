@@ -40,6 +40,58 @@ function Assert-RbacDistributionUnchanged {
     }
 }
 
+# A copied or interrupted npm installation may retain tsc.cmd without its compiler.
+# Validate the actual local compiler and pinned version, not just the launcher.
+function Test-QualificationTypeScript([string]$ExpectedVersion) {
+    if (-not (Test-Path -LiteralPath "node_modules/.bin/tsc.cmd" -PathType Leaf) -or
+        -not (Test-Path -LiteralPath "node_modules/typescript/bin/tsc" -PathType Leaf) -or
+        -not (Test-Path -LiteralPath "node_modules/typescript/lib/tsc.js" -PathType Leaf)) {
+        return $false
+    }
+
+    try {
+        $reported = & ".\node_modules\.bin\tsc.cmd" --version 2>$null
+        return ($LASTEXITCODE -eq 0 -and ($reported -join "`n").Trim() -ceq "Version $ExpectedVersion")
+    }
+    catch {
+        return $false
+    }
+}
+
+function Ensure-QualificationTypeScript([string]$PackagePath) {
+    $manifest = Get-Content -LiteralPath "package.json" -Raw | ConvertFrom-Json
+    $expectedVersion = [string]$manifest.devDependencies.typescript
+    if ($expectedVersion -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
+        throw "An exact TypeScript development dependency is required for $PackagePath."
+    }
+
+    if (Test-QualificationTypeScript $expectedVersion) {
+        return
+    }
+
+    Write-Host "Restoring incomplete local TypeScript installation for $PackagePath (expected $expectedVersion)."
+    # Do not follow a shared/junction-linked dependency tree when repairing it.
+    foreach ($directory in @("node_modules", "node_modules/typescript", "node_modules/.bin")) {
+        if (Test-Path -LiteralPath $directory) {
+            $entry = Get-Item -LiteralPath $directory -Force
+            if (($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "Cannot repair a linked dependency directory: $PackagePath/$directory. Use a local npm installation."
+            }
+        }
+    }
+
+    # Remove only the incomplete generated compiler package. npm restores its launchers.
+    if (Test-Path -LiteralPath "node_modules/typescript") {
+        Remove-Item -LiteralPath "node_modules/typescript" -Recurse -Force
+    }
+
+    npm.cmd install --include=dev --no-save --ignore-scripts --no-audit --no-fund --package-lock=false
+    if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed for $PackagePath." }
+    if (-not (Test-QualificationTypeScript $expectedVersion)) {
+        throw "The pinned TypeScript compiler is still missing or unusable for $PackagePath."
+    }
+}
+
 $credential = Get-Credential -UserName "postgres" -Message "Local PostgreSQL qualification only (127.0.0.1). The account needs CREATEDB and migration privileges in its new database."
 if ($null -eq $credential) { throw "Qualification cancelled." }
 
@@ -251,10 +303,7 @@ try {
     foreach ($packagePath in @("clients/typescript", "packages/contracts", "packages/auth", "packages/react", "packages/next")) {
         Push-Location (Join-Path $root $packagePath)
         try {
-            if (-not (Test-Path -LiteralPath "node_modules/.bin/tsc.cmd")) {
-                npm.cmd install --ignore-scripts --no-audit --no-fund --package-lock=false
-                if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed for $packagePath." }
-            }
+            Ensure-QualificationTypeScript $packagePath
             if ($packagePath -eq "clients/typescript") {
                 npm.cmd test
                 if ($LASTEXITCODE -ne 0) { throw "FINAL TYPESCRIPT SDK TESTS FAILED" }
