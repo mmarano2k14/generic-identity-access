@@ -1,5 +1,6 @@
 using IdentityAccess.Authorization;
 using IdentityAccess.Application.Security;
+using IdentityAccess.Application.Storage;
 using IdentityAccess.Domain;
 using IdentityAccess.Infrastructure.Authentication;
 
@@ -44,8 +45,31 @@ namespace IdentityAccess.Api.Security
         /// Only the bearer identifies the actor. The returned admission is not continuing
         /// authorization for a subsequent effect.
         /// </summary>
-        internal async Task<ServiceOperationAuthorizationResult> AuthorizeAsync(string? bearer, string operationKey,
-            TenantReference tenant, ResourceScopeReference? targetScope, CancellationToken cancellationToken)
+        internal Task<ServiceOperationAuthorizationResult> AuthorizeAsync(string? bearer, string operationKey,
+            TenantReference tenant, ResourceScopeReference? targetScope, CancellationToken cancellationToken) =>
+            AuthorizeCoreAsync(bearer, operationKey, tenant, targetScope, null, cancellationToken);
+
+        internal Task<ServiceOperationAuthorizationResult> AuthorizeMandateAsync(string? bearer,
+            ServiceOperationMandate mandate, IResourceScopeStore store, TimeProvider clock,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(mandate);
+            ArgumentNullException.ThrowIfNull(store);
+            ArgumentNullException.ThrowIfNull(clock);
+            return AuthorizeCoreAsync(bearer, mandate.Operation.OperationKey, mandate.Target.Tenant,
+                mandate.Target, new MandateFence(mandate, store, clock), cancellationToken);
+        }
+
+        private sealed record MandateFence(ServiceOperationMandate Mandate, IResourceScopeStore Store, TimeProvider Clock)
+        {
+            internal Task<long?> ReadAsync(AuthenticatedServiceTokenContext actor,
+                ServiceOperationDefinition operation, CancellationToken token) =>
+                Mandate.ReadScopeVersionAsync(actor, operation, Store, Clock, token);
+        }
+
+        private async Task<ServiceOperationAuthorizationResult> AuthorizeCoreAsync(string? bearer, string operationKey,
+            TenantReference tenant, ResourceScopeReference? targetScope, MandateFence? fence,
+            CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(tenant);
             cancellationToken.ThrowIfCancellationRequested();
@@ -76,6 +100,25 @@ namespace IdentityAccess.Api.Security
                     (targetScope.Tenant != tenant || targetScope.Application != actor.Application)))
                 return await RecordAsync(actor, operation, tenant, targetScope,
                     ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
+
+            long? scopeVersion = null;
+            if (fence is not null)
+            {
+                try
+                {
+                    scopeVersion = await fence.ReadAsync(actor, operation, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch
+                {
+                    return await RecordAsync(actor, operation, tenant, targetScope,
+                        ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthorizationUnavailable),
+                        cancellationToken).ConfigureAwait(false);
+                }
+                if (scopeVersion is null)
+                    return await RecordAsync(actor, operation, tenant, targetScope,
+                        ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
+            }
 
             var request = new ServiceAuthorizationRequest(actor.Principal, tenant, operation.Model,
                 operation.ManifestSha256, operation.RbacProject, operation.RbacNamespace,
@@ -132,6 +175,27 @@ namespace IdentityAccess.Api.Security
             if (recorded.Decision != ServiceOperationAuthorizationDecision.Allowed)
                 return recorded;
 
+            // The mandate's exact registered resource must still match on the same route.
+            // The earlier allowed audit records the RBAC evaluation, not an execution lease.
+            if (fence is not null)
+            {
+                long? confirmedVersion;
+                try
+                {
+                    confirmedVersion = await fence.ReadAsync(current, operation, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch
+                {
+                    return await RecordAsync(current, operation, tenant, targetScope,
+                        ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthorizationUnavailable),
+                        cancellationToken).ConfigureAwait(false);
+                }
+                if (confirmedVersion != scopeVersion || confirmedVersion is null)
+                    return await RecordAsync(current, operation, tenant, targetScope,
+                        ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
+            }
+
             // The audit write may take time. Do not deliver an admission if the same
             // credential is no longer current after its evaluation was recorded.
             try
@@ -139,9 +203,13 @@ namespace IdentityAccess.Api.Security
                 var final = await authentication.RevalidateOnRouteAsync(bearer, current, cancellationToken)
                     .ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
-                return final is null ? ServiceOperationAuthorizationResult.Unauthenticated() :
-                    ServiceOperationAuthorizationResult.Allowed(new ServiceOperationAdmission(operation.OperationKey, final, request,
-                        recorded.Admission!.AuditEventId));
+                if (final is null)
+                    return ServiceOperationAuthorizationResult.Unauthenticated();
+                if (fence is not null && !fence.Mandate.IsCurrent(fence.Clock.GetUtcNow()))
+                    return await RecordAsync(final, operation, tenant, targetScope,
+                        ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
+                return ServiceOperationAuthorizationResult.Allowed(new ServiceOperationAdmission(operation.OperationKey, final, request,
+                    recorded.Admission!.AuditEventId));
             }
             catch (OperationCanceledException) { throw; }
             catch
