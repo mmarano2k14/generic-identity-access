@@ -95,7 +95,7 @@ namespace IdentityAccess.Api.Security
             foreach (var route in Sequence(section.GetSection("Routes"), 256, required: true))
             {
                 Fields(route, "IdentityScopeId", "ApplicationKey", "ModelVersion", "ManifestSha256",
-                    "RbacProject", "RbacNamespace", "Operations");
+                    "RbacProject", "RbacNamespace", "AdministrationModelVersion", "AdministrationManifestSha256", "Operations");
                 // Only trusted deployment configuration may select route-specific coordinates.
                 // Keep the existing administration defaults when neither override is specified.
                 var project = OptionalScalar(route, "RbacProject");
@@ -110,6 +110,20 @@ namespace IdentityAccess.Api.Security
                     new ApplicationKey(Required(route, "ApplicationKey")),
                     PositiveInt(Required(route, "ModelVersion")));
                 var hash = Digest(Required(route, "ManifestSha256"), upper: false);
+                var administrationVersion = OptionalScalar(route, "AdministrationModelVersion");
+                var administrationSha = OptionalScalar(route, "AdministrationManifestSha256");
+                if ((administrationVersion is null) != (administrationSha is null))
+                    throw new InvalidOperationException("Service identity administration model pins must be supplied together.");
+                ApplicationSecurityModelReference? administrationModel = null;
+                string? administrationFingerprint = null;
+                if (administrationVersion is not null)
+                {
+                    var version = PositiveInt(administrationVersion);
+                    if (version == model.Version)
+                        throw new InvalidOperationException("A separate service administration model must use a distinct version.");
+                    administrationModel = new ApplicationSecurityModelReference(model.IdentityScopeId, model.Application, version);
+                    administrationFingerprint = Digest(administrationSha!, upper: false);
+                }
                 var operations = new List<ServiceOperationDefinition>();
                 var keys = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var entry in Sequence(route.GetSection("Operations"), 1024, required: false))
@@ -129,7 +143,8 @@ namespace IdentityAccess.Api.Security
                         throw new InvalidOperationException("Duplicate service operation definition.");
                     operations.Add(definition);
                 }
-                var definitionForRoute = new ServiceIdentityRouteDefinition(model, hash, operations.AsReadOnly(), routeAuthorization);
+                var definitionForRoute = new ServiceIdentityRouteDefinition(model, hash, operations.AsReadOnly(), routeAuthorization,
+                    administrationModel, administrationFingerprint);
                 if (!routeKeys.Add(definitionForRoute.Request))
                     throw new InvalidOperationException("Duplicate service identity route definition.");
                 routes.Add(definitionForRoute);

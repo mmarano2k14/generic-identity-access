@@ -97,6 +97,33 @@ namespace IdentityAccess.Tests.Authorization
         }
 
         [Fact]
+        public void Separate_service_administration_catalog_preserves_the_existing_business_model()
+        {
+            var fingerprint = new ApplicationSecurityManifestFingerprint();
+            var businessManifest = new ApplicationSecurityManifest(1, App, 1, "fixture", ["services"],
+                [new ApplicationSecurityManifestCapability(new CapabilityKey("asset", "registry", "read"), "Read assets")]);
+            var business = new RegisteredApplicationSecurityModel(Scope, businessManifest, fingerprint.Compute(businessManifest));
+            var adminManifest = new ApplicationSecurityManifest(1, App, 2, "fixture", ["services"],
+                Catalog().Manifest.Capabilities);
+            var admin = new RegisteredApplicationSecurityModel(Scope, adminManifest, fingerprint.Compute(adminManifest));
+            var values = Values();
+            ServiceIdentityHostTestConfiguration.AddRoute(values, 0, business);
+            values[Prefix + "Routes:0:AdministrationModelVersion"] = "2";
+            values[Prefix + "Routes:0:AdministrationManifestSha256"] = admin.ManifestSha256;
+            var route = Assert.Single(Load(values).Routes);
+            Assert.Equal(business.Reference, route.Model);
+            Assert.Equal(admin.Reference, route.AdministrationModelPin);
+            Assert.Equal(business.Reference, Assert.Single(route.Operations).Model);
+            ServiceIdentityHostPreparation.ValidateCatalog(route, business, ServiceIdentityHostTestConfiguration.Options, fingerprint);
+            ServiceIdentityHostPreparation.ValidateAdministrationCatalog(route, admin, ServiceIdentityHostTestConfiguration.Options, fingerprint);
+            Assert.Throws<InvalidOperationException>(() => ServiceIdentityHostPreparation.ValidateAdministrationCatalog(route,
+                business, ServiceIdentityHostTestConfiguration.Options, fingerprint));
+            var wrongPin = new RegisteredApplicationSecurityModel(Scope, adminManifest, new string('c', 64));
+            Assert.Throws<InvalidOperationException>(() => ServiceIdentityHostPreparation.ValidateAdministrationCatalog(route,
+                wrongPin, ServiceIdentityHostTestConfiguration.Options, fingerprint));
+        }
+
+        [Fact]
         public void Complete_append_only_inventory_history_is_supported()
         {
             var values = Values();
@@ -131,6 +158,9 @@ namespace IdentityAccess.Tests.Authorization
         [InlineData("bad-resource-requirement")]
         [InlineData("route-project-only")]
         [InlineData("route-namespace-only")]
+        [InlineData("admin-model-only")]
+        [InlineData("admin-fingerprint-only")]
+        [InlineData("same-admin-model")]
         public void Invalid_or_ambiguous_configuration_is_refused(string variant)
         {
             var values = Values();
@@ -159,6 +189,12 @@ namespace IdentityAccess.Tests.Authorization
                 case "bad-resource-requirement": values[Prefix + "Routes:0:Operations:0:RequiresResource"] = "maybe"; break;
                 case "route-project-only": values[Prefix + "Routes:0:RbacProject"] = "other-project"; break;
                 case "route-namespace-only": values[Prefix + "Routes:0:RbacNamespace"] = "other-namespace"; break;
+                case "admin-model-only": values[Prefix + "Routes:0:AdministrationModelVersion"] = "2"; break;
+                case "admin-fingerprint-only": values[Prefix + "Routes:0:AdministrationManifestSha256"] = new string('c', 64); break;
+                case "same-admin-model":
+                    values[Prefix + "Routes:0:AdministrationModelVersion"] = "1";
+                    values[Prefix + "Routes:0:AdministrationManifestSha256"] = new string('c', 64);
+                    break;
             }
 
             Assert.Throws<InvalidOperationException>(() => Load(values));

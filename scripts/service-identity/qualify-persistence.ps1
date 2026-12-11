@@ -279,7 +279,7 @@ try {
     if (-not (Test-Path -LiteralPath $hostPreparation)) { throw "Service identity host preparation TRX missing." }
     [xml]$hostPreparationReport = Get-Content -LiteralPath $hostPreparation -Raw
     $hostPreparationCases = @($hostPreparationReport.SelectNodes("//*[local-name()='UnitTestResult']"))
-    if ($hostPreparationCases.Count -ne 49) { throw "Expected exactly 49 host preparation cases, got $($hostPreparationCases.Count)." }
+    if ($hostPreparationCases.Count -ne 53) { throw "Expected exactly 53 host preparation cases, got $($hostPreparationCases.Count)." }
     foreach ($case in $hostPreparationCases) {
         if ($case.GetAttribute("outcome") -ne "Passed") { throw "SI-05b1 host preparation case not passed." }
     }

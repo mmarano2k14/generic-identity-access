@@ -8,8 +8,12 @@ namespace IdentityAccess.Api.Security
         ApplicationSecurityModelReference Model,
         string ManifestSha256,
         IReadOnlyList<ServiceOperationDefinition> Operations,
-        AdministrationAuthorizationOptions? RouteAuthorization = null)
+        AdministrationAuthorizationOptions? RouteAuthorization = null,
+        ApplicationSecurityModelReference? AdministrationModel = null,
+        string? AdministrationManifestSha256 = null)
     {
         internal DatabaseRouteRequest Request => new(Model.Application, Model.IdentityScopeId);
+        internal ApplicationSecurityModelReference AdministrationModelPin => AdministrationModel ?? Model;
+        internal string AdministrationFingerprint => AdministrationManifestSha256 ?? ManifestSha256;
     }
 }

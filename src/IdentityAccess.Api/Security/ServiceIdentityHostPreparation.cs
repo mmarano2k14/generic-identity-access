@@ -62,6 +62,12 @@ namespace IdentityAccess.Api.Security
 
                 var catalog = await catalogs.GetAsync(route, definition.Model, cancellationToken).ConfigureAwait(false);
                 ValidateCatalog(definition, catalog, options, fingerprint);
+                if (definition.AdministrationModel is not null)
+                {
+                    var administrationCatalog = await catalogs.GetAsync(route, definition.AdministrationModelPin, cancellationToken)
+                        .ConfigureAwait(false);
+                    ValidateAdministrationCatalog(definition, administrationCatalog, options, fingerprint);
+                }
                 snapshots.Add(route);
             }
 
@@ -93,7 +99,8 @@ namespace IdentityAccess.Api.Security
             var administration = configuration.Routes.Select(definition =>
             {
                 var guard = new ServicePrincipalAdministrationGuard(humanContext, scopeAuthorization, pinnedResolver,
-                    catalogs, definition.RouteAuthorization ?? options, definition.Model, definition.ManifestSha256, clock);
+                    catalogs, definition.RouteAuthorization ?? options, definition.AdministrationModelPin,
+                    definition.AdministrationFingerprint, clock);
                 return new ServiceIdentityAdministration(definition.Request,
                     new ServicePrincipalAdministrationOperations(guard, principals),
                     new ServiceClientAdministrationOperations(guard, inventory, principals, clients, publicKeys),
@@ -103,6 +110,20 @@ namespace IdentityAccess.Api.Security
 
             cancellationToken.ThrowIfCancellationRequested();
             Volatile.Write(ref runtime, new ServiceIdentityHostRuntime(tokenService, gate, administration));
+        }
+
+        internal static void ValidateAdministrationCatalog(ServiceIdentityRouteDefinition definition,
+            RegisteredApplicationSecurityModel? catalog, AdministrationAuthorizationOptions options,
+            ApplicationSecurityManifestFingerprint fingerprint)
+        {
+            if (definition.AdministrationModel is null || definition.AdministrationManifestSha256 is null ||
+                definition.AdministrationModelPin.IdentityScopeId != definition.Model.IdentityScopeId ||
+                definition.AdministrationModelPin.Application != definition.Model.Application ||
+                definition.AdministrationModelPin.Version == definition.Model.Version)
+                throw new InvalidOperationException("A separate service administration model must pin a distinct version on the same logical route.");
+
+            ValidateCatalog(new ServiceIdentityRouteDefinition(definition.AdministrationModelPin,
+                definition.AdministrationFingerprint, [], definition.RouteAuthorization), catalog, options, fingerprint);
         }
 
         internal static void ValidateCatalog(ServiceIdentityRouteDefinition definition,
@@ -125,10 +146,14 @@ namespace IdentityAccess.Api.Security
                 ServicePrincipalAdministrationGuard.TokenFeature
             };
             var declared = catalog.Capabilities.Where(c => c.Model == definition.Model).Select(c => c.Key).ToHashSet();
-            foreach (var feature in features)
-                foreach (var action in new[] { IdentityAccessAdministrationCapabilities.Read, IdentityAccessAdministrationCapabilities.Write })
-                    if (!declared.Contains(new CapabilityKey(IdentityAccessAdministrationCapabilities.Resource, feature, action)))
-                        throw new InvalidOperationException("Service identity administration capability is missing from the pinned model.");
+            // A separately pinned administration catalog is checked independently before
+            // runtime publication. Existing business models need not be reversioned merely
+            // to introduce service-directory administration declarations.
+            if (definition.AdministrationModel is null)
+                foreach (var feature in features)
+                    foreach (var action in new[] { IdentityAccessAdministrationCapabilities.Read, IdentityAccessAdministrationCapabilities.Write })
+                        if (!declared.Contains(new CapabilityKey(IdentityAccessAdministrationCapabilities.Resource, feature, action)))
+                            throw new InvalidOperationException("Service identity administration capability is missing from the pinned model.");
 
             foreach (var operation in definition.Operations)
                 if (operation.Model != definition.Model || operation.ManifestSha256 != definition.ManifestSha256 ||
