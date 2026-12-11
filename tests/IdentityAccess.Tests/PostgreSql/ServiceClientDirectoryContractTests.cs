@@ -122,10 +122,10 @@ namespace IdentityAccess.Tests.PostgreSql
         }
 
         [Fact]
-        public void StagedClientSchemaIsOutsideOrdinaryDiscoveryAndUsesExactForeignKeysAndIdentifierOnlyAudit()
+        public void PromotedClientSchemaUsesExactForeignKeysAndIdentifierOnlyAudit()
         {
             var ordinary = PostgreSqlSchemaMigrator.LoadMigrations();
-            Assert.Equal(Enumerable.Range(1, 28).ToArray(), ordinary.Select(migration => migration.Version).ToArray());
+            Assert.Equal(Enumerable.Range(1, 35).ToArray(), ordinary.Select(migration => migration.Version).ToArray());
             var prior = PostgreSqlSchemaMigrator.LoadStagedServiceIdentityMigration();
             var staged = PostgreSqlSchemaMigrator.LoadStagedServiceClientMigration();
             Assert.Equal(29, prior.Version);
