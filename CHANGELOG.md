@@ -1,3 +1,8 @@
+# Scoped operation mandate — test compilation hotfix (unreleased)
+
+- Operator build confirmed IdentityAccess.Api and its dependencies compile. Focused test compilation failed with CS0103 because the new mandate tests omitted the existing IdentityAccess.Application.Security namespace for ServiceAuthorizationAuditDecision. Added the missing import only; no runtime behavior changed.
+- Target tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj rather than the solution for the mandate filter to avoid the unrelated OrganizationDirectory no-matching-tests warning. Test execution remains pending after the fix.
+
 # Service Identity — scoped operation mandate checks (unreleased)
 
 **Date:** 2026-12-11
