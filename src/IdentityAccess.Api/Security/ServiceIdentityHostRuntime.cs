@@ -12,13 +12,17 @@ namespace IdentityAccess.Api.Security
         private readonly IReadOnlyDictionary<DatabaseRouteRequest, ServiceIdentityAdministration> administration;
         internal ServiceAccessTokenService Authentication { get; }
         internal ServiceOperationAuthorizationGate Authorization { get; }
+        internal IReadOnlyDictionary<Guid, ServiceOperationMandate> Mandates { get; }
 
         internal ServiceIdentityHostRuntime(ServiceAccessTokenService authentication,
-            ServiceOperationAuthorizationGate authorization, IEnumerable<ServiceIdentityAdministration> administration)
+            ServiceOperationAuthorizationGate authorization, IEnumerable<ServiceIdentityAdministration> administration,
+            IEnumerable<ServiceOperationMandate>? mandates = null)
         {
             Authentication = authentication ?? throw new ArgumentNullException(nameof(authentication));
             Authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
             this.administration = administration.ToDictionary(item => item.Request);
+            Mandates = new System.Collections.ObjectModel.ReadOnlyDictionary<Guid, ServiceOperationMandate>(
+                (mandates ?? []).ToDictionary(item => item.MandateId));
         }
 
         internal ServiceIdentityAdministration? FindAdministration(DatabaseRouteRequest request) =>
