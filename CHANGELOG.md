@@ -1,3 +1,11 @@
+# Service Identity — shared administration drawer (unreleased)
+
+**Date:** 2026-12-11
+
+- Refactored the shared service administration page into contextual sections, with a reusable modal right drawer for data entry and exact lifecycle confirmation.
+- Optional authorized first-page data, independent loading/empty state, selection reset across principals, and explicit committed-but-refresh-failed feedback. No inline forms in the initial workspace.
+- Existing SDK action signatures and authority checks retained; no API, database, inventory or grant mutations. Typecheck and browser acceptance pending on the actual consumer.
+
 # Service Identity ΓÇö final integrated delivery accepted (unreleased)
 
 **Date:** 2026-12-11
