@@ -91,8 +91,10 @@ export function ResourceScopeForm({
       {resourceScope ? <input type="hidden" name="resourceScopeId" value={resourceScope.resourceScopeId} /> : null}
 
       <ResourceScopeTypeFields
-        initialModelVersion={resourceScope?.modelVersion}
-        initialScopeType={resourceScope?.scopeType}
+        {...(resourceScope === null ? {} : {
+          initialModelVersion: resourceScope.modelVersion,
+          initialScopeType: resourceScope.scopeType,
+        })}
         disabled={!canReadScopeTypes}
       />
 
@@ -111,7 +113,7 @@ export function ResourceScopeForm({
           label="Parent resource scope"
           name="parentResourceScopeId"
           kind="resource-scope"
-          tenantId={selectedTenantId || undefined}
+          {...(selectedTenantId ? { tenantId: selectedTenantId } : {})}
           defaultValue={resourceScope?.parentResourceScopeId ?? ""}
           disabled={!selectedTenantId}
           excludeIds={resourceScope ? [resourceScope.resourceScopeId] : []}
