@@ -624,3 +624,25 @@
   .gi-drawer-header, .gi-drawer-body, .gi-drawer-footer { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .gi-drawer[open] { animation: none; } }
+
+
+/* Compact, read-only Service Identity onboarding guide. */
+.gi-service-help { display: grid; gap: 16px; min-width: 0; font-size: .9rem; line-height: 1.55; }
+.gi-service-help p, .gi-service-help h3 { margin: 0; }
+.gi-service-help-icon { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid currentColor; border-radius: 50%; font-size: .75rem; line-height: 1; }
+.gi-service-help-intro { display: grid; gap: 12px; color: var(--gi-muted); }
+.gi-service-help-flow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.gi-service-help-flow > span:not([aria-hidden]) { padding: 6px 9px; border: 1px solid var(--gi-border); border-radius: var(--gi-radius-sm); background: var(--gi-surface-muted); color: var(--gi-text); font-size: .78rem; font-weight: 600; }
+.gi-service-help-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gi-service-help-steps > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 12px; border: 1px solid var(--gi-border); border-radius: var(--gi-radius-md); }
+.gi-service-help-steps > li[data-current="true"] { border-color: var(--gi-focus); background: var(--gi-surface-muted); }
+.gi-service-help-number { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--gi-border); border-radius: 50%; font-weight: 650; font-size: .8rem; }
+.gi-service-help-step { display: grid; gap: 5px; min-width: 0; }
+.gi-service-help-step h3 { font-size: .95rem; color: var(--gi-text); }
+.gi-service-help-step p { color: var(--gi-text); }
+.gi-service-help-step .gi-service-help-result { color: var(--gi-muted); font-size: .83rem; }
+.gi-service-help-current { color: var(--gi-muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; }
+.gi-service-help-details { border: 1px solid var(--gi-border); border-radius: var(--gi-radius-md); padding: 12px; }
+.gi-service-help-details summary { cursor: pointer; font-weight: 600; color: var(--gi-text); }
+.gi-service-help-details p { margin-top: 10px; color: var(--gi-muted); }
+.gi-service-help-details pre { margin: 10px 0 0; padding: 12px; background: var(--gi-surface-muted); border: 1px solid var(--gi-border); border-radius: var(--gi-radius-sm); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .78rem; }
