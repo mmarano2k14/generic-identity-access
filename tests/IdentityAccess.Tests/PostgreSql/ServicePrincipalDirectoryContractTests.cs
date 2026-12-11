@@ -81,11 +81,11 @@ namespace IdentityAccess.Tests.PostgreSql
         }
 
         [Fact]
-        public void StagedSchemaIsOutsideOrdinaryMigrationsAndRetainsIdentityAndMutationLedgerContracts()
+        public void PromotedSchemaIsInCanonicalMigrationsAndRetainsIdentityAndMutationLedgerContracts()
         {
             var ordinary = PostgreSqlSchemaMigrator.LoadMigrations();
-            Assert.DoesNotContain(ordinary, migration => migration.Version == 29 ||
-                migration.Name.Contains("service_principals", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(ordinary, migration => migration.Version == 29 &&
+                migration.Name == "0029_service_principals.sql");
 
             var staged = PostgreSqlSchemaMigrator.LoadStagedServiceIdentityMigration();
             Assert.Equal(29, staged.Version);
@@ -112,12 +112,13 @@ namespace IdentityAccess.Tests.PostgreSql
         }
 
         [Fact]
-        public void OrdinaryMigrationHistoryRemainsAtBaselineAndPromotionIsAppendOnly()
+        public void OrdinaryMigrationHistoryIsCompleteAndPromotionIsAppendOnly()
         {
             var ordinary = PostgreSqlSchemaMigrator.LoadMigrations();
-            Assert.Equal(Enumerable.Range(1, 28).ToArray(), ordinary.Select(migration => migration.Version).ToArray());
+            Assert.Equal(Enumerable.Range(1, 35).ToArray(), ordinary.Select(migration => migration.Version).ToArray());
             var staged = PostgreSqlSchemaMigrator.LoadStagedServiceIdentityMigration();
-            Assert.Equal(ordinary.Max(migration => migration.Version) + 1, staged.Version);
+            Assert.Equal(ordinary.Single(migration => migration.Version == 28).Version + 1, staged.Version);
+            Assert.Equal(ordinary.Single(migration => migration.Version == 29), staged);
             Assert.Equal(64, staged.Checksum.Length);
         }
 
