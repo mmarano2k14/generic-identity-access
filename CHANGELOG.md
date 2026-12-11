@@ -1,3 +1,12 @@
+# Service Identity — scoped operation mandate checks (unreleased)
+
+**Date:** 2026-12-11
+
+- Added opt-in, deployment-owned `OperationMandates` to the prepared Service Identity configuration. Each mandate binds a reserved client, principal, identity scope, application, pinned resource operation, exact tenant, ResourceScope, type, external resource identifier, version and UTC validity (maximum 24 hours).
+- Reused the existing service operation gate, live assignment evaluation, Multiplexed RBAC and mandatory audit; added resource version rechecks on the same resolved route and mandate validity checks before returning point-in-time evidence.
+- Added a headless HTTPS POST check by configured mandate ID/version only. No caller-supplied operation or target, no browser/human-session credentials and no execution lease. No endpoint is mapped without a prepared mandate. Mandate configuration changes require a controlled restart; existing token and assignment revocation remain live.
+- 37 focused cases authored. Source readback verified; .NET build, full test execution and live consumer qualification remain pending. No schema, SDK, credential or existing grant change.
+
 # Service Identity — contextual help drawer (unreleased)
 
 **Date:** 2026-12-11
