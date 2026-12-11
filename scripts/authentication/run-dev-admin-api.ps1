@@ -149,56 +149,7 @@ if (-not [string]::IsNullOrWhiteSpace($ServiceIdentityConfigurationFile)) {
         }
         if ($Value -is [pscustomobject]) {
             foreach ($property in $Value.PSObject.Properties) {
-                if ($property.Name -notmatch '^[A-Za-z][A-Za-z0-9]*
-foreach ($entry in $values.GetEnumerator()) {
-    $previous[$entry.Key] = `
-        [Environment]::GetEnvironmentVariable(
-            $entry.Key,
-            'Process'
-        )
-
-    [Environment]::SetEnvironmentVariable(
-        $entry.Key,
-        $entry.Value,
-        'Process'
-    )
-}
-
-try {
-    Write-Host 'Starting Generic Identity Access API for the local administration host...'
-    Write-Host 'API:     http://127.0.0.1:5080'
-    Write-Host 'Swagger: http://127.0.0.1:5080/swagger'
-    Write-Host ''
-    Write-Host 'Registered local clients:'
-    Write-Host '  admin-web     -> admin-web'
-    Write-Host '  consumer-web  -> consumer-app'
-    Write-Host '  runtime-web   -> runtime-admin'
-    Write-Host ''
-    Write-Host 'Runtime callback:'
-    Write-Host '  http://127.0.0.1:3100/auth/callback'
-    Write-Host ''
-
-    if (-not [string]::IsNullOrWhiteSpace($ServiceIdentityConfigurationFile)) {
-        Write-Host 'Service Identity HTTPS: https://localhost:7080'
-        & dotnet run --project $apiProject --launch-profile http -- --urls 'http://127.0.0.1:5080;https://localhost:7080'
-    }
-    else {
-        & dotnet run --project $apiProject --launch-profile http
-    }
-
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Development administration API exited with a non-zero status.'
-    }
-}
-finally {
-    foreach ($entry in $previous.GetEnumerator()) {
-        [Environment]::SetEnvironmentVariable(
-            $entry.Key,
-            $entry.Value,
-            'Process'
-        )
-    }
-}) {
+                if ($property.Name -notmatch '^[A-Za-z][A-Za-z0-9]*$') {
                     throw 'Invalid service configuration field name.'
                 }
                 Add-ServiceConfigurationValue ($Key + '__' + $property.Name) $property.Value
@@ -257,9 +208,15 @@ try {
     Write-Host '  http://127.0.0.1:3100/auth/callback'
     Write-Host ''
 
-    & dotnet run `
-        --project $apiProject `
-        --launch-profile http
+    if (-not [string]::IsNullOrWhiteSpace($ServiceIdentityConfigurationFile)) {
+        Write-Host 'Service Identity HTTPS: https://localhost:7080'
+        & dotnet run --project $apiProject --launch-profile http -- --urls 'http://127.0.0.1:5080;https://localhost:7080'
+    }
+    else {
+        & dotnet run `
+            --project $apiProject `
+            --launch-profile http
+    }
 
     if ($LASTEXITCODE -ne 0) {
         throw 'Development administration API exited with a non-zero status.'
