@@ -107,7 +107,7 @@ namespace IdentityAccess.Tests.PostgreSql
         [Fact]
         public void Migration_is_staged_and_uses_exact_token_actor_without_secret_columns()
         {
-            Assert.Equal(Enumerable.Range(1, 28).ToArray(),
+            Assert.Equal(Enumerable.Range(1, 35).ToArray(),
                 PostgreSqlSchemaMigrator.LoadMigrations().Select(m => m.Version).ToArray());
             var migration = PostgreSqlSchemaMigrator.LoadStagedServiceAuditMigration();
             Assert.Equal(34, migration.Version);
