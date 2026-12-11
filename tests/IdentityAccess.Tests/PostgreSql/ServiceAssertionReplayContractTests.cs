@@ -90,7 +90,7 @@ namespace IdentityAccess.Tests.PostgreSql
         [Fact]
         public void Staged_schema_retains_client_wide_receipts_without_credentials()
         {
-            Assert.Equal(Enumerable.Range(1, 28).ToArray(),
+            Assert.Equal(Enumerable.Range(1, 35).ToArray(),
                 PostgreSqlSchemaMigrator.LoadMigrations().Select(m => m.Version).ToArray());
             Assert.Equal(30, PostgreSqlSchemaMigrator.LoadStagedServiceClientMigration().Version);
             var migration = PostgreSqlSchemaMigrator.LoadStagedServiceReplayMigration();
