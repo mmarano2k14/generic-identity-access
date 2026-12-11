@@ -3,8 +3,6 @@ using IdentityAccess.Application.Storage;
 using IdentityAccess.Infrastructure.PostgreSql;
 using Microsoft.AspNetCore.Diagnostics;
 using OrganizationDirectory.Application.Storage;
-using OrganisationProfile.Application.Registry;
-using OrganisationProfile.Application.Storage;
 
 namespace IdentityAccess.Api.Http
 {
@@ -78,104 +76,7 @@ namespace IdentityAccess.Api.Http
                         StatusCodes.Status404NotFound,
                         "Tenant not found",
                         "The requested Identity Access tenant does not exist."),
-
-                OrganisationProfileConcurrencyException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "OrganisationProfile concurrency conflict",
-                        "The OrganisationProfile was modified by another operation."),
-
-                OrganisationProfileAlreadyExistsException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "OrganisationProfile already exists",
-                        "The Organization already has an OrganisationProfile."),
-
-                OrganisationProfileIdentityConflictException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "OrganisationProfile identity conflict",
-                        "The OrganisationProfile identity conflicts with durable state."),
-
-                OrganisationProfileOrganizationNotFoundException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status404NotFound,
-                        "Organization not found",
-                        "The referenced Organization does not exist."),
-
-                OrganisationProfileOrganizationInactiveException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "Organization disabled",
-                        "The referenced Organization is disabled."),
-
-                OrganisationProfileInactiveException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "OrganisationProfile disabled",
-                        "The requested profile mutation requires an active OrganisationProfile."),
-
-                OrganisationProfileTemplateAlreadyExistsException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "OrganisationProfile template conflict",
-                        "The template key already exists."),
-
-                OrganisationProfileTemplateNotFoundException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status404NotFound,
-                        "OrganisationProfile template not found",
-                        "The requested template does not exist."),
-
-                OrganisationProfileTemplateInactiveException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "OrganisationProfile template disabled",
-                        "The requested operation requires an active template definition."),
-
-                OrganisationProfileTemplateConcurrencyException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "OrganisationProfile template concurrency conflict",
-                        "The template definition was modified by another operation."),
-
-                OrganisationProfileTemplateVersionAlreadyExistsException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "OrganisationProfile template version conflict",
-                        "The requested template version already exists."),
-
-                OrganisationProfileTemplateVersionNotFoundException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status404NotFound,
-                        "OrganisationProfile template version not found",
-                        "The requested template version does not exist."),
-
-                OrganisationProfileTemplateVersionConcurrencyException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "OrganisationProfile template version concurrency conflict",
-                        "The template version was modified by another operation."),
-
-                OrganisationProfileTemplateVersionImmutableException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "OrganisationProfile template version immutable",
-                        "Published or retired template content cannot be changed."),
-
-                OrganisationProfileTemplateVersionNotPublishedException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "OrganisationProfile template version unavailable",
-                        "New profile composition requires a Published template version."),
-
-                DomainRegistryVersionUnavailableException =>
-                    ApiProblems.Details(
-                        StatusCodes.Status409Conflict,
-                        "Domain version unavailable",
-                        "One or more exact domain versions are unavailable for the requested operation."),
-
-                DatabaseRouteException =>
+DatabaseRouteException =>
                     ApiProblems.Details(
                         StatusCodes.Status503ServiceUnavailable,
                         "Database routing unavailable",

@@ -18,7 +18,7 @@ namespace IdentityAccess.Tests.Architecture
             var rootElement = document.RootElement;
 
             Assert.Equal(
-                4,
+                5,
                 rootElement.GetProperty("modelVersion").GetInt32());
 
             var identityResource = rootElement
@@ -38,6 +38,11 @@ namespace IdentityAccess.Tests.Architecture
             AssertReadWrite(features, "organization");
             AssertReadWrite(features, "organization-membership");
             AssertReadWrite(features, "organization-scope-link");
+
+            Assert.DoesNotContain("organisation-profile", features.Keys);
+            Assert.DoesNotContain("organisation-profile-template", features.Keys);
+            Assert.DoesNotContain("organisation-profile-domain-override", features.Keys);
+            Assert.DoesNotContain("organisation-profile-effective-version", features.Keys);
         }
 
         private static void AssertReadWrite(

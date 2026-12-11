@@ -10,11 +10,12 @@ No database migration is introduced in this delivery.
 
 ## Current repository inventory
 
-The baseline contains three established server-side areas under `src/`:
+The current repository contains two active server-side areas under `src/`:
 
 - Identity Access and authentication/authorization infrastructure;
-- Generic Organization Directory;
-- OrganisationProfile.
+- Generic Organization Directory.
+
+The former OrganisationProfile subsystem was physically retired after the business-profile ownership boundary was moved out of Generic Identity.
 
 The current solution contains the following production projects:
 
@@ -38,12 +39,9 @@ OrganizationDirectory.Contracts
 OrganizationDirectory.Domain
 OrganizationDirectory.Infrastructure.PostgreSql
 
-OrganisationProfile.Application
-OrganisationProfile.Domain
-OrganisationProfile.Infrastructure.PostgreSql
 ```
 
-The baseline also contains dedicated test/probe projects for Identity Access, Organization Directory and OrganisationProfile.
+The current repository contains dedicated test projects for Identity Access and Organization Directory.
 
 ## Existing TypeScript client
 
@@ -113,16 +111,12 @@ The shared Identity extraction must not absorb or casually relocate the followin
 
 ```text
 src/OrganizationDirectory.*
-src/OrganisationProfile.*
 tests/OrganizationDirectory.*
-tests/OrganisationProfile.*
 scripts/organization-directory/
-scripts/organisation-profile/
 docs/organization-directory/
-docs/organisation-profile/
 ```
 
-They remain independently owned boundaries while the shared Identity packages are introduced.
+Organization Directory remains an independently owned generic boundary while the shared Identity packages are maintained.
 
 ## Target public package structure
 

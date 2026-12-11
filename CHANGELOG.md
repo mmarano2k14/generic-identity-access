@@ -1,4 +1,4 @@
-# Service Identity — final integrated delivery accepted (unreleased)
+# Service Identity ΓÇö final integrated delivery accepted (unreleased)
 
 **Date:** 2026-12-11
 
@@ -6,7 +6,7 @@
 - Accepted source commit: `8833895805182a98c1663bc4513f0b4334887b1d`. The frozen Service Identity development and qualification scope is closed, with no new milestones. Final artifacts were not independently inspected by the author.
 - Documentation-only closure. Main, historical migrations, code, package publication and operational deployment remain unchanged. [Final acceptance](docs/service-identity/SERVICE_IDENTITY_FINAL_DELIVERY.md).
 
-# Service Identity — final integrated delivery candidate (unreleased)
+# Service Identity ΓÇö final integrated delivery candidate (unreleased)
 
 **Date:** 2026-12-11
 
@@ -16,17 +16,17 @@
 - Consolidated HTTP/native regression, SDK tests, shared package typechecks and isolated local package artifact checks into one `SI-FINAL - ALL GREEN` qualification. Final execution NOT_RUN.
 - No historical migration, human OIDC, external RBAC, production activation, public package publication or main merge. [Frozen delivery](docs/service-identity/SERVICE_IDENTITY_FINAL_DELIVERY.md).
 
-# Service Identity — SI-05b1 (development candidate, unreleased)
+# Service Identity ΓÇö SI-05b1 (development candidate, unreleased)
 
 **Date:** 2026-12-11
 
 - Recorded operator-reported SI-05a2 ALL GREEN after analyzer-only HF1 bdfea86; final TRX not separately supplied.
-- Added explicit disabled-by-default Development/Testing host preparation, immutable inventory/model/engine pins, strict configuration and read-only exact 0001–0035 migration metadata verification.
+- Added explicit disabled-by-default Development/Testing host preparation, immutable inventory/model/engine pins, strict configuration and read-only exact 0001ΓÇô0035 migration metadata verification.
 - Composed the existing token service, service operation gate, audit and route-specific governed administration only after successful preflight. Reject unprepared or changed route snapshots.
 - Added 46 focused cases and extended native composition qualification. New execution NOT_RUN.
 - No new migration, automatic upgrade, public service endpoint, human OIDC change, SDK publication or main merge. [Trusted host preparation](docs/service-identity/TRUSTED_SERVICE_IDENTITY_HOST_PREPARATION.md).
 
-# Service Identity — SI-05a2 (development candidate, unreleased)
+# Service Identity ΓÇö SI-05a2 (development candidate, unreleased)
 
 **Date:** 2026-12-11
 
@@ -36,7 +36,7 @@
 - Added 29 focused administration cases, 23 storage/metadata contract cases and extended native qualification with rollback, concurrency and real RBAC. New execution NOT_RUN.
 - No historical migration, production endpoint/DI, human OIDC, SDK or main change. [Governed token revocation](docs/service-identity/GOVERNED_SERVICE_TOKEN_REVOCATION.md).
 
-# Service Identity — SI-05a1 (development candidate, unreleased)
+# Service Identity ΓÇö SI-05a1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -46,7 +46,7 @@
 - Added 33 focused administration cases and seven listing store cases; extended the native scenario with real RBAC, human context fixture, grant revocation and exact mutation audit. New execution NOT_RUN.
 - No migration, existing human OIDC, production endpoint/DI, SDK or main change. [Governed assignment administration](docs/service-identity/GOVERNED_SERVICE_POLICY_ASSIGNMENT_ADMINISTRATION.md).
 
-# Service Identity — SI-04c2b (development qualification candidate, unreleased)
+# Service Identity ΓÇö SI-04c2b (development qualification candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -56,7 +56,7 @@
 - Verified source-level limitation: migration 0023 requires concrete managed-policy statements; native test asserts the foreign-key refusal. Durable wildcard support remains a separate decision. Actual external/native/regression execution NOT_RUN.
 - No production code, historical SQL, new migration, human OIDC/audit, SDK, production endpoint/DI or main change. [Real RBAC qualification](docs/service-identity/REAL_MULTIPLEXED_RBAC_QUALIFICATION.md).
 
-# Service Identity — SI-04c2a (development candidate, unreleased)
+# Service Identity ΓÇö SI-04c2a (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -66,7 +66,7 @@
 - Added 19 audit contract cases, 13 operation gate cases and extended native scratch qualification. New execution NOT_RUN. The native RBAC fixture does not establish actual external binary qualification.
 - No historical SQL, human OIDC/audit, external engine, public endpoint, production DI, SDK or main change. [Service authorization audit](docs/service-identity/SERVICE_AUTHORIZATION_AUDIT.md).
 
-# Service Identity — SI-04c1 (development candidate, unreleased)
+# Service Identity ΓÇö SI-04c1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -76,7 +76,7 @@
 - Added 36 focused cases and native signed-bearer/persistent-grant qualification with controlled revocation during evaluation. New execution NOT_RUN. Actual external RBAC and typed service audit remain SI-04c2.
 - No migration, human OIDC, external RBAC engine, production endpoint/DI, SDK or main change. [Authenticated service authorization](docs/service-identity/AUTHENTICATED_SERVICE_AUTHORIZATION.md).
 
-# Service Identity — SI-04b (development candidate, unreleased)
+# Service Identity ΓÇö SI-04b (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -86,7 +86,7 @@
 - Added 22 focused contract cases and extended native scratch qualification; new build/native/regression execution NOT_RUN. Trusted bearer-to-operation authorization and governed administration remain open.
 - No historical migration, human OIDC/RBAC engine, endpoint, production DI, SDK or main change. [Persistent service policy assignments](docs/service-identity/PERSISTENT_SERVICE_POLICY_ASSIGNMENTS.md).
 
-# Service Identity — SI-04a (development candidate, unreleased)
+# Service Identity ΓÇö SI-04a (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -96,7 +96,7 @@
 - Added 51 focused ordinary cases and a fresh-TRX qualification runner; new execution NOT_RUN. Persistence and authenticated service-eligible operation integration remain separate gates.
 - No migration, public endpoint, production DI, human OIDC, SDK or main change. [Service authorization foundation](docs/service-identity/SERVICE_AUTHORIZATION_FOUNDATION.md).
 
-# Service Identity — SI-03d2b (development candidate, unreleased)
+# Service Identity ΓÇö SI-03d2b (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -105,7 +105,7 @@
 - Added 43 focused composition cases and extended native scratch qualification with signed concurrent issuance, durable readback, audience and placement isolation, revocation, lifecycle invalidation, simulated response loss and cancellation after commit. New build/native/regression execution NOT_RUN.
 - No migration SQL, human OIDC, public endpoint, production DI, SDK or main change. SI-04 service RBAC and operational activation remain open. [Trusted token composition](docs/service-identity/TRUSTED_SERVICE_TOKEN_AUTHENTICATION.md).
 
-# Service Identity — SI-03d2a (development candidate, unreleased)
+# Service Identity ΓÇö SI-03d2a (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -114,7 +114,7 @@
 - Added 21 focused contract cases and extended scratch PostgreSQL qualification with signed admissions, concurrent issuance, expiry, revocation and lifecycle invalidation. Build/native/regression NOT_RUN.
 - Existing migration SQL, human OIDC, endpoint, SDK, production DI and main unchanged. SI-03d2b trusted issuance/validation composition remains open. [Persistent token authority](docs/service-identity/PERSISTENT_SERVICE_ACCESS_TOKENS.md).
 
-# Service Identity — SI-03d1 (development candidate, unreleased)
+# Service Identity ΓÇö SI-03d1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -124,7 +124,7 @@
 - Added 51 focused ordinary cases and a TRX-gated local runner; new build and regression execution NOT_RUN. SI-03d2 must add atomic durable issuance, receipt binding, revocation and full online validation.
 - No migration, human OIDC, public endpoint, production DI, SDK or main change. [Service access-token profile](docs/service-identity/SERVICE_ACCESS_TOKEN_PROFILE.md).
 
-# Service Identity — SI-03c3 (development candidate, unreleased)
+# Service Identity ΓÇö SI-03c3 (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -133,7 +133,7 @@
 - Preserved signed not-before through PostgreSQL time checks, without changing existing migration SQL. Added 32 composition and four replay contract cases, plus native signed concurrency, suspension-before-consumption and simulated committed response loss.
 - New build/native/regression execution NOT_RUN. No operational migration, human OIDC change, endpoint, token issuance, production DI, SDK release or main change. [Trusted authentication](docs/service-identity/TRUSTED_SERVICE_AUTHENTICATION.md).
 
-# Service Identity — SI-03c2 (development candidate, unreleased)
+# Service Identity ΓÇö SI-03c2 (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -142,7 +142,7 @@
 - Added explicitly staged 0031 with retained identifier-only receipts, 15 ordinary cases and an extended scratch native scenario with twelve concurrent reservations. Build/native/regression NOT_RUN. Trusted proof composition, failure injection and operational retention remain open.
 - No operational migration, existing SQL changes, human OIDC changes, endpoint, token issuance, production DI, SDK release or main change. [Replay protection](docs/service-identity/ATOMIC_REPLAY_PROTECTION.md).
 
-# Service Identity — SI-03c1 (development candidate, unreleased)
+# Service Identity ΓÇö SI-03c1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -151,16 +151,16 @@
 - Added 35 ordinary cases and a dedicated qualification runner. New build and tests NOT_RUN. Durable current-state/replay admission remains open.
 - No operational migration, human OIDC changes, endpoint, production DI, SDK release or main-branch change. [Assertion proof](docs/service-identity/CRYPTOGRAPHIC_ASSERTION_PROOF.md).
 
-# Service Identity — SI-03b2b2 (development candidate, unreleased)
+# Service Identity ΓÇö SI-03b2b2 (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
 - Recorded operator-reported SI-03b2b1 ALL GREEN; detailed TRX/counts not separately supplied.
 - Added immutable issuer-wide inventory snapshot validation, sequential revision/predecessor hash, retained reservations, canonical SHA-256 and independently trusted activation pins. Eighteen new ordinary cases; distributed publication and runtime activation remain separate gates.
 - Staged exact previously qualified SQL as 0030; added explicit migration path, native historical metadata/principal preservation, reentry and earlier-version-set refusal. Extended the governed native fixture to verify retirement retention across pinned inventory revisions.
-- New build/native/regression qualification pending. Ordinary migration discovery stays 0001–0028, no operational migration, endpoint, token issuance, SDK or main-branch change. [Inventory and migration](docs/service-identity/CLIENT_INVENTORY_AND_MIGRATION.md).
+- New build/native/regression qualification pending. Ordinary migration discovery stays 0001ΓÇô0028, no operational migration, endpoint, token issuance, SDK or main-branch change. [Inventory and migration](docs/service-identity/CLIENT_INVENTORY_AND_MIGRATION.md).
 
-# Service Identity — SI-03b2b1 (development candidate, unreleased)
+# Service Identity ΓÇö SI-03b2b1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -169,7 +169,7 @@
 - Added 18 ordinary cases and native governed provisioning/rotation/authority removal and eight-event audit readback; extended existing native parent-state refusal tests. New compilation and qualification pending.
 - Candidate SQL unchanged; coordinated issuer inventory and staged migration promotion remain open. No live authentication, endpoint, production DI, shared migration or SDK release. [Governed provisioning](docs/service-identity/GOVERNED_CLIENT_PROVISIONING.md).
 
-# Service Identity — SI-03b2a (development candidate, unreleased)
+# Service Identity ΓÇö SI-03b2a (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -178,7 +178,7 @@
 - Added non-embedded SQL review candidate requiring staged 0029, ten ordinary cases and a combined native scratch scenario. New build/native/regression qualification pending.
 - Governed provisioning, global inventory consistency and staged migration promotion remain open. No authentication, token issuance, production DI, operational migration or SDK changes. [Persistent client directory](docs/service-identity/PERSISTENT_CLIENT_DIRECTORY.md).
 
-# Service Identity — SI-03b1 (development candidate, unreleased)
+# Service Identity ΓÇö SI-03b1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -187,7 +187,7 @@
 - Added canonical RSA public-key validation with platform cryptography, SHA-256 pinning and defensive copies; explicit client lifecycle and terminal key revocation rules.
 - Added 46 cases; build/tests pending. Persistent directory/provisioning, governed key mutations, cryptographic assertion authentication and tokens remain open. No operational schema change, endpoint, grant or SDK release. [Placement and key contract](docs/service-identity/CONFIDENTIAL_CLIENT_PLACEMENT_AND_KEYS.md).
 
-# Service Identity — SI-03a (development candidate, unreleased)
+# Service Identity ΓÇö SI-03a (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -196,7 +196,7 @@
 - Documented the planned standard asymmetric OAuth client-credentials profile, including the updated issuer-only assertion audience requirement in RFC 10070. No cryptography, live service authentication, credential storage, grants, endpoints, operational migration or SDK changes.
 - See [non-interactive authentication](docs/service-identity/NON_INTERACTIVE_AUTHENTICATION.md).
 
-# Service Identity — SI-02 final staged migration (development candidate, unreleased)
+# Service Identity ΓÇö SI-02 final staged migration (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -205,7 +205,7 @@
 - Native upgrade scenario verifies historical metadata, exact checksum, repeat application, existing human record, empty new directory and fail-closed refusal by the ordinary migration set. All prior native checks retained. Build/native/regression pending.
 - No operational migration, production DI, SDK version, authentication or grant changes; coordinated deployment remains separate. [Migration promotion and compatibility](docs/service-identity/MIGRATION_PROMOTION_AND_COMPATIBILITY.md).
 
-# Service Identity — SI-02c2b (native qualification candidate, unreleased)
+# Service Identity ΓÇö SI-02c2b (native qualification candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -214,7 +214,7 @@
 - Authentication and external RBAC are explicit qualification-only doubles; no native execution claimed at publication. Full native TRX and ordinary regression required; final script label SI-02c2b - ALL GREEN.
 - No production code, grant, embedded migration, SDK or active database changes. Migration promotion/compatibility review remains open. [Contract](docs/service-identity/GOVERNED_SERVICE_ADMINISTRATION.md).
 
-# Service Identity — SI-02c2a (development candidate, unreleased)
+# Service Identity ΓÇö SI-02c2a (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -223,7 +223,7 @@
 - Added internal Get/List/Register/Transition composition with fresh admission, actor audit projection and missing-activity mutation refusal. Eight new behavior cases; build/tests pending. No new permission, production DI, endpoints, schema application or SDK release.
 - Native composed administration, migration promotion and shared-schema compatibility review remain open. [Governed service administration](docs/service-identity/GOVERNED_SERVICE_ADMINISTRATION.md).
 
-# Service Identity — SI-02c1 (development candidate, unreleased)
+# Service Identity ΓÇö SI-02c1 (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -232,13 +232,13 @@
 - Added 19 behavior cases with explicit test doubles. Build and tests NOT_RUN. No new grants, production registration, endpoints, operational migration, authentication or SDK changes.
 - Directory mutation composition, routing consistency and migration promotion remain open. See [governed service administration](docs/service-identity/GOVERNED_SERVICE_ADMINISTRATION.md).
 
-# Service Identity — SI-02b-HF1 (development candidate, unreleased)
+# Service Identity ΓÇö SI-02b-HF1 (development candidate, unreleased)
 
 - Recorded operator native qualification reaching its passed-TRX gate and ordinary regression results: 683/685, two source-layout failures, no skips.
 - Extracted ServicePrincipalQualificationConnectionFactory into its own file; preserved both architecture checks, conditional native compilation, database selection guards and test assertions.
 - Corrected-revision verification pending; no changes to production code, schema, permissions, SDK or main.
 
-# Service Identity — SI-02b (native qualification candidate, unreleased)
+# Service Identity ΓÇö SI-02b (native qualification candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -247,7 +247,7 @@
 - Added a guarded local qualification runner requiring a fresh passed TRX, with temporary credential environment and an ordinary-build/full-regression rerun. Scratch database retained for evidence review.
 - Native build and database execution are pending. No schema promotion, operational database mutation, production DI, authentication, RBAC or SDK changes. See [persistent service directory](docs/service-identity/PERSISTENT_SERVICE_DIRECTORY.md).
 
-# Service Identity — SI-02a (development candidate, unreleased)
+# Service Identity ΓÇö SI-02a (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -256,7 +256,7 @@
 - Added non-embedded additive SQL review candidate with immutable registration identity, lifecycle/retention guards and existing transactional mutation ledger; no schema applied or automatic migration enabled.
 - Added 21 test cases; local build/regression/native qualification pending. No new API, DI registration, credential, grant, SDK release or modification of human directory/RBAC. See [persistent service directory](docs/service-identity/PERSISTENT_SERVICE_DIRECTORY.md).
 
-# Service Identity — SI-01 (development candidate, unreleased)
+# Service Identity ΓÇö SI-01 (development candidate, unreleased)
 
 **Date:** 2026-12-10
 
@@ -266,22 +266,14 @@
 - Recorded the sequential acceptance gates in [Service Identity roadmap](docs/SERVICE_IDENTITY_ROADMAP.md).
 - Isolated on development/service-identity from the verified latest main baseline eafc153. Existing SDK versions, API, RBAC and database contracts remain unchanged. No merge or release.
 
-# Generic Identity 1.5.0 — Administration Integration Qualification
+# Authenticated session scope context
 
-**Date:** 2026-10-07
+- Session validation now returns the server-resolved `identityScopeId` and `applicationKey` associated with the authenticated session.
+- The TypeScript session-validation contract exposes these values as additive optional fields for compatibility with older servers.
+- Consumers can therefore construct authorization/admin boundaries from authenticated server state rather than hardcoding an IdentityScopeId.
+- No tenant is inferred from configuration; tenant selection remains a separate authorized-context concern.
 
-- Completed reusable Next.js administration workflows and React presentation surfaces for tenants, users, memberships, organizations, groups, managed policies, resource scopes, delegated authority, security audit, and session security.
-- Added bounded, server-backed entity reference autocomplete for users, tenants, tenant memberships, managed policies, resource scopes, authority groups, and authority policies.
-- Added application-security manifest upload and scope-type administration workflows while preserving server-side model validation and registration authority.
-- Added complete user credential administration, membership reconciliation, organization/resource-scope linking, managed-policy publication, delegated-authority membership/policy/binding administration, and optimistic-concurrency handling through reusable server workflows.
-- Clarified the separation between tenant Groups / Managed Policies and identity-scope Delegated Authority. Administrative authority is not duplicated into tenant authorization catalogs.
-- Expanded Security Audit with bounded filters, summary metrics, correlation navigation, and secret-safe event presentation.
-- Reworked Sessions administration around bounded security evidence plus server-confirmed user/client revocation. The SDK does not infer an active-session inventory because no administrative session-list endpoint exists.
-- Completed provider-neutral MFA administration composition for provider discovery, application policy, effective user MFA state, authenticator metadata, standard revocation, and recovery revocation. Dedicated live functional acceptance for MFA remains pending.
-- Added source and behavior qualification for the administration workflows and updated consumer-integration validation to reflect the current canonical routes and package boundaries.
-- Preserved the aligned public package version at `1.5.0`; no backend schema migration, RBAC bypass, authentication shortcut, or speculative backend API was introduced by this integration work.
-
-# Generic Identity 1.5.0 — Security Operations
+# Generic Identity 1.5.0 ΓÇö Security Operations
 
 - Promoted existing session-revocation, MFA-administration, authenticator-lifecycle and security-audit capabilities into the categorized `identity.security` SDK surface.
 - Added reusable React/Next.js Security Operations forms and audit presentation without moving privileged mutations into the browser.
@@ -289,7 +281,7 @@
 - Advanced the four aligned Generic Identity public packages to `1.5.0`.
 - No backend endpoint, database migration, MFA/session semantic, RBAC semantic, source move or source deletion was introduced.
 
-# Generic Identity 1.4.0 — Application Security
+# Generic Identity 1.4.0 ΓÇö Application Security
 
 - Promoted the existing application security model, manifest registration, scope type, capability catalog and effective administration context surfaces into the categorized public SDK.
 - Added reusable React/Next.js Application Security pages and forms while keeping routes and server actions consumer-owned.
@@ -298,20 +290,20 @@
 - Updated living SDK documentation to use named implementation milestones instead of numbered delivery labels.
 - No backend endpoint, database migration, RBAC semantic, source move or source deletion was introduced.
 
-# Shared Identity Integration — Access Control — Delegated-authority import correction
+# Shared Identity Integration ΓÇö Access Control ΓÇö Delegated-authority import correction
 
 - Corrected the Access Control auth SDK import list so the active delegated-authority interfaces resolve `IdentityCreatePolicyRequest`, `IdentityUpdatePolicyRequest`, and `IdentityAddPolicyStatementRequest`.
 - This is a compile-time correction only; no runtime, backend, database, or RBAC behavior changed.
 - No files moved or deleted.
 
-# Shared Identity Integration — Access Control — Delegated-authority contract completion
+# Shared Identity Integration ΓÇö Access Control ΓÇö Delegated-authority contract completion
 
 - Restored the generic create/update policy request contracts required by the active identity-scope delegated-authority surface.
 - These request contracts are not the retired tenant-policy administration composition; they are reused by the active scope-authority client.
 - Contracts/auth typechecks were re-run after the compatibility convergence.
 - No source files moved or deleted; no backend/database/RBAC behavior changed.
 
-# Shared Identity Integration — Access Control — Access-control compatibility convergence
+# Shared Identity Integration ΓÇö Access Control ΓÇö Access-control compatibility convergence
 
 - Reconciles Access Control with the already-closed managed-policy compatibility boundary.
 - Keeps retired tenant-policy administration uncomposed and unexported.
@@ -321,7 +313,7 @@
 - Fixes the Access Control source gate so `ManagedPolicyBindingForm` is not falsely rejected by the substring `PolicyBindingForm`.
 - Validation-only/compatibility convergence; no database migration, backend behavior change, or RBAC bypass.
 
-# Shared Identity Integration — Access Control — Managed-policy compatibility closure
+# Shared Identity Integration ΓÇö Access Control ΓÇö Managed-policy compatibility closure
 
 - Corrected Access Control so the categorized Access Control SDK does not reactivate the retired tenant-policy administration model.
 - Removed `IdentityAccessPoliciesClient` from administration composition and removed the accidental public legacy binding exports.
@@ -332,7 +324,7 @@
 - Validation-only/public-surface correction; backend persistence and RBAC semantics are unchanged.
 - No files moved or deleted.
 
-# Shared Identity Integration — Access Control SDK/UI
+# Shared Identity Integration ΓÇö Access Control SDK/UI
 
 - Added the categorized `accessControl` public SDK surface for groups, tenant policies, managed policies, managed-policy bindings, resource scopes, delegated identity-scope authority and authorization evaluation.
 - Promoted the existing tenant-policy client into the proven legacy administration client so the categorized SDK can reuse it without a second implementation.
@@ -341,14 +333,14 @@
 - Advanced the four public Generic Identity packages together to `1.3.0`.
 - No backend schema, RBAC semantics, files, or migrations were removed or moved.
 
-# Shared Identity Integration — Organizations — PowerShell version-alignment gate
+# Shared Identity Integration ΓÇö Organizations ΓÇö PowerShell version-alignment gate
 
 - Fixed the Organizations source validator under Windows PowerShell StrictMode when all four public package versions collapse to one scalar pipeline result.
 - Materializes the unique version values into an explicit array before reading `.Count`.
 - Validation-only change; Organizations SDK/UI source, runtime behavior, package versions, backend, database and RBAC behavior are unchanged.
 - No files moved or deleted.
 
-# Shared Identity Integration — Organizations SDK/UI
+# Shared Identity Integration ΓÇö Organizations SDK/UI
 
 - Promoted Generic Organization Directory contracts and the proven Organization clients into a categorized public `organizations` SDK surface.
 - Added complete Organization CRUD, hierarchy, enable/disable, membership lifecycle, tenant-membership lookup, and Organization-to-ResourceScope link surfaces.
@@ -357,7 +349,7 @@
 - Kept OrganisationProfile outside the Generic Identity SDK boundary; no backend, RBAC, database or authorization semantics changed.
 - No files moved or deleted.
 
-# Shared Identity Integration — Account and Directory SDK/UI
+# Shared Identity Integration ΓÇö Account and Directory SDK/UI
 
 - Added consumer-neutral categorized Account and Directory public SDK surfaces over the proven backend/client operations.
 - Promoted users and tenants to full CRUD, tenant memberships to full lifecycle, membership candidate lookup/add-by-login, tenant user projections and tenant group assignment reads.
@@ -383,7 +375,7 @@
 - Release Qualification qualifies artifacts only; it does not publish to a registry.
 - No files moved or deleted; no database migration or authentication/RBAC behavior changed.
 
-# Shared Identity Integration — Runtime and Security Qualification — consumer development administrator security-model registration
+# Shared Identity Integration ΓÇö Runtime and Security Qualification ΓÇö consumer development administrator security-model registration
 
 - Fixed the local consumer application administrator authority bootstrap to register the derived consumer application security model before inserting registration-backed RBAC namespaces.
 - Computes the same deterministic security-manifest fingerprint shape used by the development admin bootstrap, but pins the local consumer application key and model version supplied to the consumer grant script.
@@ -392,7 +384,7 @@
 - The previous failed bootstrap used a single PostgreSQL transaction, so its partial inserts are rolled back and require no cleanup.
 - No files moved or deleted; no database migration or production authorization behavior changed.
 
-# Shared Identity Integration — Runtime and Security Qualification — consumer development administrator authority
+# Shared Identity Integration ΓÇö Runtime and Security Qualification ΓÇö consumer development administrator authority
 
 - Added an explicit idempotent local-development bootstrap for the `admin` user in the `consumer-app` application context.
 - Composes the shared Generic Identity administration capability set into the consumer development application model without copying authorization logic into the consumer application.
@@ -400,7 +392,7 @@
 - Keeps `admin-web` authority unchanged and separate.
 - No files moved or deleted; no database migration or production authorization behavior changed.
 
-# Shared Identity Integration — Runtime and Security Qualification — self-contained local package boundary
+# Shared Identity Integration ΓÇö Runtime and Security Qualification ΓÇö self-contained local package boundary
 
 - Replaced `@generic-identity/contracts` source-relative escapes into `clients/typescript/src` with package-boundary type re-exports from `@identity-access/client`.
 - Added repository-only TypeScript path mapping so the contracts package still typechecks against the proven local client without runtime coupling.
@@ -409,20 +401,20 @@
 - Strengthened source gates to reject cross-package relative source imports and preserve package-boundary consumption.
 - No files moved or deleted; no backend, database, RBAC, authentication, session, MFA or authorization behavior changed.
 
-# Shared Identity Integration — Runtime and Security Qualification — Node 26 npm CLI spawning
+# Shared Identity Integration ΓÇö Runtime and Security Qualification ΓÇö Node 26 npm CLI spawning
 
 - Replaced direct `npm.cmd` child-process spawning in the local package artifact builder with `node <npm-cli.js>` execution resolved from `npm_execpath` or the Node installation.
 - Fixes Windows Node.js 26 `spawnSync npm.cmd EINVAL` while preserving the same npm build and artifact-generation commands and output artifacts.
 - Strengthened the source gate so future changes cannot reintroduce direct `.cmd` spawning.
 - No files moved or deleted; no backend, database, RBAC, authentication, session, MFA or authorization behavior changed.
 
-# Shared Identity Integration — Runtime and Security Qualification — local artifact source gate
+# Shared Identity Integration ΓÇö Runtime and Security Qualification ΓÇö local artifact source gate
 
 - Fixed the local-package artifact source validator to detect the actual local npm artifact command invocation instead of searching for an obsolete literal command fragment.
 - Validation-only change; the local package builder and generated artifacts are unchanged.
 - No files moved or deleted; no backend, database, RBAC, authentication, session, MFA or authorization behavior changed.
 
-# Shared Identity Integration — Runtime and Security Qualification — Turbopack local package artifacts
+# Shared Identity Integration ΓÇö Runtime and Security Qualification ΓÇö Turbopack local package artifacts
 
 - Added a generated local npm-package artifact builder for the legacy client and the four Generic Identity public packages.
 - Rewrites only staged package manifests so local `file:` development dependencies become normal version dependencies inside the generated tarballs.
@@ -430,7 +422,7 @@
 - Enables consumers to install real package copies inside their own `node_modules`, allowing Turbopack to keep its root constrained to the consumer project.
 - No files moved or deleted; no backend, database, RBAC, authentication, session, MFA or authorization behavior changed.
 
-# Shared Identity Integration — Runtime and Security Qualification — React Server/Client boundaries
+# Shared Identity Integration ΓÇö Runtime and Security Qualification ΓÇö React Server/Client boundaries
 
 - Added explicit `"use client"` boundaries to Generic Identity React modules that create/read React context or use client hooks, including the shared authorization gate and visual override primitives.
 - Changed the Next.js shared-page entrypoint to re-export only `@generic-identity/react/pages` instead of the broad React package barrel, preventing Server Components from traversing unrelated client-only hooks.
@@ -438,27 +430,27 @@
 - Added source gates that prevent removal of these App Router/RSC boundaries.
 - No files moved or deleted; no backend, database, RBAC, authentication, session, MFA or authorization behavior changed.
 
-# Shared Identity Integration — Runtime and Security Qualification — linked auth development dependencies
+# Shared Identity Integration ΓÇö Runtime and Security Qualification ΓÇö linked auth development dependencies
 
 - Added deterministic restore of `@generic-identity/auth` local file dependencies during repository verification so external source-linked Next.js consumers can resolve `@identity-access/client` and `@generic-identity/contracts` from the real auth package path.
 - Kept the existing legacy TypeScript client as the runtime bridge and ensured its `dist` output is built before the auth package dependency restore.
 - No files moved or deleted; no backend, database, RBAC, authentication, session, MFA or authorization behavior changed.
 
-# Shared Identity Integration — Runtime and Security Qualification — linked raw-source module specifiers
+# Shared Identity Integration ΓÇö Runtime and Security Qualification ΓÇö linked raw-source module specifiers
 
 - Normalized relative imports/exports inside `@generic-identity/contracts`, `@generic-identity/auth`, `@generic-identity/react` and `@generic-identity/next` from emitted `.js` specifiers to extensionless source specifiers so Turbopack can resolve the linked TypeScript source before Release Qualification emits publishable JavaScript artifacts.
 - Switched the raw-source contracts, auth and React package typechecks to `ESNext` + `Bundler`, matching the already-qualified Next package and the actual pre-publication linked-source consumption model.
 - Updated historical source gates and added a closure gate that rejects relative `.js` specifiers inside linked raw-source packages.
 - No files moved or deleted; no backend, database, RBAC, authentication or session behavior changed.
 
-# Shared Identity Integration — Runtime and Security Qualification — consumer local development client
+# Shared Identity Integration ΓÇö Runtime and Security Qualification ΓÇö consumer local development client
 
 - Added a second local authentication client, `consumer-web`, without changing or replacing the existing `admin-web` client.
 - Added trusted local routing and authentication-context entries for application key `consumer-app` on the existing development identity scope and PostgreSQL destination.
 - Added a source gate for the consumer local development client configuration.
 - No files moved or deleted; no database migration or production authentication behavior changed.
 
-# Shared Identity Integration — Consumer Bridge — Consumer administration bridge
+# Shared Identity Integration ΓÇö Consumer Bridge ΓÇö Consumer administration bridge
 
 - Added a read-focused Generic Identity administration facade for shared users, groups, managed policies and MFA page data without copying endpoint logic into consumers.
 - Added Next.js server helpers that construct trusted administration contexts from the existing HTTP-only session credential.
@@ -480,7 +472,7 @@
 - Updated the Next.js Integration source gate to lock the supported Next.js TypeScript resolution mode.
 - No runtime, backend, database, move, or delete changes.
 
-# Shared Identity Integration — Next.js Integration
+# Shared Identity Integration ΓÇö Next.js Integration
 
 - Activated private `@generic-identity/next` as the reusable Next.js-specific integration boundary.
 - Added an explicit Next.js client-component wrapper over the shared React `IdentityProvider`.
@@ -491,7 +483,7 @@
 - Kept the existing `examples/nextjs/admin` host untouched; consumer migration is deferred to the dedicated integration milestone.
 - No files moved or deleted; no backend/runtime behavior or database schema changed.
 
-# Shared Identity Integration — Theme and Component Overrides — Theming and visual component overrides
+# Shared Identity Integration ΓÇö Theme and Component Overrides ΓÇö Theming and visual component overrides
 
 - Fixed the Theme and Component Overrides verification script for Windows PowerShell 5.1 by removing C-style escaped quote literals and non-ASCII parser-sensitive markers.
 - Fixed historical React Foundation, Shared React Pages and Theme and Component Overrides source gates so later monotonic `@generic-identity/react` version bumps do not invalidate already-qualified earlier milestones.
@@ -504,14 +496,14 @@
 - Bumped the private `@generic-identity/react` extraction package to `0.2.0`; publication remains deferred.
 - No files moved or deleted; no backend/runtime behavior or database schema changed.
 
-# Shared Identity Integration — Shared React Pages — Shared React pages
+# Shared Identity Integration ΓÇö Shared React Pages ΓÇö Shared React pages
 
 - Added presentation-only shared Identity pages for sign-in, recovery, account/profile, users, groups, policies, sessions, MFA and security composition.
 - Added reusable semantic page primitives (`IdentityPageFrame`, `IdentityPanel`, `IdentityTable`, `IdentityStatus`, `IdentityEmptyState`) with stable `gi-*` and `data-gi-*` styling hooks.
 - Kept Next.js routing, server sessions, protected mutations and consumer branding outside the shared React package.
 - Recorded current Next.js host pages as future cleanup candidates only; no source was moved or deleted.
 
-# Shared Identity Integration — React Foundation — React foundation
+# Shared Identity Integration ΓÇö React Foundation ΓÇö React foundation
 
 - Activated private `@generic-identity/react` over the shared contracts and auth packages.
 - Added `IdentityProvider`, React hooks and `RequireCapability` as a UI-only authorization gate backed by the existing server authorization path.
@@ -519,7 +511,7 @@
 - Added source/type gates and corrected the React Foundation source marker so harmless TypeScript line wrapping does not fail validation.
 - No existing administration host integration was replaced.
 
-# Shared Identity Integration — Authentication and Authorization SDK — Authentication and authorization SDK
+# Shared Identity Integration ΓÇö Authentication and Authorization SDK ΓÇö Authentication and authorization SDK
 
 - Activated private `@generic-identity/auth` as a framework-neutral facade over the proven TypeScript authentication and server-backed authorization implementation.
 - Added shared client/session/authentication helpers, authorization context, capability evaluation and common client error translation.
@@ -527,13 +519,13 @@
 - Kept `@identity-access/client` as the temporary authoritative runtime bridge; no second RBAC or authentication system was introduced.
 - Added only missing public type exports to the legacy client; no implementation was moved.
 
-# Shared Identity Integration — Public Contracts — Public contracts
+# Shared Identity Integration ΓÇö Public Contracts ΓÇö Public contracts
 
 - Activated private `@generic-identity/contracts` as a passive type-only boundary for shared identity, administration, authorization, policies, sessions, MFA, security manifests and public errors.
 - Kept secrets, token-bearing requests, PostgreSQL/Redis internals, Organization Directory and OrganisationProfile contracts outside the shared package.
 - Added consumer typecheck and source-boundary validation while leaving existing runtime behavior unchanged.
 
-# Shared Identity Integration — Baseline and Structure — Baseline and structure gates
+# Shared Identity Integration ΓÇö Baseline and Structure ΓÇö Baseline and structure gates
 
 - Froze the existing GREEN repository structure before extraction work.
 - Reserved `packages/contracts`, `packages/auth`, `packages/react` and `packages/next` boundaries without moving existing implementation.

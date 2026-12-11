@@ -105,15 +105,7 @@ namespace IdentityAccess.Api.Http
                 StatusCodes.Status503ServiceUnavailable,
                 "Organization ResourceScope linkage unavailable",
                 "Shared PostgreSQL ResourceScope linkage services must be configured before Organization ResourceScope administration can execute.");
-
-        /// <summary>Creates the OrganisationProfile administration unavailable response.</summary>
-        public static ObjectResult OrganisationProfileAdministrationUnavailable() =>
-            Result(
-                StatusCodes.Status503ServiceUnavailable,
-                "OrganisationProfile administration unavailable",
-                "Shared PostgreSQL OrganisationProfile persistence must be configured before profile administration can execute.");
-
-        /// <summary>Creates the identity-scope authority administration unavailable response.</summary>
+/// <summary>Creates the identity-scope authority administration unavailable response.</summary>
         public static ObjectResult IdentityScopeAuthorityAdministrationUnavailable() =>
             Result(
                 StatusCodes.Status503ServiceUnavailable,

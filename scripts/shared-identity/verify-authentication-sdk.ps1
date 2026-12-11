@@ -146,7 +146,8 @@ foreach ($relativePath in $sourceFiles) {
     Reject-Text $relativePath 'from "next' "Auth SDK must not depend on Next.js."
     Reject-Text $relativePath 'src/IdentityAccess.' "Authentication and Authorization SDK TypeScript packages must not import backend CLR implementation paths."
     Reject-Text $relativePath 'OrganizationDirectory' "Authentication and Authorization SDK must not absorb Generic Organization Directory ownership."
-    Reject-Text $relativePath 'OrganisationProfile' "Authentication and Authorization SDK must not absorb OrganisationProfile ownership."
+    Reject-Text $relativePath 'BusinessProfile' "Authentication and Authorization SDK must not absorb business-profile ownership."
+    Reject-Text $relativePath 'BusinessMembership' "Authentication and Authorization SDK must not absorb business-membership ownership."
 }
 
 $indexPath = "packages/auth/src/index.ts"

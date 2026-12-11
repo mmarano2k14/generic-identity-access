@@ -86,7 +86,7 @@ Public Contracts keeps this package `private: true`. Publication/versioning is d
 
 ## SECURITY EXCLUSIONS
 
-The package must not expose access/session credentials, password-bearing requests, token sets, server storage internals, Generic Organization Directory contracts or OrganisationProfile contracts.
+The package must not expose access/session credentials, password-bearing requests, token sets, server storage internals, Generic Organization Directory contracts or business-platform contracts such as BusinessProfile and BusinessMembership.
 
 ## POST-APPLY VALIDATION
 

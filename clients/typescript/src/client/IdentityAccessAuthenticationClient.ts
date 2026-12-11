@@ -127,11 +127,20 @@ export class IdentityAccessAuthenticationClient {
         if (returnedSessionId !== sessionId) {
           throw new IdentityAccessClientError("protocol");
         }
+        const identityScopeId = data.identityScopeId === undefined || data.identityScopeId === null
+          ? undefined
+          : IdentityAccessValueCodec.uuid(IdentityAccessValueCodec.text(data.identityScopeId));
+        const applicationKey = data.applicationKey === undefined || data.applicationKey === null
+          ? undefined
+          : IdentityAccessValueCodec.slug(IdentityAccessValueCodec.text(data.applicationKey));
+
         return {
           userId: IdentityAccessValueCodec.uuid(IdentityAccessValueCodec.text(data.userId)),
           sessionId: returnedSessionId,
           expiresAt: IdentityAccessValueCodec.timestamp(data.expiresAt),
           assurance: IdentityAccessAuthenticationClient.decodeAssurance(data.assurance),
+          ...(identityScopeId === undefined ? {} : { identityScopeId }),
+          ...(applicationKey === undefined ? {} : { applicationKey }),
         };
       },
     );

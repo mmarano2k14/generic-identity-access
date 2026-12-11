@@ -87,10 +87,11 @@ The package also excludes:
 
 ```text
 Generic Organization Directory contracts
-OrganisationProfile contracts
+Business / BusinessMembership / BusinessProfile contracts
+business-domain and Domain Registry contracts
 ```
 
-Those established subsystems remain independently owned.
+Organization Directory remains independently owned, while business-platform contracts belong to consuming business platforms rather than Generic Identity.
 
 ## Compatibility strategy
 
@@ -121,7 +122,7 @@ Public Contracts is complete when:
 - `@generic-identity/contracts` exists and is private;
 - it has zero runtime dependencies;
 - it exports only passive non-secret Generic Identity contracts;
-- it does not export Organization Directory or OrganisationProfile contracts;
+- it does not export Organization Directory or business-platform contracts;
 - a compile-only consumer imports the new package name successfully;
 - the existing TypeScript client tests and typecheck remain GREEN;
 - the existing Next.js host remains GREEN;

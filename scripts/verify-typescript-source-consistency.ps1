@@ -154,7 +154,14 @@ if ($administrationClient -notmatch 'public\s+readonly\s+context\s*:' -or $admin
 }
 if ($allSource -match 'client_secret') { throw "The TypeScript public-client implementation must not introduce client_secret." }
 if ($valueCodec -notmatch 'capabilityPatternSegment') { throw "Typed policy administration must preserve supported wildcard capability patterns." }
-if ($context -notmatch '\.authorization\.evaluate\s*\(') { throw "IdentityAuthorizationContext must delegate through IdentityAccessAuthorizationClient." }
+if ($context -notmatch 'this\.\#authorization\.evaluate\s*\(' -or $context -notmatch 'this\.\#authorization\.validateContext\s*\(') {
+    throw "IdentityAuthorizationContext must delegate through the validated IdentityAccessAuthorizationClient surface."
+}
+# Reject the retired executable identity check without matching the explanatory
+# comments in authorization-context.ts that document why instanceof is unsafe.
+if ($context -match 'client\s+instanceof\s+IdentityAccessClient') {
+    throw "IdentityAuthorizationContext must not rely on client instanceof IdentityAccessClient across package/bundler boundaries."
+}
 if ($builder -notmatch '\bwithAll\s*\(') { throw "IdentityAccessAdminUiBuilder.withAll is required." }
 if ($builder -notmatch '\bwithSecurityModels\s*\(') { throw "IdentityAccessAdminUiBuilder must expose the application security-model workspace." }
 if ($builder -notmatch '\bwithTenantAuthorization\s*\(') { throw "Tenant-scoped UI visibility must use an explicit tenant authorization context." }

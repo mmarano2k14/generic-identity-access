@@ -20,7 +20,7 @@ if ([string]::IsNullOrWhiteSpace($env:IDENTITY_ACCESS_POSTGRES_DEFAULT)) {
 
 # Use only the non-secret routing coordinates from the API's existing local destination.
 $connection = New-Object System.Data.Common.DbConnectionStringBuilder
-$connection.ConnectionString = $env:IDENTITY_ACCESS_POSTGRES_DEFAULT
+$connection.GetType().GetProperty("ConnectionString").SetValue($connection, $env:IDENTITY_ACCESS_POSTGRES_DEFAULT, $null)
 function Get-ConnectionValue([string[]]$Keys) {
     $values = @()
     foreach ($key in $Keys) {

@@ -33,7 +33,7 @@ Rules:
 - `next` may depend on `contracts`, `auth` and `react` once activated by its owning milestone.
 - server storage, PostgreSQL, Redis/Lua internals and CLR implementation details must not leak into these packages.
 - secret-bearing credentials and tokens do not belong in `contracts`; they are owned by the authentication boundary.
-- Generic Organization Directory and OrganisationProfile remain separate ownership boundaries.
+- Generic Organization Directory remains a separate generic ownership boundary; Business, BusinessMembership, BusinessProfile and Domain Registry remain business-platform concerns outside Generic Identity.
 - existing code is exposed progressively; it is not rewritten merely to fit this directory structure.
 - a package is activated only by its owning milestone and only after the preceding verification remains GREEN.
 - any future source relocation must list every `MOVED` and `DELETED` file explicitly before cleanup.

@@ -61,7 +61,9 @@ namespace IdentityAccess.Api.Controllers
                     result.Context.Subject.UserId,
                     result.Context.SessionId,
                     result.Context.ExpiresAt,
-                    AuthenticationAssuranceResponse.From(result.Context.Assurance)))
+                    AuthenticationAssuranceResponse.From(result.Context.Assurance),
+                    result.Context.Subject.IdentityScopeId,
+                    result.Context.Application.Value))
                 : ApiProblems.Unauthorized(
                     "Invalid session",
                     "The session is invalid, expired or revoked.");

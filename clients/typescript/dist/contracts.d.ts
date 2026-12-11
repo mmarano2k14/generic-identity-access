@@ -90,6 +90,16 @@ export interface IdentitySessionValidationResult {
     readonly sessionId: string;
     readonly expiresAt: string;
     readonly assurance: IdentityAuthenticationAssurance;
+    /**
+     * Server-resolved identity scope associated with the authenticated session.
+     * Optional for compatibility with older Generic Identity servers.
+     */
+    readonly identityScopeId?: string;
+    /**
+     * Server-resolved application associated with the authenticated session.
+     * Optional for compatibility with older Generic Identity servers.
+     */
+    readonly applicationKey?: string;
 }
 export interface IdentityLogoutResult {
     readonly postLogoutRedirectUri?: string;

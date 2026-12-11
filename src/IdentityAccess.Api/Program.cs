@@ -38,7 +38,6 @@ builder.Services.AddIdentityAccessConfigurationRouting(
 builder.Services.AddIdentityAccessPostgreSql(
     builder.Configuration.GetSection("IdentityAccess:PostgreSql"));
 builder.AddOrganizationDirectory();
-builder.AddOrganisationProfile();
 builder.AddIdentityAdministration();
 builder.Services.AddIdentityAccessAuthentication(
     builder.Configuration.GetSection("IdentityAccess:Authentication"),
@@ -78,6 +77,8 @@ app.UseSwaggerUI(options =>
 });
 
 app.MapControllers();
+// Explicitly closed without trusted service enrollment and durable issuer composition.
+app.MapExecutionAdmission();
 if (app.Services.GetService<ServiceIdentityHostPreparation>() is { } serviceIdentity)
 {
     ServiceTokenHttpEndpoints.Map(app, serviceIdentity.Runtime, app.Services.GetRequiredService<TimeProvider>());

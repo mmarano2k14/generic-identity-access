@@ -4,6 +4,7 @@ import { IdentityAccessAuthorizationClient } from "./IdentityAccessAuthorization
 import { type FetchTransport, type IdentityAccessClientOptions } from "./IdentityAccessHttpTransport.js";
 import { IdentityAccessOidcClient } from "./IdentityAccessOidcClient.js";
 import { IdentityAccessSystemClient } from "./IdentityAccessSystemClient.js";
+import { IdentityAccessServiceIdentityClient } from "./IdentityAccessServiceIdentityClient.js";
 /**
  * Root class-based Identity Access client.
  *
@@ -16,6 +17,7 @@ export declare class IdentityAccessClient {
     readonly oidc: IdentityAccessOidcClient;
     readonly authorization: IdentityAccessAuthorizationClient;
     readonly administration: IdentityAccessAdministrationClient;
+    readonly serviceIdentity: IdentityAccessServiceIdentityClient;
     constructor(options: IdentityAccessClientOptions);
 }
 export type { FetchTransport, IdentityAccessClientOptions };

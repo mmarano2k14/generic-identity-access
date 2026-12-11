@@ -73,7 +73,7 @@ Require-Text 'packages/next/package.json' '"./application-security"'
 
 Require-Text 'docs/shared-identity/FULL_SDK_FEATURE_MATRIX.md' 'GenericIdentityApplicationSecurityClient.models list/get + manifests.register'
 Require-Text 'docs/shared-identity/FULL_SDK_FEATURE_MATRIX.md' 'IdentityApplicationSecurityPermissionReference + createApplicationSecurityPermissionReference'
-Require-Text 'docs/shared-identity/APPLICATION_SECURITY.md' 'does not expose a public helper that manufactures TRN strings'
+Require-Text 'docs/shared-identity/APPLICATION_SECURITY.md' 'public TRN string factory'
 
 $versions = @()
 foreach ($packageName in @('contracts', 'auth', 'react', 'next')) {

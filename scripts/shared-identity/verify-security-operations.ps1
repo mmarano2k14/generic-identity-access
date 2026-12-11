@@ -64,7 +64,7 @@ Require-Text 'docs/shared-identity/FULL_SDK_FEATURE_MATRIX.md' 'GenericIdentityS
 Require-Text 'docs/shared-identity/FULL_SDK_FEATURE_MATRIX.md' 'GenericIdentitySecurityOperationsClient.audit.list'
 Require-Text 'docs/shared-identity/FULL_SDK_FEATURE_MATRIX.md' 'TOTP enrollment/confirmation'
 Require-Text 'docs/shared-identity/FULL_SDK_FEATURE_MATRIX.md' '`BACKEND_API_MISSING`'
-Require-Text 'docs/shared-identity/SECURITY_OPERATIONS.md' 'No SDK method, mock route or speculative contract is added for them.'
+Require-Text 'docs/shared-identity/SECURITY_OPERATIONS.md' 'The SDK does not invent equivalent routes or contracts.'
 
 $securitySource = Read-Source 'packages/auth/src/security-operations.ts'
 foreach ($forbidden in @('beginTotpEnrollment', 'confirmTotpEnrollment', 'beginWebAuthnRegistration', 'completeWebAuthnRegistration', 'generateRecoveryCodes')) {

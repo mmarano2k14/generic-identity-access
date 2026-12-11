@@ -94,7 +94,7 @@ foreach ($file in @($pageFiles) + @($componentFiles)) {
     $text = [System.IO.File]::ReadAllText($file.FullName)
     $relativePath = $file.FullName.Substring($root.Length).Replace('\','/')
     if ($relativePath.StartsWith("/")) { $relativePath = $relativePath.Substring(1) }
-    foreach ($needle in @('from "next', "from 'next", '@identity-access/client', 'clients/typescript', 'src/IdentityAccess.', 'OrganizationDirectory', 'OrganisationProfile', 'localStorage', 'sessionStorage', 'parseTrn', 'parseTRN')) {
+    foreach ($needle in @('from "next', "from 'next", '@identity-access/client', 'clients/typescript', 'src/IdentityAccess.', 'OrganizationDirectory', 'BusinessProfile', 'BusinessMembership', 'localStorage', 'sessionStorage', 'parseTrn', 'parseTRN')) {
         if ($text.IndexOf($needle, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
             throw "Shared React surface crossed an ownership boundary. Found '$needle' in '$relativePath'."
         }

@@ -128,10 +128,12 @@ $representativeClientFiles = @(
 )
 foreach ($file in $representativeClientFiles) { [void](Require-File $file) }
 
-# OrganisationProfile is deliberately outside the categorized Generic Identity SDK.
+# Business-platform semantics are deliberately outside the categorized Generic Identity SDK.
 $categoryText = [System.IO.File]::ReadAllText($categoryPath)
-if ($categoryText -notmatch 'OrganisationProfile.*not.*promoted') {
-    throw 'Shared Identity SDK Inventory and Category Contract must keep OrganisationProfile outside the categorized Generic Identity SDK.'
+foreach ($marker in @('BusinessProfile', 'BusinessMembership', 'Domain Registry', 'outside the Generic Identity ownership boundary')) {
+    if (-not $categoryText.Contains($marker)) {
+        throw "Shared Identity SDK Inventory and Category Contract is missing business-boundary marker '$marker'."
+    }
 }
 
 # SDK Inventory and Category Contract itself must remain consumer-neutral. The public/runtime source tree is

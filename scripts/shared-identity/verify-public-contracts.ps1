@@ -184,13 +184,14 @@ foreach ($marker in $forbiddenSecretContracts) {
     }
 }
 
-# Generic Organization Directory and OrganisationProfile keep their own ownership.
+# Generic Organization Directory keeps its own ownership; business-platform concepts remain outside Generic Identity.
 $forbiddenCrossBoundaryContracts = @(
     "IdentityOrganizationRecord",
     "IdentityOrganizationTreeNodeRecord",
     "IdentityOrganizationMembershipRecord",
     "IdentityOrganizationResourceScopeLinkRecord",
-    "IdentityOrganisationProfile"
+    "IdentityBusinessProfile",
+    "IdentityBusinessMembership"
 )
 foreach ($marker in $forbiddenCrossBoundaryContracts) {
     if ($contractText.IndexOf($marker, [System.StringComparison]::Ordinal) -ge 0) {

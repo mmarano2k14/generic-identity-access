@@ -38,15 +38,10 @@ $requiredDirectories = @(
     "src/OrganizationDirectory.Contracts",
     "src/OrganizationDirectory.Domain",
     "src/OrganizationDirectory.Infrastructure.PostgreSql",
-    "src/OrganisationProfile.Application",
-    "src/OrganisationProfile.Domain",
-    "src/OrganisationProfile.Infrastructure.PostgreSql",
     "clients/typescript",
     "examples/nextjs/admin",
     "scripts/organization-directory",
-    "scripts/organisation-profile",
     "docs/organization-directory",
-    "docs/organisation-profile",
     "packages/contracts",
     "packages/auth",
     "packages/react",
@@ -101,9 +96,7 @@ $solutionMarkers = @(
     "IdentityAccess.Api",
     "IdentityAccess.Tests",
     "OrganizationDirectory.Domain",
-    "OrganizationDirectory.Tests",
-    "OrganisationProfile.Domain",
-    "OrganisationProfile.QualificationProbe"
+    "OrganizationDirectory.Tests"
 )
 foreach ($marker in $solutionMarkers) {
     if ($solution.IndexOf($marker, [System.StringComparison]::Ordinal) -lt 0) {

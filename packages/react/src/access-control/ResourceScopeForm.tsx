@@ -91,10 +91,12 @@ export function ResourceScopeForm({
       {resourceScope ? <input type="hidden" name="resourceScopeId" value={resourceScope.resourceScopeId} /> : null}
 
       <ResourceScopeTypeFields
-        {...(resourceScope === null ? {} : {
-          initialModelVersion: resourceScope.modelVersion,
-          initialScopeType: resourceScope.scopeType,
-        })}
+        {...(resourceScope?.modelVersion === undefined
+          ? {}
+          : { initialModelVersion: resourceScope.modelVersion })}
+        {...(resourceScope?.scopeType === undefined
+          ? {}
+          : { initialScopeType: resourceScope.scopeType })}
         disabled={!canReadScopeTypes}
       />
 

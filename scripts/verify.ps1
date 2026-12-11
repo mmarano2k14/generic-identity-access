@@ -14,6 +14,9 @@ try {
     & (Join-Path $root "scripts/verify-security-catalog-source-consistency.ps1")
     if (-not $?) { throw "Application security-catalog source consistency validation failed." }
 
+    & (Join-Path $root "scripts/retirement/verify-organisation-profile-retired.ps1")
+    if (-not $?) { throw "OrganisationProfile physical source-retirement validation failed." }
+
     & (Join-Path $root "scripts/verify-managed-policy-catalog-source-consistency.ps1")
     if (-not $?) { throw "Managed policy catalog source consistency validation failed." }
 
@@ -218,6 +221,11 @@ try {
 
     Push-Location $nextAdminRoot
     try {
+        # Next.js generated route validators can retain references to routes
+        # removed by architecture cleanup. Always qualify the administration
+        # host from a clean generated-state directory.
+        Remove-Item -LiteralPath (Join-Path $nextAdminRoot ".next") -Recurse -Force -ErrorAction SilentlyContinue
+
         & npm run typecheck
         if ($LASTEXITCODE -ne 0) { throw "Next.js administration host typecheck failed." }
         & npm run build
