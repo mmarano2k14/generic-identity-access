@@ -3,11 +3,70 @@ param(
     [string]$RbacReferenceDirectory = $env:IDENTITY_ACCESS_RBAC_REFERENCE_DIRECTORY,
     [string]$RoutingFile = '..\..\config\routing.admin-local.example.json',
     [string]$SigningKeyPath = '..\..\secrets\oidc-dev-signing-key.pem',
-    [string]$ServiceIdentityConfigurationFile
+    [string]$ServiceIdentityConfigurationFile,
+    [string]$ConfigurationFile
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+
+# Prefer the private JSON configuration on ordinary local startup. Explicit
+# legacy arguments retain the original runner for existing consumers.
+$legacyArguments = @('RbacReferenceDirectory', 'RoutingFile', 'SigningKeyPath', 'ServiceIdentityConfigurationFile')
+$hasLegacyArguments = @($legacyArguments | Where-Object { $PSBoundParameters.ContainsKey($_) }).Count -gt 0
+if ($PSBoundParameters.ContainsKey('ConfigurationFile') -and $hasLegacyArguments) {
+    throw 'ConfigurationFile cannot be combined with legacy configuration arguments.'
+}
+if ([string]::IsNullOrWhiteSpace($ConfigurationFile) -and -not $hasLegacyArguments) {
+    $candidate = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'GenericIdentity\config.json'
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $ConfigurationFile = $candidate }
+}
+if (-not [string]::IsNullOrWhiteSpace($ConfigurationFile)) {
+    $configurationPath = (Resolve-Path -LiteralPath $ConfigurationFile).Path
+    $local = Get-Content -LiteralPath $configurationPath -Raw | ConvertFrom-Json
+    $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $apiDirectory = Join-Path $root 'src\IdentityAccess.Api'
+    $apiProject = Join-Path $apiDirectory 'IdentityAccess.Api.csproj'
+    if ($local.ConnectionStrings.IdentityAccessDefault -eq 'REPLACE_LOCALLY' -or
+        [string]::IsNullOrWhiteSpace($local.ConnectionStrings.IdentityAccessDefault)) {
+        throw 'Configure the private PostgreSQL connection string first.'
+    }
+    if (-not (Test-Path -LiteralPath $local.IdentityAccess.Authorization.ReferenceDirectory -PathType Container)) {
+        throw 'The configured external RBAC reference directory does not exist.'
+    }
+    $serviceEnabled = $local.IdentityAccess.ServiceIdentity.Enabled -ceq 'true'
+    $expectedUrls = 'http://127.0.0.1:5080'
+    if ($serviceEnabled) {
+        $expectedUrls += ';https://localhost:7080'
+        & dotnet dev-certs https --check --trust
+        if ($LASTEXITCODE -ne 0) { throw 'A trusted HTTPS development certificate is required.' }
+    }
+    if ($local.Urls -cne $expectedUrls) {
+        throw 'Local administration listener configuration does not match the selected service mode.'
+    }
+    foreach ($key in $local.IdentityAccess.Authentication.Oidc.SigningKeys) {
+        $keyPath = [string]$key.PemPath
+        if (-not [IO.Path]::IsPathRooted($keyPath)) { $keyPath = Join-Path $apiDirectory $keyPath }
+        $keyPath = [IO.Path]::GetFullPath($keyPath)
+        if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) {
+            throw 'The existing OIDC signing key is missing. Restore it before starting the consolidated installation.'
+        }
+    }
+
+    Write-Host 'Starting Generic Identity Access API for the local administration host...'
+    Write-Host ('Configuration: ' + $configurationPath)
+    Write-Host 'API:     http://127.0.0.1:5080'
+    Write-Host 'Swagger: http://127.0.0.1:5080/swagger'
+    Write-Host 'Registered local clients:'
+    Write-Host '  admin-web     -> admin-web'
+    Write-Host '  consumer-web  -> consumer-app'
+    Write-Host '  runtime-web   -> runtime-admin'
+    Write-Host 'Runtime callback: http://127.0.0.1:3100/auth/callback'
+    if ($serviceEnabled) { Write-Host 'Service Identity HTTPS: https://localhost:7080' }
+    & dotnet run --project $apiProject --no-launch-profile -- --environment Development --local-config $configurationPath
+    if ($LASTEXITCODE -ne 0) { throw 'Development administration API exited with a non-zero status.' }
+    return
+}
 
 if ([string]::IsNullOrWhiteSpace($env:IDENTITY_ACCESS_POSTGRES_DEFAULT)) {
     throw 'IDENTITY_ACCESS_POSTGRES_DEFAULT must contain the local PostgreSQL connection string.'
