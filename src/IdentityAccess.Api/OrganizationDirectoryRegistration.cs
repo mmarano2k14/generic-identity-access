@@ -12,15 +12,19 @@ namespace IdentityAccess.Api
     internal static class OrganizationDirectoryRegistration
     {
         /// <summary>Registers the Organization Directory application service when shared PostgreSQL is configured.</summary>
-        public static void AddOrganizationDirectory(this WebApplicationBuilder builder)
+        public static void AddOrganizationDirectory(this WebApplicationBuilder builder, bool useLocalConfiguration = false)
         {
             ArgumentNullException.ThrowIfNull(builder);
 
             builder.Services.AddSingleton<IOrganizationSecurityAuditWriter, OrganizationSecurityAuditWriter>();
 
-            var connectionString =
-                Environment.GetEnvironmentVariable("IDENTITY_ACCESS_POSTGRES_DEFAULT") ??
-                Environment.GetEnvironmentVariable("ORGANIZATION_DIRECTORY_POSTGRES_DEFAULT");
+            var connectionString = useLocalConfiguration
+                ? builder.Configuration.GetConnectionString("IdentityAccessDefault")
+                : Environment.GetEnvironmentVariable("IDENTITY_ACCESS_POSTGRES_DEFAULT") ??
+                  Environment.GetEnvironmentVariable("ORGANIZATION_DIRECTORY_POSTGRES_DEFAULT");
+
+            if (useLocalConfiguration && string.IsNullOrWhiteSpace(connectionString))
+                throw new InvalidOperationException("The configured shared organization database connection is missing.");
 
             if (!string.IsNullOrWhiteSpace(connectionString))
             {
