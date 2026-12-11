@@ -19,11 +19,12 @@ namespace IdentityAccess.Api.Security
         internal string AbstractionsSha256 { get; }
         internal ServiceAccessTokenProfile Profile { get; }
         internal IReadOnlyList<ServiceIdentityRouteDefinition> Routes { get; }
+        internal IReadOnlyList<ServiceOperationMandate> Mandates { get; }
 
         private ServiceIdentityHostConfiguration(ServiceClientInventorySnapshot inventory,
             long expectedInventoryRevision, string expectedInventorySha256,
             string coreSha256, string abstractionsSha256, ServiceAccessTokenProfile profile,
-            IReadOnlyList<ServiceIdentityRouteDefinition> routes)
+            IReadOnlyList<ServiceIdentityRouteDefinition> routes, IReadOnlyList<ServiceOperationMandate> mandates)
         {
             Inventory = inventory;
             ExpectedInventoryRevision = expectedInventoryRevision;
@@ -32,13 +33,14 @@ namespace IdentityAccess.Api.Security
             AbstractionsSha256 = abstractionsSha256;
             Profile = profile;
             Routes = routes;
+            Mandates = mandates;
         }
 
         internal static bool IsEnabled(IConfigurationSection section)
         {
             Fields(section, "Enabled", "ExpectedInventoryRevision", "ExpectedInventorySha256",
                 "RbacCoreSha256", "RbacAbstractionsSha256", "TokenLifetimeSeconds",
-                "InventoryHistory", "Routes");
+                "InventoryHistory", "Routes", "OperationMandates");
             var enabled = OptionalScalar(section, "Enabled");
             if (enabled is null or "false")
             {
@@ -154,9 +156,74 @@ namespace IdentityAccess.Api.Security
                 placement.Application, placement.Principal.IdentityScopeId))))
                 throw new InvalidOperationException("Every reserved service client requires an explicit prepared route.");
 
+            var mandates = LoadMandates(section.GetSection("OperationMandates"), inventory, routes);
             return new ServiceIdentityHostConfiguration(inventory, revision, pin, core, abstractions,
-                profile, routes.AsReadOnly());
+                profile, routes.AsReadOnly(), mandates);
         }
+
+        private static IReadOnlyList<ServiceOperationMandate> LoadMandates(IConfigurationSection section,
+            ServiceClientInventorySnapshot inventory, IReadOnlyList<ServiceIdentityRouteDefinition> routes)
+        {
+            var mandates = new List<ServiceOperationMandate>();
+            var ids = new HashSet<Guid>();
+            foreach (var entry in Sequence(section, 128, required: false))
+            {
+                Fields(entry, "MandateId", "Version", "Status", "RegistrationId", "IdentityScopeId",
+                    "ServicePrincipalId", "ApplicationKey", "OperationKey", "ModelVersion", "ManifestSha256",
+                    "TenantId", "ResourceScopeId", "ResourceScopeType", "ExternalResourceId",
+                    "NotBefore", "ExpiresAt");
+                var mandateId = Identifier(Required(entry, "MandateId"));
+                if (!ids.Add(mandateId))
+                    throw new InvalidOperationException("Duplicate service operation mandate.");
+                var version = PositiveInt(Required(entry, "Version"));
+                var active = Required(entry, "Status") switch
+                {
+                    "active" => true,
+                    "revoked" => false,
+                    _ => throw new InvalidOperationException("Unsupported service operation mandate status.")
+                };
+                var placement = new ServiceClientPlacement(Identifier(Required(entry, "RegistrationId")),
+                    new ServicePrincipalReference(Identifier(Required(entry, "IdentityScopeId")),
+                        Identifier(Required(entry, "ServicePrincipalId"))),
+                    new ApplicationKey(Required(entry, "ApplicationKey")));
+                if (!inventory.Placements.Contains(placement))
+                    throw new InvalidOperationException("Service operation mandate has no matching reserved client.");
+                var operationKey = new ApplicationKey(Required(entry, "OperationKey")).Value;
+                var modelVersion = PositiveInt(Required(entry, "ModelVersion"));
+                var manifestPin = Digest(Required(entry, "ManifestSha256"), upper: false);
+                var operation = routes.SelectMany(route => route.Operations).SingleOrDefault(candidate =>
+                    candidate.OperationKey == operationKey &&
+                    candidate.Model.IdentityScopeId == placement.Principal.IdentityScopeId &&
+                    candidate.Model.Application == placement.Application &&
+                    candidate.Model.Version == modelVersion && candidate.ManifestSha256 == manifestPin);
+                if (operation is null || !operation.RequiresResource)
+                    throw new InvalidOperationException("Service operation mandate requires a matching pinned resource operation.");
+
+                var tenant = new TenantReference(placement.Principal.IdentityScopeId,
+                    Identifier(Required(entry, "TenantId")));
+                var target = new ResourceScopeReference(tenant, placement.Application,
+                    Identifier(Required(entry, "ResourceScopeId")));
+                var scopeType = new ResourceScopeTypeKey(Required(entry, "ResourceScopeType"));
+                var externalResourceId = Required(entry, "ExternalResourceId");
+                if (externalResourceId.Length > 200 || externalResourceId != externalResourceId.Trim() ||
+                    externalResourceId.Any(char.IsControl))
+                    throw new InvalidOperationException("Invalid service mandate external resource identifier.");
+                var notBefore = UtcTimestamp(Required(entry, "NotBefore"));
+                var expiresAt = UtcTimestamp(Required(entry, "ExpiresAt"));
+                if (expiresAt <= notBefore || expiresAt - notBefore > TimeSpan.FromHours(24))
+                    throw new InvalidOperationException("Local service mandates must have a positive validity window of at most 24 hours.");
+
+                mandates.Add(new ServiceOperationMandate(mandateId, version, active, placement,
+                    operation, target, scopeType, externalResourceId, notBefore, expiresAt));
+            }
+
+            return mandates.AsReadOnly();
+        }
+
+        private static DateTimeOffset UtcTimestamp(string value) =>
+            DateTimeOffset.TryParseExact(value, "yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var result)
+                ? result : throw new InvalidOperationException("Canonical UTC service mandate timestamp required.");
 
         private static void Fields(IConfigurationSection section, params string[] allowed)
         {
