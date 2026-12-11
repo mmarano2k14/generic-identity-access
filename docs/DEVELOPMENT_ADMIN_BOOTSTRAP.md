@@ -26,6 +26,9 @@ The bootstrap is idempotent for these identities. Re-running it resets the local
 
 ## Prerequisites
 
+For an existing consolidated installation (schema 0035), do not run this initial administrator bootstrap again merely to enable Service Identity: it resets the local administrator credential. Use the [current Service Identity installation, prerequisites and activation commands](service-identity/SERVICE_IDENTITY_FINAL_DELIVERY.md#current-local-installation-and-activation--2026-12-11).
+
+
 - .NET 10 SDK
 - PostgreSQL command-line tools on `PATH`
 - the default schema already applied
@@ -46,7 +49,7 @@ selected security manifest. An explicitly supplied `-ModelVersion` must still ma
 manifest exactly.
 
 For the current administration manifest this means a normal bootstrap command automatically
-uses model version 3:
+uses the model version in the selected manifest. Version 3 below is a historical example; use the version actually declared by the current file:
 
 ```powershell
 $env:PGPASSWORD = "<local-postgres-password>"
@@ -106,6 +109,10 @@ $env:IDENTITY_ACCESS_RBAC_REFERENCE_DIRECTORY = "D:\path\to\multiplexed-rbac\bin
 ```
 
 The runner configures the trusted local `admin-web` client, OIDC Authorization Code + PKCE, Bearer validation, routing, PostgreSQL, and external RBAC for the current process only. It creates a development OIDC signing key under `secrets/` if none exists.
+
+### Optional Service Identity HTTPS transport
+
+The ordinary API command above is unchanged. At an explicitly approved restart, the same launcher can take `-ServiceIdentityConfigurationFile` to add the local HTTPS listener on port 7080 while preserving port 5080, the existing issuer, clients and callbacks. Do not restart a running API merely to prepare the catalog. The [Service Identity runbook](service-identity/SERVICE_IDENTITY_FINAL_DELIVERY.md#current-local-installation-and-activation--2026-12-11) includes the certificate prerequisite, profile contract and complete commands.
 
 ## Start the Next.js host
 

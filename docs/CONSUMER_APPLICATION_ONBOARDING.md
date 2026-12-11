@@ -6,6 +6,8 @@
 
 ---
 
+For adding non-human principals to an already registered consumer (without resetting its users, policies or ResourceScopes), follow the [Service Identity prerequisites and local activation runbook](service-identity/SERVICE_IDENTITY_FINAL_DELIVERY.md#current-local-installation-and-activation--2026-12-11). Service authentication and service administration do not replace human OIDC or grant operational authority.
+
 ## 1. Purpose
 
 Generic Identity is designed to serve multiple consumer applications without embedding consumer-specific logic in the Identity repository.

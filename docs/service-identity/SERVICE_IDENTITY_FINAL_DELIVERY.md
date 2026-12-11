@@ -92,3 +92,75 @@ The historical acceptance above remains operator-reported. Promotion and the ope
 The trusted service route configuration accepts an optional paired `RbacProject` / `RbacNamespace` override. When both are absent, the existing administration coordinates remain the default. When present, the pair is used consistently for catalog validation, the explicit eligible operations and route-bound human service administration. The pinned model and its required declarations must match; incomplete pairs and mismatches fail closed. Global human administration configuration is unchanged. This is not a grant, a generic remote operation-admission endpoint, or a worker context. No migration or package version change. Local compilation and regression remain to be executed for this compatibility correction.
 
 The optional paired route fields `AdministrationModelVersion` / `AdministrationManifestSha256` pin a distinct registered model on the same application and identity scope. The business model retains its operation, policy and ResourceScope coordinates. The separate administration catalog is verified before publication against the same trusted route RBAC coordinates and all ten required service administration declarations. With neither field present, the original combined-model contract remains unchanged. This permits adoption without remapping existing business ResourceScopes. No policy assignment, human grant or database change is automatic.
+
+
+## Current local installation and activation — 2026-12-11
+
+**Authoritative checkout:** `D:\Dev\Personal\identity-access`, branch `main`. The earlier service-identity worktree is a retained development/backup history, not a second installation. The consolidated commit is `4ff4f5a`. Operator evidence: in-place database migration to 0035 with integrity validation passed; full clean local build GREEN (1,311 .NET tests, 81 SDK tests, four shared package typechecks and complete Next.js administration host build). The route-specific RBAC and separate administration model compatibility fixes were followed by the operator's successful integration readback. The consumer SDK rebuild and VERIDYRA integration build were reported GREEN. No npm registry publication or production deployment is claimed.
+
+### Prerequisites
+
+- .NET 10 SDK; PostgreSQL client tools (`psql`, `pg_dump`, `pg_restore`) for local migration/backup and readback; Node.js/npm for the SDK and consumer builds. The workstation used Node.js 26.5.0.
+- Existing configured local Identity database `generic_identity_access_default` at `127.0.0.1:5432`, schema `identity_access`, canonical migrations 0001–0035. Do not create/reset another database or rerun administrator bootstrap merely to enable services.
+- Preserve the existing full `IDENTITY_ACCESS_POSTGRES_DEFAULT` connection environment variable and existing routing, signing key, authentication clients, callbacks, OIDC issuer and human administrator authority. Configure connection credentials locally, never in source or shared logs.
+- The selected real RBAC reference directory must contain `Multiplexed.Rbac.Core.dll` and `Multiplexed.Abstractions.dll`; trusted activation pins must match these exact built artifacts.
+- A consumer-owned immutable administration manifest declaring the five service features with `read` and `write`; a registered operational model and explicitly eligible operations; an independently approved inventory history and model/RBAC pins. An initial empty inventory admits directory administration, not service-client authentication.
+- A trusted local HTTPS development certificate, with the consumer's Node TLS trust enabled when needed. Never disable certificate verification.
+
+### Build or refresh from the single main checkout
+
+```powershell
+cd D:\Dev\Personal\identity-access
+git pull --ff-only origin main
+dotnet test IdentityAccess.sln -c Release
+# Local consumer SDK artifact set (0.26.0 client; 1.5.0 shared packages):
+node scripts/shared-identity/build-local-consumer-packages.mjs
+# For an explicit release-artifact check, without publishing:
+node scripts/shared-identity/qualify-release-packages.mjs
+```
+
+Use the normal migration wrapper only for a confirmed older local schema that needs upgrading, during an approved maintenance interval with writers stopped. The operator's current schema 0035 is already verified; no additional migration is required.
+
+```powershell
+cd D:\Dev\Personal\identity-access
+# Only if upgrading an older, verified existing database:
+.\scripts\postgresql\upgrade-existing-local-default.ps1
+```
+
+### Normal API startup (unchanged)
+
+Keep the running API in place while preparing the consumer catalog and activation profile. When starting the ordinary local host, reuse the established command and database environment:
+
+```powershell
+cd D:\Dev\Personal\identity-access
+$rbac = 'D:\Dev\Personal\multiplexed-rbac\implementations\dotnet\src\Multiplexed.Rbac.Core\bin\Release\net10.0'
+.\scripts\authentication\run-dev-admin-api.ps1 -RbacReferenceDirectory $rbac
+```
+
+Existing API: `http://127.0.0.1:5080`; Swagger: `http://127.0.0.1:5080/swagger`. Existing clients remain `admin-web` → `admin-web`, `consumer-web` → `consumer-app`, `runtime-web` → `runtime-admin`. Preserve the original human OIDC issuer `http://127.0.0.1:5080` and configured runtime callback `http://127.0.0.1:3100/auth/callback` (and all other callbacks). The existing local HTTP transport remains for the existing human integrations.
+
+### Opt-in Service Identity activation (one process, additive TLS listener)
+
+The local launcher accepts `-ServiceIdentityConfigurationFile` as an optional trusted JSON profile. It maps that profile to process-only configuration and adds `https://localhost:7080` to the existing `http://127.0.0.1:5080` listener in the SAME API process. No second API, port replacement, human issuer change, database creation or automatic migration. An already-running HTTP-only process cannot acquire these startup settings without restarting. Prepare and register the catalog while the existing API runs; schedule an explicit controlled restart only when the operator approves it. Do not launch a second instance on 5080.
+
+```powershell
+# Preparation; does not restart the existing API.
+dotnet dev-certs https --trust
+dotnet dev-certs https --check --trust
+
+# ONLY at an approved restart of the existing API:
+cd D:\Dev\Personal\identity-access
+$rbac = 'D:\Dev\Personal\multiplexed-rbac\implementations\dotnet\src\Multiplexed.Rbac.Core\bin\Release\net10.0'
+$activationPath = '<absolute path to reviewed consumer activation JSON>'
+if (-not (Test-Path -LiteralPath $activationPath -PathType Leaf)) { throw 'Missing approved activation profile' }
+if ([string]::IsNullOrWhiteSpace($env:IDENTITY_ACCESS_POSTGRES_DEFAULT)) { throw 'Set the existing Identity connection first' }
+.\scripts\authentication\run-dev-admin-api.ps1 -RbacReferenceDirectory $rbac -ServiceIdentityConfigurationFile $activationPath
+```
+
+The JSON profile is the `ServiceIdentity` section object itself, not an entire appsettings file. Preserve explicit string scalars, complete append-only `InventoryHistory`, the expected inventory pin/revision, external DLL pins, exact prepared route/model pins and operation definitions. A distinct administration catalog can be pinned separately from the operational model on the same logical route. Do not overwrite a previously approved inventory or regenerate pins automatically after a mismatch. Keep the reviewed profile outside Git. See [trusted host configuration](TRUSTED_SERVICE_IDENTITY_HOST_PREPARATION.md) for the configuration contract; the paired route RBAC and administration-model extensions are specified above.
+
+After startup, verify the existing HTTP clients still work, TLS certificate validation succeeds, and authenticated service administration resolves the exact application/scope. The reusable React administration page receives only authenticated server actions, not credentials. Token exchange and validation use HTTPS; no `-k`, certificate validation bypass, human-session impersonation or service token in browser props.
+
+To return to ordinary local operation after a failed service-enabled startup, use the original launcher command without the optional configuration profile. Preserve the existing connection, signing key and configuration; do not reset the database or delete inventory history.
+
+**Current acceptance boundary:** On 2026-12-11 the consumer registered the ten service administration declarations, confirmed the operational model/policy/ResourceScope remained unchanged, prepared revision-one empty inventory and reported `dotnet dev-certs https --trust` succeeded. The running HTTP API was intentionally not stopped. Actual service-enabled startup, live TLS, human-authorized directory enrollment, reserved-client/key lifecycle, token exchange/revocation and consumer mandate/effect authorization remain unverified. The business worker must not start on authentication evidence alone. All workstation outcomes here are operator-reported, not independently executed in the authoring environment.

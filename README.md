@@ -4,6 +4,10 @@ Generic Identity & Access is a reusable, application-neutral identity, authentic
 
 The repository provides a server-authoritative identity core together with a categorized public SDK that consumer applications can integrate without copying authentication logic, RBAC evaluation, tenant routing, or security administration behavior.
 
+## Current local installation — 2026-12-11
+
+The consolidated `main` checkout uses one API and the canonical PostgreSQL migrations 0001–0035. Existing human integrations retain their HTTP endpoint at `http://127.0.0.1:5080`. Service Identity is opt-in, with a separate HTTPS listener on the same process. See the [current prerequisites, build, SDK distribution, activation and acceptance status](docs/service-identity/SERVICE_IDENTITY_FINAL_DELIVERY.md#current-local-installation-and-activation--2026-12-11). The operator has confirmed the consolidated full local build and schema upgrade; the consumer's live service enrollment is still pending.
+
 ## Core responsibilities
 
 Generic Identity & Access owns:
@@ -13,6 +17,7 @@ Identity scopes
 Users and credentials
 Tenants and tenant memberships
 Authentication and session validation
+Non-human principals, signed service assertions, access-token revocation and service policy assignments
 Authorization and RBAC evaluation
 Groups and managed policies
 Resource scopes
@@ -173,7 +178,6 @@ src/
   IdentityAccess.Mfa.*
   IdentityAccess.Rbac*/
   OrganizationDirectory.*/
-  OrganisationProfile.*/
 
 clients/
   typescript/
@@ -190,7 +194,6 @@ examples/
 docs/
   shared-identity/
   organization-directory/
-  organisation-profile/
 
 scripts/
   shared-identity/
@@ -198,7 +201,7 @@ scripts/
   postgresql/
 ```
 
-`OrganisationProfile` remains outside the categorized Generic Identity SDK boundary. It is co-located but owns application-semantic profile concerns rather than core identity or authorization semantics.
+`OrganisationProfile` has been [retired from Generic Identity](docs/shared-identity/ORGANISATION_PROFILE_RETIREMENT.md). Business profiles and domain registries remain consumer-owned concerns; no retired data is deleted merely by enabling Service Identity.
 
 ## Verification
 
