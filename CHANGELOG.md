@@ -1,3 +1,11 @@
+# Service Identity — final integrated delivery accepted (unreleased)
+
+**Date:** 2026-12-11
+
+- Operator reported `SI-FINAL - ALL GREEN` after the two final qualification hotfixes: `3d2aba2` repairs incomplete local TypeScript installations; `8833895` fixes strict optional-property forwarding without removing resource-scope functionality.
+- Accepted source commit: `8833895805182a98c1663bc4513f0b4334887b1d`. The frozen Service Identity development and qualification scope is closed, with no new milestones. Final artifacts were not independently inspected by the author.
+- Documentation-only closure. Main, historical migrations, code, package publication and operational deployment remain unchanged. [Final acceptance](docs/service-identity/SERVICE_IDENTITY_FINAL_DELIVERY.md).
+
 # Service Identity — final integrated delivery candidate (unreleased)
 
 **Date:** 2026-12-11
