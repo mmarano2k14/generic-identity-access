@@ -99,6 +99,8 @@ admin
 
 ## Start the API
 
+**Preferred for the existing consolidated installation:** initialize the private [local JSON configuration](LOCAL_JSON_CONFIGURATION.md) once, then run `run-dev-admin-api.ps1` with no arguments. The environment-variable commands below are retained for legacy bootstrap/development use.
+
 Set the PostgreSQL connection string and external RBAC reference directory, then run:
 
 ```powershell
