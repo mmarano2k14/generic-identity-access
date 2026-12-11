@@ -69,3 +69,20 @@ The qualification does not perform npm publication, version promotion, operation
 ## Acceptance record
 
 The operator reported `SI-FINAL - ALL GREEN` after fixes `3d2aba2` (repair incomplete local TypeScript installations) and `8833895` (omit absent optional ResourceScope props without removing existing features). An earlier qualification log recorded 1,324 passing ordinary .NET tests, zero failures and zero skips. The final marker confirms operator-reported completion of the combined qualification runner, not independent inspection of its artifacts. Acceptance is limited to the tested development scope. Main, production deployment and published package versions remain unchanged. Consumer integration is separate work, not another milestone of this completed delivery.
+
+
+## Consolidation into the existing local database
+
+At the operator's request following SI-FINAL acceptance, migrations 0029–0035 have been promoted unchanged from the staged directory to the ordinary `Migrations` directory. The application migrator and the existing PostgreSQL scripts now consume the same canonical 0001–0035 catalog. Historical prefixes are retained exclusively to reproduce upgrade paths in the isolated native fixture; they are not alternative deployable schemas.
+
+This changes neither the migration filenames nor their SQL bodies or normalized checksums. No new migration, schema fork, human credential reset, data import from the qualification database, or automatic grant is introduced.
+
+The existing `generic_identity_access_default` database must be upgraded in place after validating the promoted build. Stop the running local API/UI and any consumers writing to this database. From the normal repository worktree, after fast-forward integration of the validated branch, run:
+
+```powershell
+.\scripts\postgresql\upgrade-existing-local-default.ps1
+```
+
+The wrapper refuses any nonlocal or different database in the existing API connection environment variable `IDENTITY_ACCESS_POSTGRES_DEFAULT`. It checks the actual database/port and exact recorded migration history before applying anything. It creates a local custom-format backup outside Git, checks that its archive listing can be read, and invokes the same ordinary `apply-default-schema.ps1` and `verify-migration-integrity.ps1` scripts. Each pending SQL migration and its metadata are committed together. No database is created or reset, no scratch database is used, and no restore is automatically attempted. A failed migration stops the operation; the retained backup and recorded history permit supervised recovery or continuation.
+
+The historical acceptance above remains operator-reported. Promotion and the operational upgrade have not been executed by the author. An actual service-enabled host still requires approved inventory/manifest pins and HTTPS transport; schema promotion alone does not enable the feature or change existing human permissions. Main is fast-forwarded only after validation.
