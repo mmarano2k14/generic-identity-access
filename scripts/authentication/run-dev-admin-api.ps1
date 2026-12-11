@@ -13,7 +13,10 @@ Set-StrictMode -Version Latest
 # Prefer the private JSON configuration on ordinary local startup. Explicit
 # legacy arguments retain the original runner for existing consumers.
 $legacyArguments = @('RbacReferenceDirectory', 'RoutingFile', 'SigningKeyPath', 'ServiceIdentityConfigurationFile')
-$hasLegacyArguments = @($legacyArguments | Where-Object { $PSBoundParameters.ContainsKey($_) }).Count -gt 0
+$hasLegacyArguments = $false
+foreach ($argumentName in $legacyArguments) {
+    if ($PSBoundParameters.ContainsKey($argumentName)) { $hasLegacyArguments = $true; break }
+}
 if ($PSBoundParameters.ContainsKey('ConfigurationFile') -and $hasLegacyArguments) {
     throw 'ConfigurationFile cannot be combined with legacy configuration arguments.'
 }
