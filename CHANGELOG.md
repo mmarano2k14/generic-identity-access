@@ -1,3 +1,11 @@
+# Service Identity — contextual help drawer (unreleased)
+
+**Date:** 2026-12-11
+
+- Added a compact in-app Help drawer to the shared React workspace, with five enrollment steps, current-section highlighting, and expandable RSA/troubleshooting notes.
+- Reuses the accessible IdentityDrawer and shared theme; no action callbacks, credentials or deployment-specific IDs in help content. Available to read-only page users.
+- UI-only source change; package typecheck and browser acceptance pending. No API, migrations, permissions, keys or inventory changes.
+
 # Service Identity — shared administration drawer (unreleased)
 
 **Date:** 2026-12-11
