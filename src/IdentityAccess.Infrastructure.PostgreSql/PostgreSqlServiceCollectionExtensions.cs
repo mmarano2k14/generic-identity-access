@@ -135,8 +135,8 @@ namespace IdentityAccess.Infrastructure.PostgreSql
 
         /// <summary>
         /// Explicitly registers the staged service-identity storage contracts for host preparation.
-        /// The ordinary PostgreSQL registration and migration contract are unchanged.
-        /// Callers must separately verify the complete staged schema before using these services.
+        /// The ordinary migration contract uses the complete canonical identity schema.
+        /// Callers must separately verify that schema before using these services.
         /// </summary>
         public static IServiceCollection AddStagedServiceIdentityStores(this IServiceCollection services)
         {
