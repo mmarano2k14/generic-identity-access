@@ -11,10 +11,9 @@ using Npgsql;
 
 namespace IdentityAccess.Tests.PostgreSql
 {
-    /// <summary>Opt-in candidate DDL, real isolated PostgreSQL, no Identity host or live grant.</summary>
+    /// <summary>Opt-in canonical upgrade and routed store, real isolated PostgreSQL, no live grant.</summary>
     public sealed class ServiceOperationMandateRegistryNativeTests(ITestOutputHelper output)
     {
-        private const string ResourceName = "IdentityAccess.Tests.Qualification.ServiceOperationMandates.sql";
         private static readonly ApplicationKey App = new("mandate-worker");
         private sealed record Fixture(ResolvedDatabaseRoute Route, ServiceClientPlacement Placement,
             TenantReference Tenant, ResourceScopeReference Resource, int Model, string Manifest);
@@ -51,26 +50,46 @@ namespace IdentityAccess.Tests.PostgreSql
             var factory = new ServicePrincipalQualificationConnectionFactory(settings.ConnectionString, database);
             var firstRoute = Route();
             var secondRoute = Route();
-            await new PostgreSqlSchemaMigrator(factory).MigrateAsync(firstRoute, token);
+            var migrator = new PostgreSqlSchemaMigrator(factory);
+            await migrator.MigrateWithStagedServiceTokenRevocationAuditAsync(firstRoute, token);
             await using var db = await factory.OpenNativeAsync(firstRoute, token);
             var before = await MigrationSnapshot(db, token);
             Assert.Equal(35L, await ScalarLong(db, "SELECT count(*) FROM identity_access.schema_migrations", token));
             Assert.Equal(35L, await ScalarLong(db, "SELECT max(version)::bigint FROM identity_access.schema_migrations", token));
-            using var stream = typeof(ServiceOperationMandateRegistryNativeTests).Assembly.GetManifestResourceStream(ResourceName)
-                ?? throw new InvalidOperationException("Missing isolated mandate DDL resource.");
-            using var reader = new StreamReader(stream);
-            var sql = await reader.ReadToEndAsync(token);
-            await using (var tx = await db.BeginTransactionAsync(token))
-            {
-                await using var ddl = new NpgsqlCommand(sql, db, tx);
-                await ddl.ExecuteNonQueryAsync(token);
-                await tx.CommitAsync(token);
-            }
-            Assert.Equal(before, await MigrationSnapshot(db, token));
-            output.WriteLine("PASS: staged 0036 DDL on generated scratch database; canonical migration ledger unchanged");
-
             var a = await Seed(factory, firstRoute, token);
             var b = await Seed(factory, secondRoute, token);
+            var parents = await ParentSnapshot(db, token);
+            var store = new PostgreSqlServiceOperationMandateStore(factory);
+            var readiness = new PostgreSqlServiceIdentitySchemaReadinessProbe(factory);
+            var notReady = await Assert.ThrowsAsync<PostgreSqlStorageException>(() => readiness.VerifyAsync(firstRoute, token));
+            Assert.Equal(PostgreSqlStorageFailure.MigrationIntegrityViolation, notReady.Failure);
+            var missing = await Assert.ThrowsAsync<PostgresException>(() => store.GetHeadAsync(firstRoute, Guid.NewGuid(), token));
+            Assert.Equal("42P01", missing.SqlState);
+
+            await migrator.MigrateAsync(firstRoute, token);
+            var upgraded = await MigrationSnapshot(db, token);
+            Assert.Equal(before, await MigrationSnapshot(db, token, 35));
+            Assert.Equal(36L, await ScalarLong(db, "SELECT count(*) FROM identity_access.schema_migrations", token));
+            Assert.Equal(36L, await ScalarLong(db, "SELECT max(version)::bigint FROM identity_access.schema_migrations", token));
+            Assert.Equal(parents, await ParentSnapshot(db, token));
+            Assert.Equal(0L, await ScalarLong(db, "SELECT count(*) FROM identity_access.service_operation_mandate_events", token));
+            var migration = Assert.Single(PostgreSqlSchemaMigrator.LoadMigrations(), item => item.Version == 36);
+            Assert.Equal("0036_service_operation_mandates.sql", migration.Name);
+            await using (var checksum = new NpgsqlCommand("SELECT trim(checksum) FROM identity_access.schema_migrations WHERE version=36", db))
+                Assert.Equal(migration.Checksum, (string?)await checksum.ExecuteScalarAsync(token));
+            await migrator.MigrateAsync(firstRoute, token);
+            Assert.Equal(upgraded, await MigrationSnapshot(db, token));
+            await readiness.VerifyAsync(firstRoute, token);
+            await readiness.VerifyAsync(secondRoute, token);
+            var oldCatalog = await Assert.ThrowsAsync<PostgreSqlStorageException>(() =>
+                migrator.MigrateWithStagedServiceTokenRevocationAuditAsync(firstRoute, token));
+            Assert.Equal(PostgreSqlStorageFailure.MigrationIntegrityViolation, oldCatalog.Failure);
+            Assert.Equal(upgraded, await MigrationSnapshot(db, token));
+            output.WriteLine("PASS: canonical 0035 to 0036 upgrade; prior ledger and registered parents unchanged; readiness and repeat migration verified");
+            output.WriteLine("Migration 0036 SHA-256 (normalized LF): " + migration.Checksum);
+            Assert.Null(await store.GetHeadAsync(firstRoute, Guid.NewGuid(), token));
+            output.WriteLine("PASS: missing migration fails closed; empty upgraded registry returns no head");
+
             var id = Guid.NewGuid();
             var now = await Clock(db, token);
             var oldStart = now.AddHours(-2);
@@ -84,6 +103,17 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Equal(3, original.Version);
             Assert.Equal(1, otherOriginal.Version);
             Assert.Equal("imported", original.Kind);
+            var firstHead = await RequireStoreHead(store, a, id, original, token);
+            var otherHead = await RequireStoreHead(store, b, id, otherOriginal, token);
+            Assert.False(firstHead.IsWithinValidityWindow(await Clock(db, token)));
+            Assert.True(otherHead.IsWithinValidityWindow(await Clock(db, token)));
+            var otherApplicationRoute = new ResolvedDatabaseRoute(
+                new DatabaseRouteRequest(new ApplicationKey("unrelated-app"), firstRoute.Request.IdentityScopeId),
+                firstRoute.DestinationKey, firstRoute.ConnectionSecretReference,
+                firstRoute.ConfigurationRevision, firstRoute.RouteVersion);
+            Assert.Null(await store.GetHeadAsync(otherApplicationRoute, id, token));
+            Assert.Null(await store.GetHeadAsync(secondRoute, Guid.NewGuid(), token));
+            output.WriteLine("PASS: exact routed store readback, expired and live imported heads, same ID in distinct scopes, foreign application excluded");
             await Reject(() => Insert(db, null, b, id, 2, 2, "activated", liveStart, liveEnd, token), "23514");
             await Reject(() => Insert(db, null, a, id, 3, 4, "activated", liveStart, liveEnd, token), "23514");
             await Reject(() => Insert(db, null, a, id, 2, 5, "activated", liveStart, liveEnd, token), "23514");
@@ -107,6 +137,10 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Equal(2L, successor.Revision);
             Assert.Equal(4, successor.Version);
             Assert.Equal("activated", successor.Kind);
+            var activeHead = await RequireStoreHead(store, a, id, successor, token);
+            Assert.True(activeHead.IsWithinValidityWindow(await Clock(db, token)));
+            Assert.Equal(4, activeHead.Version);
+            Assert.Equal(otherHead, await store.GetHeadAsync(b.Route, id, token));
             Assert.Equal(original, await ReadVersion(db, a, id, 1, token));
             Assert.Equal(otherOriginal, await ReadHead(db, b, id, token));
             output.WriteLine("PASS: twelve competing successors, one committed V4, previous V3 retained and separate route unchanged");
@@ -116,6 +150,13 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Single(revocations, result => result);
             var revoked = await ReadHead(db, a, id, token);
             Assert.Equal(successor with { Revision = 3, Kind = "revoked" }, revoked);
+            var revokedHead = await RequireStoreHead(store, a, id, revoked, token);
+            Assert.Equal(ServiceOperationMandateEventKind.Revoked, revokedHead.EventKind);
+            Assert.False(revokedHead.IsWithinValidityWindow(await Clock(db, token)));
+            Assert.Equal(4, revokedHead.Version);
+            Assert.Equal(3L, revokedHead.Revision);
+            Assert.Equal(otherHead, await store.GetHeadAsync(b.Route, id, token));
+            output.WriteLine("PASS: fresh store resolves successor then terminal revocation; never resurrects older active version");
             Assert.Equal(successor, await ReadVersion(db, a, id, 2, token));
             await Reject(() => Insert(db, null, a, id, 4, 5, "activated", start, end, token), "23514");
             await Reject(() => Insert(db, null, a, id, 4, 4, "revoked", successor.Start, successor.End, token), "23514");
@@ -162,6 +203,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 await tx.RollbackAsync(token);
             }
             Assert.Equal(eventCount, await ScalarLong(db, "SELECT count(*) FROM identity_access.service_operation_mandate_events", token));
+            Assert.Null(await store.GetHeadAsync(a.Route, rollbackId, token));
             Assert.Equal(7L, eventCount);
             Assert.Equal(eventCount, await ScalarLong(db, """
                 SELECT count(*) FROM identity_access.security_mutation_events
@@ -179,10 +221,49 @@ namespace IdentityAccess.Tests.PostgreSql
                    'client_registration_id',e.client_registration_id,'tenant_id',e.tenant_id,
                    'resource_scope_id',e.resource_scope_id);
                 """, token));
-            Assert.Equal(before, await MigrationSnapshot(db, token));
+            Assert.Equal(upgraded, await MigrationSnapshot(db, token));
+            Assert.Equal(revokedHead, await store.GetHeadAsync(a.Route, id, token));
+            await readiness.VerifyAsync(firstRoute, token);
             output.WriteLine("PASS: seven retained events, exact co-committed mutation audit, rollback and unchanged canonical migration ledger");
             output.WriteLine("DYNAMIC MANDATE REGISTRY NATIVE FOUNDATION - GREEN");
+            output.WriteLine("DYNAMIC MANDATE CANONICAL MIGRATION AND ROUTED STORE - GREEN");
             output.WriteLine("Scratch database retained for inspection: " + database + "; no operational schema, live Identity or worker effects changed.");
+        }
+
+        private static async Task<ServiceOperationMandateHead> RequireStoreHead(IServiceOperationMandateStore store,
+            Fixture fixture, Guid id, Head expected, CancellationToken token)
+        {
+            var observed = await store.GetHeadAsync(fixture.Route, id, token);
+            Assert.NotNull(observed);
+            Assert.Equal(id, observed.MandateId);
+            Assert.Equal(expected.Revision, observed.Revision);
+            Assert.Equal(expected.Version, observed.Version);
+            Assert.Equal(expected.Kind, observed.EventKind.ToString().ToLowerInvariant());
+            Assert.Equal(expected.Start, observed.NotBefore);
+            Assert.Equal(expected.End, observed.ExpiresAt);
+            Assert.Equal(expected.Operation, observed.OperationKey);
+            Assert.Equal(fixture.Resource, observed.Target);
+            Assert.Equal(expected.Resource, observed.Target.ResourceScopeId);
+            Assert.Equal(fixture.Placement, observed.Placement);
+            Assert.Equal(fixture.Manifest, observed.ManifestSha256);
+            Assert.Equal(new ApplicationSecurityModelReference(fixture.Route.Request.IdentityScopeId,
+                fixture.Route.Request.Application, fixture.Model), observed.Model);
+            Assert.Equal(new ResourceScopeTypeKey("business"), observed.ScopeType);
+            Assert.Equal("fixture-resource", observed.ExternalResourceId);
+            return observed;
+        }
+
+        private static async Task<string> ParentSnapshot(NpgsqlConnection db, CancellationToken token)
+        {
+            await using var command = new NpgsqlCommand("""
+                SELECT jsonb_build_object(
+                    'principals', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.identity_scope_id, p.service_principal_id) FROM identity_access.service_principals p),
+                    'clients', (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.client_registration_id) FROM identity_access.service_client_registrations c),
+                    'models', (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.identity_scope_id, m.application_key, m.model_version) FROM identity_access.application_security_model_registrations m),
+                    'resources', (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.identity_scope_id, r.tenant_id, r.application_key, r.resource_scope_id) FROM identity_access.resource_scopes r)
+                )::text;
+                """, db);
+            return (string)(await command.ExecuteScalarAsync(token) ?? throw new InvalidOperationException("Missing registered parent snapshot."));
         }
 
         private static ResolvedDatabaseRoute Route() => new(new DatabaseRouteRequest(App, Guid.NewGuid()),
@@ -318,11 +399,13 @@ namespace IdentityAccess.Tests.PostgreSql
             return r.GetFieldValue<DateTimeOffset>(0);
         }
 
-        private static async Task<string> MigrationSnapshot(NpgsqlConnection db, CancellationToken token)
+        private static async Task<string> MigrationSnapshot(NpgsqlConnection db, CancellationToken token, int through = int.MaxValue)
         {
             await using var command = new NpgsqlCommand("""
-                SELECT jsonb_agg(to_jsonb(m) ORDER BY version)::text FROM identity_access.schema_migrations m;
+                SELECT jsonb_agg(to_jsonb(m) ORDER BY version)::text FROM identity_access.schema_migrations m
+                WHERE version <= @through;
                 """, db);
+            command.Parameters.AddWithValue("through", through);
             return (string)(await command.ExecuteScalarAsync(token) ?? throw new InvalidOperationException("Missing migration snapshot."));
         }
 

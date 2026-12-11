@@ -46,7 +46,7 @@ if ($server -notin @('localhost', '127.0.0.1', '::1') -or $configuredDatabase -c
 }
 
 $migrations = @(Get-ChildItem -LiteralPath (Join-Path $root 'src\IdentityAccess.Infrastructure.PostgreSql\Migrations') -Filter '*.sql' -File | Sort-Object Name)
-if ($migrations.Count -ne 35) { throw 'Expected the complete canonical migration catalog 0001-0035.' }
+if ($migrations.Count -ne 36) { throw 'Expected the complete canonical migration catalog 0001-0036.' }
 
 function Get-Checksum([string]$Path) {
     $sql = [System.IO.File]::ReadAllText($Path).Replace("`r`n", "`n").Replace("`r", "`n")
@@ -99,17 +99,17 @@ try {
 
     # Refuse missing, unknown, gapped or changed history before invoking any migration.
     $before = @(Read-PostgreSql 'SELECT version, name, trim(checksum) FROM identity_access.schema_migrations ORDER BY version;')
-    if ($before.Count -lt 28 -or $before.Count -gt 35) {
-        throw 'Expected a previously initialized identity schema at version 0028 through 0035.'
+    if ($before.Count -lt 28 -or $before.Count -gt 36) {
+        throw 'Expected a previously initialized identity schema at version 0028 through 0036.'
     }
     for ($i = 0; $i -lt $before.Count; $i++) {
         if ($before[$i] -cne $catalog[$i]) {
             throw "Existing migration history differs at position $($i + 1). Nothing has been migrated."
         }
     }
-    Write-Host "Verified existing migration history: $($before.Count) / 35."
+    Write-Host "Verified existing migration history: $($before.Count) / 36."
 
-    if ($before.Count -lt 35) {
+    if ($before.Count -lt 36) {
         # Store a full database backup outside the repository. It contains sensitive identity data.
         if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { throw 'LOCALAPPDATA is required for the private local backup.' }
         $backupDirectory = Join-Path $env:LOCALAPPDATA 'GenericIdentity\Backups'
@@ -133,7 +133,7 @@ try {
     for ($i = 0; $i -lt $catalog.Count; $i++) {
         if ($after[$i] -cne $catalog[$i]) { throw 'Final migration history does not match the canonical catalog.' }
     }
-    Write-Host "Database $database is on the canonical schema 0035. Existing migration history verified." -ForegroundColor Green
+    Write-Host "Database $database is on the canonical schema 0036. Existing migration history verified." -ForegroundColor Green
 }
 finally {
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }

@@ -11,9 +11,6 @@
   <PropertyGroup Condition="'$(ServiceOperationMandateNativeQualification)' == 'true'">
     <DefineConstants>$(DefineConstants);SERVICE_OPERATION_MANDATE_NATIVE_QUALIFICATION</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(ServiceOperationMandateNativeQualification)' == 'true'">
-    <EmbeddedResource Include="../../docs/service-identity/schema-candidates/0036_service_operation_mandates.sql" LogicalName="IdentityAccess.Tests.Qualification.ServiceOperationMandates.sql" />
-  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />

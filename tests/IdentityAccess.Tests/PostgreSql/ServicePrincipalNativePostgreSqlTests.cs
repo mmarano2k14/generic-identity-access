@@ -271,7 +271,7 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.NotNull(retainedPrincipal);
             Assert.Equal(final.Version, retainedPrincipal.Version);
             Assert.Equal(final.Value.Status, retainedPrincipal.Value.Status);
-            output.WriteLine("PASS: canonical 0001-0035 migration replay and retained service registration");
+            output.WriteLine("PASS: canonical 0001-0036 migration replay and retained service registration");
 
             output.WriteLine("SI-FINAL HTTP SCENARIO PASSED: separate issuance, online validation, human admin, terminal revocation and persisted evidence.");
         }
