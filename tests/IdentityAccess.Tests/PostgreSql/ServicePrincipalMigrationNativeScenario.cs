@@ -42,9 +42,9 @@ namespace IdentityAccess.Tests.PostgreSql
             await migrator.MigrateWithStagedServiceIdentityAsync(route, token);
             Assert.Equal(after.ToArray(), (await ReadMetadataAsync(factory, route, token)).ToArray());
 
-            // The ordinary migration set retains fail-closed behavior for a newer schema.
+            // The historical baseline retains fail-closed behavior for a newer schema.
             // This exercises the same version-set check, not a separately compiled old executable.
-            var rejected = await Assert.ThrowsAsync<PostgreSqlStorageException>(() => migrator.MigrateAsync(route, token));
+            var rejected = await Assert.ThrowsAsync<PostgreSqlStorageException>(() => migrator.MigrateBaselineForQualificationAsync(route, token));
             Assert.Equal(PostgreSqlStorageFailure.MigrationIntegrityViolation, rejected.Failure);
             Assert.Equal(after.ToArray(), (await ReadMetadataAsync(factory, route, token)).ToArray());
 
