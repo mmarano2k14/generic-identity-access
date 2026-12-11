@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode } from "react";
+import { ServiceIdentityHelp } from "./ServiceIdentityHelp";
 import type { GenericIdentityServiceIdentityAdministration } from "@generic-identity/auth";
 import type {
   IdentityServiceAssignmentRecord, IdentityServiceAssignmentStatus, IdentityServiceClientRecord,
@@ -237,7 +238,7 @@ export function ServiceIdentityAdministrationPage({ actions, canManage = {}, ini
 
   const editor = drawer && drawer.kind !== "details" && drawer.kind !== "confirm" ? renderEditor(drawer.kind) : null;
   return <IdentityPageFrame title="Service identities" description="Govern machine identities, credentials and scoped access without exposing private signing material."
-    actions={canManage.principals ? <IdentityButton variant="primary" disabled={busy} onClick={() => open({ kind: "principal" })}>+ New principal</IdentityButton> : null}>
+    actions={<><ServiceIdentityHelp section={section} disabled={busy || drawer !== null} />{canManage.principals ? <IdentityButton variant="primary" disabled={busy} onClick={() => open({ kind: "principal" })}>+ New principal</IdentityButton> : null}</>}>
     <div className="gi-service-workspace">
       {error && !drawer ? <p className="gi-form-error gi-service-status" role="alert">{error}</p> : null}
       {notice ? <p className="gi-service-status" role="status">{notice}</p> : null}
