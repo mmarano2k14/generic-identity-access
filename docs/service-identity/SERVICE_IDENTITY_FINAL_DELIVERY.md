@@ -1,12 +1,12 @@
-# Service Identity — final delivery candidate
+# Service Identity — final delivery accepted
 
 **Date:** 2026-12-11  
 **Branch:** development/service-identity  
-**Acceptance:** SI-05b1 ALL GREEN reported by the operator. The combined final candidate is published; final local execution has not been performed by the author.
+**Acceptance:** SI-FINAL - ALL GREEN reported by the operator on 2026-12-11 after the TypeScript toolchain repair and strict optional-prop fix. Accepted source commit: `8833895805182a98c1663bc4513f0b4334887b1d`. Development and qualification of the frozen scope are closed. Final TRX files, package manifests and execution logs were not independently inspected by the author.
 
 ## Frozen delivery scope
 
-The final delivery combines the qualified service identity foundation, prepared runtime, HTTPS transport, governed administration, existing TypeScript connector, Generic Identity SDK facade and reusable React administration page. There are no additional service identity development milestones in this delivery. Resolve blocking qualification failures only.
+The final delivery combines the qualified service identity foundation, prepared runtime, HTTPS transport, governed administration, existing TypeScript connector, Generic Identity SDK facade and reusable React administration page. There are no remaining service identity development milestones in this delivery. Future changes require a separately agreed scope.
 
 The API remains opt-in, Development/Testing-only and prepared using the existing independently approved inventory, schema, route, manifest and external RBAC pins. No historical SQL or human OIDC protocol changes are introduced. The service HTTP routes are mapped only when preparation has succeeded. Existing controller endpoints retain their behavior.
 
@@ -65,3 +65,7 @@ The reusable @generic-identity/react ServiceIdentityAdministrationPage takes aut
 Run scripts/service-identity/qualify-persistence.ps1 with the previously qualified RBAC reference directory. The single final marker is SI-FINAL - ALL GREEN. It requires the existing real external RBAC suite, complete staged PostgreSQL scenario including HTTPS-scheme TestServer exchange, online validation and governed revocation, all prior focused tests, 11 HTTP contract tests, ordinary regression, legacy TypeScript build/tests, shared package typechecks and five local package artifact checks.
 
 The qualification does not perform npm publication, version promotion, operational database migration or a merge to main. Candidate tarballs retain the existing package versions and are written under this run's isolated results directory, not the established release directory. The existing production-environment startup refusal remains. TestServer exercises the HTTPS request scheme, not a network TLS handshake; the native human context is a clearly identified test fixture, not a live human OIDC session. Consumer-specific operation binding and deployment are outside this frozen Generic Identity delivery scope.
+
+## Acceptance record
+
+The operator reported `SI-FINAL - ALL GREEN` after fixes `3d2aba2` (repair incomplete local TypeScript installations) and `8833895` (omit absent optional ResourceScope props without removing existing features). An earlier qualification log recorded 1,324 passing ordinary .NET tests, zero failures and zero skips. The final marker confirms operator-reported completion of the combined qualification runner, not independent inspection of its artifacts. Acceptance is limited to the tested development scope. Main, production deployment and published package versions remain unchanged. Consumer integration is separate work, not another milestone of this completed delivery.
