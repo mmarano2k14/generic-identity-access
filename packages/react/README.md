@@ -53,3 +53,8 @@ Shared pages receive already-authorized data and consumer-supplied actions. They
 The shared `ServiceIdentityAdministrationPage` presents one section at a time, keeps principal/client/tenant context visible, and moves all data-entry and lifecycle confirmation into the drawer. Hosts may supply an authenticated `initialPrincipals` page (offset 0, limit 50) to avoid an extra initial browser request. Existing authenticated action callbacks, server authorization and optimistic concurrency coordinates are unchanged. Reserved clients and public keys are exact-ID lookups because the current contract does not provide their inventory lists. Client and assignment context is reset when the selected principal changes. No automatic activation, grant creation, or token issuance is performed.
 
 UI refactor source published; package typecheck, consuming application build and real browser keyboard/drawer interaction remain local acceptance gates.
+
+
+### Contextual Service Identity help
+
+The Service Identity workspace includes a read-only Help button available to every authorized page reader. It opens the existing IdentityDrawer with a five-step enrollment guide, highlights the current section, and offers optional expandable notes for RSA key format, a protected-key OpenSSL example, troubleshooting and key rotation. No action callbacks, deployment coordinates or credentials are passed to the help component. The guide is shared across consumers and does not change authorization, inventory or service lifecycle state. Browser acceptance and local typecheck remain pending for this UI-only increment.
