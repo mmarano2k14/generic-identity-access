@@ -1,0 +1,262 @@
+using IdentityAccess.Api.Security;
+using IdentityAccess.Application.Administration;
+using IdentityAccess.Application.Authentication;
+using IdentityAccess.Application.Authorization;
+using IdentityAccess.Application.Routing;
+using IdentityAccess.Application.Storage;
+using IdentityAccess.Authorization;
+using IdentityAccess.Domain;
+using IdentityAccess.Infrastructure.Authentication;
+using IdentityAccess.Rbac;
+using IdentityAccess.Tests.Authentication;
+using Microsoft.AspNetCore.Http;
+
+namespace IdentityAccess.Tests.Authorization
+{
+    public sealed class ServiceOperationMandateTests
+    {
+        private const string Prefix = ServiceIdentityHostTestConfiguration.Prefix;
+        private const string MandatePrefix = Prefix + "OperationMandates:0:";
+        private static readonly CapabilityKey Read = new("asset", "registry", "read");
+
+        private static ConfiguredAuthenticationClientRegistry Humans() => new([
+            new AuthenticationClientRegistration("fixture-human", new ApplicationKey("human-app"),
+                "login-context", ["https://fixture.example.test/callback"])
+        ]);
+
+        private static ServiceIdentityHostConfiguration Load(Dictionary<string, string?> values) =>
+            ServiceIdentityHostConfiguration.Load(ServiceIdentityHostTestConfiguration.Section(values),
+                new OidcOptions { Issuer = ServiceIdentityHostTestConfiguration.Issuer },
+                Humans(), ServiceIdentityHostTestConfiguration.Options);
+
+        private static Dictionary<string, string?> Values(ServiceAuthenticationTestFixture f)
+        {
+            var catalog = ServiceIdentityHostTestConfiguration.Catalog(f.Placement.Principal.IdentityScopeId, f.Placement.Application);
+            var values = ServiceIdentityHostTestConfiguration.Values(catalog, f.Placement, new string('A', 64), new string('B', 64));
+            values[Prefix + "Routes:0:Operations:0:RequiresResource"] = "true";
+            foreach (var (key, value) in new Dictionary<string, string>
+            {
+                ["MandateId"] = Guid.NewGuid().ToString("D"), ["Version"] = "1", ["Status"] = "active",
+                ["RegistrationId"] = f.Placement.RegistrationId.ToString("D"),
+                ["IdentityScopeId"] = f.Placement.Principal.IdentityScopeId.ToString("D"),
+                ["ServicePrincipalId"] = f.Placement.Principal.ServicePrincipalId.ToString("D"),
+                ["ApplicationKey"] = f.Placement.Application.Value, ["OperationKey"] = "read-asset",
+                ["ModelVersion"] = "1", ["ManifestSha256"] = catalog.ManifestSha256,
+                ["TenantId"] = Guid.NewGuid().ToString("D"), ["ResourceScopeId"] = Guid.NewGuid().ToString("D"),
+                ["ResourceScopeType"] = "business", ["ExternalResourceId"] = "fixture-enterprise",
+                ["NotBefore"] = "2026-12-10T11:00:00.000Z", ["ExpiresAt"] = "2026-12-10T13:00:00.000Z"
+            })
+                values[MandatePrefix + key] = value;
+            return values;
+        }
+
+        [Fact]
+        public void Configuration_binds_mandate_to_exact_reserved_client_and_prepared_operation()
+        {
+            using var f = new ServiceAuthenticationTestFixture();
+            var values = Values(f);
+            var configuration = Load(values);
+            var mandate = Assert.Single(configuration.Mandates);
+            Assert.Equal(f.Placement, mandate.Placement);
+            Assert.Same(Assert.Single(Assert.Single(configuration.Routes).Operations), mandate.Operation);
+            Assert.Equal(Guid.Parse(values[MandatePrefix + "TenantId"]!), mandate.Target.Tenant.TenantId);
+            Assert.Equal(Guid.Parse(values[MandatePrefix + "ResourceScopeId"]!), mandate.Target.ResourceScopeId);
+            Assert.Equal("fixture-enterprise", mandate.ExternalResourceId);
+            Assert.True(mandate.IsCurrent(f.Now));
+            Assert.False(mandate.IsCurrent(mandate.ExpiresAt));
+            values[MandatePrefix + "Status"] = "revoked";
+            Assert.False(Assert.Single(Load(values).Mandates).IsCurrent(f.Now));
+        }
+
+        [Theory]
+        [InlineData("foreign-client")]
+        [InlineData("foreign-principal")]
+        [InlineData("model")]
+        [InlineData("manifest")]
+        [InlineData("unknown-operation")]
+        [InlineData("tenant-operation")]
+        [InlineData("status")]
+        [InlineData("expiry")]
+        [InlineData("non-utc")]
+        [InlineData("missing-resource")]
+        [InlineData("unexpected-field")]
+        [InlineData("duplicate")]
+        public void Invalid_or_unbound_mandate_is_rejected_at_preparation(string variant)
+        {
+            using var f = new ServiceAuthenticationTestFixture();
+            var values = Values(f);
+            switch (variant)
+            {
+                case "foreign-client": values[MandatePrefix + "RegistrationId"] = Guid.NewGuid().ToString("D"); break;
+                case "foreign-principal": values[MandatePrefix + "ServicePrincipalId"] = Guid.NewGuid().ToString("D"); break;
+                case "model": values[MandatePrefix + "ModelVersion"] = "2"; break;
+                case "manifest": values[MandatePrefix + "ManifestSha256"] = new string('a', 64); break;
+                case "unknown-operation": values[MandatePrefix + "OperationKey"] = "other-operation"; break;
+                case "tenant-operation": values[Prefix + "Routes:0:Operations:0:RequiresResource"] = "false"; break;
+                case "status": values[MandatePrefix + "Status"] = "pending"; break;
+                case "expiry": values[MandatePrefix + "ExpiresAt"] = "2026-12-12T13:00:00.000Z"; break;
+                case "non-utc": values[MandatePrefix + "NotBefore"] = "2026-12-10T11:00:00+01:00"; break;
+                case "missing-resource": values.Remove(MandatePrefix + "ResourceScopeId"); break;
+                case "unexpected-field": values[MandatePrefix + "Capability"] = "*"; break;
+                case "duplicate":
+                    foreach (var pair in values.Where(p => p.Key.StartsWith(MandatePrefix, StringComparison.Ordinal)).ToArray())
+                        values[Prefix + "OperationMandates:1:" + pair.Key[MandatePrefix.Length..]] = pair.Value;
+                    break;
+            }
+            Assert.Throws<InvalidOperationException>(() => Load(values));
+        }
+
+        [Theory]
+        [InlineData("allowed")]
+        [InlineData("expired")]
+        [InlineData("revoked")]
+        [InlineData("foreign-client")]
+        [InlineData("wrong-external-id")]
+        [InlineData("wrong-model")]
+        [InlineData("wrong-type")]
+        [InlineData("scope-disabled")]
+        [InlineData("scope-missing")]
+        [InlineData("scope-changed")]
+        [InlineData("scope-failure")]
+        [InlineData("rbac-denied")]
+        [InlineData("no-grants")]
+        [InlineData("audit-failure")]
+        [InlineData("token-revoked-after-audit")]
+        [InlineData("expired-after-audit")]
+        public async Task Mandate_checks_exact_live_resource_and_reuses_existing_rbac_gate(string variant)
+        {
+            using var f = new ServiceAuthenticationTestFixture();
+            var token = TestContext.Current.CancellationToken;
+            var tokens = new ServiceAccessTokenCompositionTestStore();
+            var service = new ServiceAccessTokenService(new OidcOptions { Issuer = ServiceAuthenticationTestFixture.Issuer },
+                f.Inventory, f.Inventory.Revision, f.Inventory.Sha256, Humans(), f, f, f, f, tokens, f);
+            var issued = await service.TryIssueAsync(f.Placement.ClientId, f.Assertion(), token);
+            Assert.NotNull(issued);
+
+            var catalog = ServiceIdentityHostTestConfiguration.Catalog(f.Placement.Principal.IdentityScopeId, f.Placement.Application);
+            var operation = new ServiceOperationDefinition("read-asset", catalog.Reference, catalog.ManifestSha256,
+                "fixture", "services", Read, true);
+            var tenant = new TenantReference(f.Placement.Principal.IdentityScopeId, Guid.NewGuid());
+            var target = new ResourceScopeReference(tenant, f.Placement.Application, Guid.NewGuid());
+            var scopeType = new ResourceScopeTypeKey("business");
+            var mandate = new ServiceOperationMandate(Guid.NewGuid(), 1, variant != "revoked",
+                variant == "foreign-client" ? new ServiceClientPlacement(Guid.NewGuid(), f.Placement.Principal, f.Placement.Application) : f.Placement,
+                operation, target, scopeType, "fixture-enterprise", f.Now.AddMinutes(-5),
+                variant == "expired" ? f.Now : f.Now.AddSeconds(120));
+            var record = new ResourceScope(target, variant == "wrong-model" ? 2 : catalog.Reference.Version,
+                variant == "wrong-type" ? new ResourceScopeTypeKey("other") : scopeType,
+                variant == "wrong-external-id" ? "other-enterprise" : mandate.ExternalResourceId, "Fixture", null,
+                variant == "scope-disabled" ? ResourceScopeStatus.Disabled : ResourceScopeStatus.Active);
+            var scopes = new ScopeStore(variant == "scope-missing" ? null : new VersionedRecord<ResourceScope>(record, 1))
+            {
+                Failure = variant == "scope-failure" ? new IOException("fixture scope failure") : null
+            };
+            var policy = new ManagedPolicyVersionReference(new ManagedPolicyReference(catalog.Reference.IdentityScopeId,
+                catalog.Reference.Application, Guid.NewGuid()), 1);
+            var assignment = new ServicePolicyAssignment(Guid.NewGuid(), f.Placement.Principal, tenant,
+                catalog.Reference.Application, policy, catalog.Reference, target);
+            var grant = new AssignedServiceCapabilityGrant(assignment, 2, new ManagedPolicyVersion(policy, catalog.Reference, f.Now),
+                new ManagedPolicyStatement(Guid.NewGuid(), policy, catalog.Reference, new CapabilityPattern(Read)));
+            var reader = new ServiceAssignedCapabilityReaderFake(() => variant == "no-grants" ? [] : [grant]);
+            var adapter = new AdapterFake(_ => variant == "rbac-denied" ? RbacAuthorizationResult.Deny() : RbacAuthorizationResult.Allow());
+            var audit = new ServiceAuthorizationAuditWriterFake
+            {
+                Result = variant != "audit-failure",
+                AfterWrite = () =>
+                {
+                    if (variant == "scope-changed") scopes.Current = new VersionedRecord<ResourceScope>(record, 2);
+                    if (variant == "token-revoked-after-audit") tokens.SuppressLookup = true;
+                    if (variant == "expired-after-audit") f.Now = mandate.ExpiresAt;
+                }
+            };
+            var gate = new ServiceOperationAuthorizationGate(service,
+                new ServiceCapabilityAuthorizationEvaluator(new ServicePrincipalTestCatalogStore(catalog), reader,
+                    new RbacTrnCompiler(), adapter), [operation], audit);
+
+            var result = await gate.AuthorizeMandateAsync(issued.RevealBearer(), mandate, scopes, f, token);
+            var expected = variant switch
+            {
+                "allowed" => ServiceOperationAuthorizationDecision.Allowed,
+                "scope-failure" or "audit-failure" => ServiceOperationAuthorizationDecision.TechnicalFailure,
+                "token-revoked-after-audit" => ServiceOperationAuthorizationDecision.Unauthenticated,
+                _ => ServiceOperationAuthorizationDecision.Denied
+            };
+            Assert.Equal(expected, result.Decision);
+            Assert.All(scopes.Routes, route => Assert.Same(f.Route, route));
+            Assert.All(audit.Routes, route => Assert.Same(f.Route, route));
+            Assert.All(tokens.Routes, route => Assert.Same(f.Route, route));
+            Assert.Equal(2, f.RouteCalls);
+            if (variant == "allowed")
+            {
+                var admission = Assert.IsType<ServiceOperationAdmission>(result.Admission);
+                Assert.Equal(issued.TokenId, admission.Actor.TokenId);
+                Assert.Equal(target, admission.Request.ResourceScope);
+                Assert.Equal(2, scopes.Routes.Count);
+                Assert.Equal(2, reader.Calls);
+                Assert.Equal(1, adapter.CallCount);
+                Assert.Equal(Assert.Single(audit.Events).EventId, admission.AuditEventId);
+            }
+            else Assert.Null(result.Admission);
+            if (variant is "expired" or "revoked" or "foreign-client")
+            {
+                Assert.Empty(scopes.Routes);
+                Assert.Equal(0, reader.Calls);
+            }
+            if (variant == "scope-changed")
+            {
+                Assert.Equal(2, scopes.Routes.Count);
+                Assert.Equal(2, audit.Events.Count);
+                Assert.Equal(ServiceAuthorizationAuditDecision.Denied, audit.Events[1].Decision);
+            }
+        }
+
+        [Theory]
+        [InlineData("http")]
+        [InlineData("query")]
+        [InlineData("body")]
+        [InlineData("cookie")]
+        [InlineData("origin")]
+        [InlineData("human-session")]
+        [InlineData("chunked")]
+        [InlineData("valid")]
+        public void Mandate_transport_refuses_browser_mixed_credentials_and_caller_target_payload(string variant)
+        {
+            var request = new DefaultHttpContext().Request;
+            request.Scheme = variant == "http" ? "http" : "https";
+            switch (variant)
+            {
+                case "query": request.QueryString = new QueryString("?tenant=other"); break;
+                case "body": request.ContentLength = 1; break;
+                case "cookie": request.Headers["Cookie"] = "fixture"; break;
+                case "origin": request.Headers["Origin"] = "https://fixture.example.test"; break;
+                case "human-session": request.Headers["X-Identity-Access-Session"] = "fixture"; break;
+                case "chunked": request.Headers["Transfer-Encoding"] = "chunked"; break;
+            }
+            Assert.Equal(variant == "valid", ServiceOperationMandateHttpEndpoints.IsHeadlessHttps(request));
+        }
+
+        private sealed class ScopeStore(VersionedRecord<ResourceScope>? current) : IResourceScopeStore
+        {
+            internal VersionedRecord<ResourceScope>? Current { get; set; } = current;
+            internal Exception? Failure { get; init; }
+            internal List<ResolvedDatabaseRoute> Routes { get; } = [];
+
+            public Task<VersionedRecord<ResourceScope>?> GetAsync(ResolvedDatabaseRoute route,
+                ResourceScopeReference reference, CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Routes.Add(route);
+                if (Failure is { } failure) throw failure;
+                return Task.FromResult(Current);
+            }
+
+            public Task<IReadOnlyList<VersionedRecord<ResourceScope>>> ListAsync(ResolvedDatabaseRoute route,
+                TenantReference tenant, ApplicationKey application, string? search, int offset, int limit,
+                CancellationToken cancellationToken) => throw new NotSupportedException();
+            public Task<VersionedRecord<ResourceScope>> CreateAsync(ResolvedDatabaseRoute route, ResourceScope scope,
+                CancellationToken cancellationToken) => throw new NotSupportedException();
+            public Task<VersionedRecord<ResourceScope>> UpdateAsync(ResolvedDatabaseRoute route, ResourceScope scope,
+                long expectedVersion, CancellationToken cancellationToken) => throw new NotSupportedException();
+        }
+    }
+}
