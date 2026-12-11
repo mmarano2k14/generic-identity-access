@@ -41,8 +41,8 @@ namespace IdentityAccess.Tests.PostgreSql
             var routeB = Route(scopeB, Application);
             var routeOther = Route(scopeA, OtherApplication);
             var migrator = new PostgreSqlSchemaMigrator(factory);
-            await migrator.MigrateAsync(routeA, token);
-            await migrator.MigrateAsync(routeA, token);
+            await migrator.MigrateBaselineForQualificationAsync(routeA, token);
+            await migrator.MigrateBaselineForQualificationAsync(routeA, token);
             output.WriteLine("PASS: existing embedded migrations and repeat checksum verification");
 
             await ServicePrincipalMigrationNativeScenario.RunAsync(factory, routeA, token);
