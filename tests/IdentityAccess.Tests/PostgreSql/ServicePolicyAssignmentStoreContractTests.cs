@@ -130,7 +130,7 @@ namespace IdentityAccess.Tests.PostgreSql
         [Fact]
         public void Migration_is_staged_and_reuses_existing_authority_tables()
         {
-            Assert.Equal(Enumerable.Range(1, 28).ToArray(),
+            Assert.Equal(Enumerable.Range(1, 35).ToArray(),
                 PostgreSqlSchemaMigrator.LoadMigrations().Select(m => m.Version).ToArray());
             var staged = PostgreSqlSchemaMigrator.LoadStagedServiceAssignmentMigration();
             Assert.Equal(33, staged.Version);
