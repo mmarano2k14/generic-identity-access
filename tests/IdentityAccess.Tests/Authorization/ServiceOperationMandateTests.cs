@@ -3,6 +3,7 @@ using IdentityAccess.Application.Administration;
 using IdentityAccess.Application.Authentication;
 using IdentityAccess.Application.Authorization;
 using IdentityAccess.Application.Routing;
+using IdentityAccess.Application.Security;
 using IdentityAccess.Application.Storage;
 using IdentityAccess.Authorization;
 using IdentityAccess.Domain;
