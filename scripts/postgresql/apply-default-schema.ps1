@@ -10,7 +10,7 @@ function Invoke-PsqlText {
         [string]$Sql
     )
 
-    $output = & psql `
+    $output = & psql -X `
         -U $postgresUser `
         -v ON_ERROR_STOP=1 `
         -d $databaseName `
@@ -69,7 +69,7 @@ if (-not $migrations) {
 
 Write-Host "Applying identity schema to '$databaseName' as '$postgresUser'..."
 
-& psql -U $postgresUser -v ON_ERROR_STOP=1 -d $databaseName -c @"
+& psql -X -U $postgresUser -v ON_ERROR_STOP=1 -d $databaseName -c @"
 CREATE SCHEMA IF NOT EXISTS identity_access;
 
 CREATE TABLE IF NOT EXISTS identity_access.schema_migrations
@@ -115,7 +115,7 @@ WHERE version = $version;
         }
 
         if (-not $recordedChecksum) {
-            & psql `
+            & psql -X `
                 -U $postgresUser `
                 -v ON_ERROR_STOP=1 `
                 -d $databaseName `
@@ -140,7 +140,7 @@ WHERE version = $version;
     Write-Host "Applying $($migration.Name)..."
     $escapedName = $migration.Name.Replace("'", "''")
 
-    & psql `
+    & psql -X `
         -U $postgresUser `
         -v ON_ERROR_STOP=1 `
         -d $databaseName `
@@ -169,7 +169,7 @@ if ($unknownVersions) {
     throw "Migration integrity validation failed: unknown applied versions [$unknownVersions]."
 }
 
-& psql `
+& psql -X `
     -U $postgresUser `
     -v ON_ERROR_STOP=1 `
     -d $databaseName `
