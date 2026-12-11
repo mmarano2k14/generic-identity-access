@@ -121,7 +121,7 @@ namespace IdentityAccess.Tests.PostgreSql
         [Fact]
         public void Staged_schema_retains_digest_and_exact_consumed_receipt()
         {
-            Assert.Equal(Enumerable.Range(1, 28).ToArray(),
+            Assert.Equal(Enumerable.Range(1, 35).ToArray(),
                 PostgreSqlSchemaMigrator.LoadMigrations().Select(m => m.Version).ToArray());
             Assert.Equal(31, PostgreSqlSchemaMigrator.LoadStagedServiceReplayMigration().Version);
             var migration = PostgreSqlSchemaMigrator.LoadStagedServiceTokenMigration();
