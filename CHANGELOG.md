@@ -1,3 +1,8 @@
+# 11 December 2026 · Dynamic operation mandate registry foundation candidate
+
+- Added isolated, non-embedded 0036 candidate for scoped append-only mandate lifecycle events, monotonic versions/revisions, terminal revocation, exact registered parents, CAS competition and co-committed security mutation audit. Latest-event view resolves head before version/status checks. No operational migration or runtime activation.
+- Added explicit native scratch PostgreSQL qualification test with 12 competing successors, 12 competing revocations, successor-versus-revoke race, scope/pin checks, history, rollback and exact audit evidence. Source candidate only; build and native tests pending. See docs/service-identity/DYNAMIC_OPERATION_MANDATE_GOVERNANCE.md.
+
 # Scoped operation mandate — test compilation hotfix (unreleased)
 
 - Operator build confirmed IdentityAccess.Api and its dependencies compile. Focused test compilation failed with CS0103 because the new mandate tests omitted the existing IdentityAccess.Application.Security namespace for ServiceAuthorizationAuditDecision. Added the missing import only; no runtime behavior changed.
