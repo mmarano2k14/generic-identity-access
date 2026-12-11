@@ -109,7 +109,9 @@ namespace IdentityAccess.Api.Security
             }).ToArray();
 
             cancellationToken.ThrowIfCancellationRequested();
-            Volatile.Write(ref runtime, new ServiceIdentityHostRuntime(tokenService, gate, administration));
+            if (configuration.Mandates.Count > 0)
+                _ = services.GetRequiredService<IResourceScopeStore>();
+            Volatile.Write(ref runtime, new ServiceIdentityHostRuntime(tokenService, gate, administration, configuration.Mandates));
         }
 
         internal static void ValidateAdministrationCatalog(ServiceIdentityRouteDefinition definition,
