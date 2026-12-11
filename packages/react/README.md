@@ -44,3 +44,12 @@ Visual overrides may replace presentation only. They never own authentication, a
 Shared pages receive already-authorized data and consumer-supplied actions. They do not own application routes, middleware, credential persistence, backend mutations, database access, RBAC decisions, navigation or product branding.
 
 `RequireCapability` remains an UX gate only. Protected operations must always be authorized again on the server.
+
+
+## Service Identity workspace and modal drawer
+
+`IdentityDrawer` is a reusable, controlled, right-side native dialog. Import it from `@generic-identity/react/components` or the package root, and import `@generic-identity/react/theme.css`. Supply `open`, `title`, `onClose`, children, and optionally description, busy state and footer actions. It keeps the theme inherited from the consuming page, traps focus through native modality, supports Escape when idle, restores focus on close and uses an independently scrolling body. Footer buttons may submit an associated native form using its form ID. Do not put credentials in drawer props.
+
+The shared `ServiceIdentityAdministrationPage` presents one section at a time, keeps principal/client/tenant context visible, and moves all data-entry and lifecycle confirmation into the drawer. Hosts may supply an authenticated `initialPrincipals` page (offset 0, limit 50) to avoid an extra initial browser request. Existing authenticated action callbacks, server authorization and optimistic concurrency coordinates are unchanged. Reserved clients and public keys are exact-ID lookups because the current contract does not provide their inventory lists. Client and assignment context is reset when the selected principal changes. No automatic activation, grant creation, or token issuance is performed.
+
+UI refactor source published; package typecheck, consuming application build and real browser keyboard/drawer interaction remain local acceptance gates.
