@@ -7,3 +7,5 @@ export * from "./IdentityStatus";
 export * from "./IdentityTable";
 
 export * from "./IdentityEntityAutocomplete";
+
+export * from "./IdentityDrawer";
