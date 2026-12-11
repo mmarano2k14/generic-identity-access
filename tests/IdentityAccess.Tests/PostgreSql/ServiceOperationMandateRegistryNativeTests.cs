@@ -1,4 +1,4 @@
-#if SERVICE_IDENTITY_NATIVE_QUALIFICATION
+#if SERVICE_OPERATION_MANDATE_NATIVE_QUALIFICATION
 using IdentityAccess.Application.Administration;
 using IdentityAccess.Application.Authentication;
 using IdentityAccess.Application.Routing;
@@ -25,13 +25,24 @@ namespace IdentityAccess.Tests.PostgreSql
         public async Task Isolated_registry_qualifies_monotonic_history_and_concurrent_terminal_transitions()
         {
             var token = TestContext.Current.CancellationToken;
-            var settings = MaintenanceSettings();
+            var settings = LocalMandateQualificationSettings.Load();
             var database = ServicePrincipalQualificationConnectionFactory.DatabasePrefix + Guid.NewGuid().ToString("N");
             await using (var maintenance = new NpgsqlConnection(settings.ConnectionString))
             {
                 await maintenance.OpenAsync(token);
-                await using var verify = new NpgsqlCommand("SELECT current_database()", maintenance);
-                Assert.Equal("postgres", (string?)await verify.ExecuteScalarAsync(token));
+                await using var verify = new NpgsqlCommand("""
+                    SELECT current_database() = 'postgres'
+                        AND inet_server_addr() IN ('127.0.0.1'::inet, '::1'::inet)
+                        AND inet_server_port() = @port
+                        AND current_user::text = @username
+                        AND COALESCE((SELECT rolcreatedb OR rolsuper FROM pg_catalog.pg_roles
+                            WHERE rolname = current_user), FALSE);
+                    """, maintenance);
+                verify.Parameters.AddWithValue("port", settings.Port);
+                verify.Parameters.AddWithValue("username", settings.Username!);
+                if (await verify.ExecuteScalarAsync(token) is not true)
+                    throw new InvalidOperationException("Local PostgreSQL maintenance destination and CREATEDB privilege required. No database created.");
+                output.WriteLine("PASS: configured local PostgreSQL connection and CREATEDB privilege verified");
                 await using var create = new NpgsqlCommand($"CREATE DATABASE \"{database}\" WITH TEMPLATE template0;", maintenance);
                 await create.ExecuteNonQueryAsync(token);
             }
@@ -176,7 +187,7 @@ namespace IdentityAccess.Tests.PostgreSql
 
         private static ResolvedDatabaseRoute Route() => new(new DatabaseRouteRequest(App, Guid.NewGuid()),
             ServicePrincipalQualificationConnectionFactory.Destination,
-            new ConnectionSecretReference("env:IDENTITY_SERVICE_QUALIFICATION_TEST_ONLY"), 1, 1);
+            new ConnectionSecretReference("qualification:local-mandate-scratch"), 1, 1);
 
         private static async Task<Fixture> Seed(ServicePrincipalQualificationConnectionFactory factory, ResolvedDatabaseRoute route, CancellationToken token)
         {
@@ -315,22 +326,6 @@ namespace IdentityAccess.Tests.PostgreSql
             return (string)(await command.ExecuteScalarAsync(token) ?? throw new InvalidOperationException("Missing migration snapshot."));
         }
 
-        private static NpgsqlConnectionStringBuilder MaintenanceSettings()
-        {
-            if (Environment.GetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION") != "1")
-                throw new InvalidOperationException("Explicit opt-in to native qualification is required.");
-            var user = Environment.GetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_USER");
-            if (string.IsNullOrWhiteSpace(user) ||
-                !int.TryParse(Environment.GetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_PORT"), out var port)
-                || port is < 1 or > 65535)
-                throw new InvalidOperationException("A local qualification user and port are required.");
-            return new NpgsqlConnectionStringBuilder
-            {
-                Host = "127.0.0.1", Port = port, Database = "postgres", Username = user,
-                Password = Environment.GetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_PG_PASSWORD") ?? string.Empty,
-                Pooling = false, Enlist = false, Timeout = 5, CommandTimeout = 60, PersistSecurityInfo = false
-            };
-        }
     }
 }
 #endif

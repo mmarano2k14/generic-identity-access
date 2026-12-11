@@ -1,4 +1,4 @@
-#if SERVICE_IDENTITY_NATIVE_QUALIFICATION
+#if SERVICE_IDENTITY_NATIVE_QUALIFICATION || SERVICE_OPERATION_MANDATE_NATIVE_QUALIFICATION
 using System.Data.Common;
 using IdentityAccess.Application.Routing;
 using IdentityAccess.Application.Storage;

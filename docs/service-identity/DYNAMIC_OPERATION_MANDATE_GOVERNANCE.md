@@ -18,12 +18,12 @@ The candidate checks durable registered parents, not service RBAC or the runtime
 
 ### Native qualification
 
-The new test creates a generated local identity_service_qual_ scratch database using the established explicit native qualification settings, applies the canonical migration catalog through 35, then applies only the candidate DDL to that database. It retains the database for inspection, never touches an operational database and never writes migration 36 into the canonical ledger.
+The new test creates a generated local identity_service_qual_ scratch database using the private repository-root config.json already used by the local Identity launcher, applies the canonical migration catalog through 35, then applies only the candidate DDL to that database. It retains the database for inspection, never touches an operational database and never writes migration 36 into the canonical ledger.
 
-Existing local qualification environment variables: IDENTITY_SERVICE_QUALIFICATION=1, IDENTITY_SERVICE_QUALIFICATION_PG_USER, IDENTITY_SERVICE_QUALIFICATION_PG_PORT, IDENTITY_SERVICE_QUALIFICATION_PG_PASSWORD (if required). Keep passwords outside commands/logs/Git. From the Identity repository root:
+The dedicated build property ServiceOperationMandateNativeQualification=true is the explicit opt-in. The test reads ConnectionStrings.IdentityAccessDefault through Npgsql, not PowerShell or environment variables. It requires the existing local generic_identity_access_default destination with explicit credentials, preserves the configured server/port and transport settings, opens only the postgres maintenance database, verifies actual loopback destination, port, user and CREATEDB, then creates a generated scratch database. No password prompt, no configuration writes, no fallback credentials. Keep config.json private and outside Git. From the Identity repository root:
 
 ```powershell
-dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -p:ServiceIdentityNativeQualification=true --filter "FullyQualifiedName~ServiceOperationMandateRegistryNativeTests" --logger "console;verbosity=detailed"
+dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -p:ServiceOperationMandateNativeQualification=true --filter "FullyQualifiedName~ServiceOperationMandateRegistryNativeTests" --logger "console;verbosity=detailed"
 ```
 
 Expected: DYNAMIC MANDATE REGISTRY NATIVE FOUNDATION - GREEN. Covers exact route isolation, imported V3 with no fabricated history, stale/gapped/mismatched and invalid-parent refusal, 12 concurrent successors, 12 concurrent revocations, successor/revoke competition, terminal history and immutable rows, transactional audit and rollback. The test source has been authored and checked against the existing contracts; compilation, native execution and audit readback must still be verified locally. No production activation is authorized by this candidate.

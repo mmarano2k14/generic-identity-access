@@ -1,3 +1,8 @@
+# 12 December 2026 · Mandate registry qualification uses existing JSON configuration
+
+- Corrected the isolated registry qualification to use the private root config.json / ConnectionStrings.IdentityAccessDefault directly via Npgsql. Dedicated explicit MSBuild opt-in; no environment variables, no credential prompt, no PowerShell parsing. Local server/port/user and CREATEDB are verified before the generated scratch database is created. Existing Identity database and canonical migration catalog remain untouched.
+- Added eleven configuration parser test cases (local IPv4/IPv6/localhost, quoted credentials, missing/foreign settings and redacted parser failures). Existing legacy native qualification path remains unchanged. Source candidate; local build/test execution pending.
+
 # 11 December 2026 · Dynamic operation mandate registry foundation candidate
 
 - Added isolated, non-embedded 0036 candidate for scoped append-only mandate lifecycle events, monotonic versions/revisions, terminal revocation, exact registered parents, CAS competition and co-committed security mutation audit. Latest-event view resolves head before version/status checks. No operational migration or runtime activation.

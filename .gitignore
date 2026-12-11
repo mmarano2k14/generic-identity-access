@@ -30,3 +30,6 @@ TestResults/
 .env
 .env.*
 !.env.example
+
+# Private local Identity host configuration
+/config.json
