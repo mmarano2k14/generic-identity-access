@@ -139,7 +139,7 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Contains("OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL", migration.Sql, StringComparison.Ordinal);
             Assert.Contains("identity_access.capture_security_mutation", migration.Sql, StringComparison.Ordinal);
             Assert.DoesNotContain("token_sha256", migration.Sql, StringComparison.Ordinal);
-            Assert.Equal(Enumerable.Range(1, 28).ToArray(),
+            Assert.Equal(Enumerable.Range(1, 35).ToArray(),
                 PostgreSqlSchemaMigrator.LoadMigrations().Select(m => m.Version).ToArray());
         }
 
