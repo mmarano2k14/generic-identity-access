@@ -118,6 +118,7 @@ if (app.Services.GetService<ServiceIdentityHostPreparation>() is { } serviceIden
 {
     ServiceTokenHttpEndpoints.Map(app, serviceIdentity.Runtime, app.Services.GetRequiredService<TimeProvider>());
     ServiceIdentityAdministrationHttpEndpoints.Map(app, serviceIdentity.Runtime);
+    ServiceOperationMandateHttpEndpoints.Map(app, serviceIdentity.Runtime);
 }
 app.Run();
 
