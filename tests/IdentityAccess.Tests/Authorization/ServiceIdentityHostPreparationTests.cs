@@ -71,6 +71,32 @@ namespace IdentityAccess.Tests.Authorization
         }
 
         [Fact]
+        public void Route_specific_rbac_is_pinned_without_changing_global_administration_coordinates()
+        {
+            var catalog = ServiceIdentityHostTestConfiguration.Catalog(Scope, App,
+                project: "consumer-project", rbacNamespace: "consumer-namespace");
+            var values = Values();
+            ServiceIdentityHostTestConfiguration.AddRoute(values, 0, catalog);
+            values[Prefix + "Routes:0:RbacProject"] = "consumer-project";
+            values[Prefix + "Routes:0:RbacNamespace"] = "consumer-namespace";
+            var route = Assert.Single(Load(values).Routes);
+            Assert.NotNull(route.RouteAuthorization);
+            Assert.Equal("consumer-project", route.RouteAuthorization.RbacProject);
+            Assert.Equal("consumer-namespace", route.RouteAuthorization.RbacNamespace);
+            var operation = Assert.Single(route.Operations);
+            Assert.Equal("consumer-project", operation.RbacProject);
+            Assert.Equal("consumer-namespace", operation.RbacNamespace);
+            var fingerprint = new ApplicationSecurityManifestFingerprint();
+            ServiceIdentityHostPreparation.ValidateCatalog(route, catalog,
+                ServiceIdentityHostTestConfiguration.Options, fingerprint);
+            // The independently pinned catalog must match both explicit coordinates.
+            values[Prefix + "Routes:0:RbacNamespace"] = "different-namespace";
+            Assert.Throws<InvalidOperationException>(() =>
+                ServiceIdentityHostPreparation.ValidateCatalog(Assert.Single(Load(values).Routes),
+                    catalog, ServiceIdentityHostTestConfiguration.Options, fingerprint));
+        }
+
+        [Fact]
         public void Complete_append_only_inventory_history_is_supported()
         {
             var values = Values();
@@ -103,6 +129,8 @@ namespace IdentityAccess.Tests.Authorization
         [InlineData("duplicate-operation")]
         [InlineData("unknown-operation-field")]
         [InlineData("bad-resource-requirement")]
+        [InlineData("route-project-only")]
+        [InlineData("route-namespace-only")]
         public void Invalid_or_ambiguous_configuration_is_refused(string variant)
         {
             var values = Values();
@@ -129,6 +157,8 @@ namespace IdentityAccess.Tests.Authorization
                     break;
                 case "unknown-operation-field": values[Prefix + "Routes:0:Operations:0:Scope"] = "caller"; break;
                 case "bad-resource-requirement": values[Prefix + "Routes:0:Operations:0:RequiresResource"] = "maybe"; break;
+                case "route-project-only": values[Prefix + "Routes:0:RbacProject"] = "other-project"; break;
+                case "route-namespace-only": values[Prefix + "Routes:0:RbacNamespace"] = "other-namespace"; break;
             }
 
             Assert.Throws<InvalidOperationException>(() => Load(values));

@@ -93,7 +93,7 @@ namespace IdentityAccess.Api.Security
             var administration = configuration.Routes.Select(definition =>
             {
                 var guard = new ServicePrincipalAdministrationGuard(humanContext, scopeAuthorization, pinnedResolver,
-                    catalogs, options, definition.Model, definition.ManifestSha256, clock);
+                    catalogs, definition.RouteAuthorization ?? options, definition.Model, definition.ManifestSha256, clock);
                 return new ServiceIdentityAdministration(definition.Request,
                     new ServicePrincipalAdministrationOperations(guard, principals),
                     new ServiceClientAdministrationOperations(guard, inventory, principals, clients, publicKeys),
@@ -109,6 +109,7 @@ namespace IdentityAccess.Api.Security
             RegisteredApplicationSecurityModel? catalog, AdministrationAuthorizationOptions options,
             ApplicationSecurityManifestFingerprint fingerprint)
         {
+            options = definition.RouteAuthorization ?? options;
             if (catalog is null || catalog.Reference != definition.Model ||
                 catalog.ManifestSha256 != definition.ManifestSha256 ||
                 fingerprint.Compute(catalog.Manifest) != definition.ManifestSha256 ||

@@ -7,7 +7,8 @@ namespace IdentityAccess.Api.Security
     internal sealed record ServiceIdentityRouteDefinition(
         ApplicationSecurityModelReference Model,
         string ManifestSha256,
-        IReadOnlyList<ServiceOperationDefinition> Operations)
+        IReadOnlyList<ServiceOperationDefinition> Operations,
+        AdministrationAuthorizationOptions? RouteAuthorization = null)
     {
         internal DatabaseRouteRequest Request => new(Model.Application, Model.IdentityScopeId);
     }

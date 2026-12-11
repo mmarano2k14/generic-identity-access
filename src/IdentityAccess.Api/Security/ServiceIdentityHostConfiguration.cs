@@ -94,7 +94,17 @@ namespace IdentityAccess.Api.Security
             var routeKeys = new HashSet<DatabaseRouteRequest>();
             foreach (var route in Sequence(section.GetSection("Routes"), 256, required: true))
             {
-                Fields(route, "IdentityScopeId", "ApplicationKey", "ModelVersion", "ManifestSha256", "Operations");
+                Fields(route, "IdentityScopeId", "ApplicationKey", "ModelVersion", "ManifestSha256",
+                    "RbacProject", "RbacNamespace", "Operations");
+                // Only trusted deployment configuration may select route-specific coordinates.
+                // Keep the existing administration defaults when neither override is specified.
+                var project = OptionalScalar(route, "RbacProject");
+                var rbacNamespace = OptionalScalar(route, "RbacNamespace");
+                if ((project is null) != (rbacNamespace is null) ||
+                    (project is not null && (string.IsNullOrWhiteSpace(project) || string.IsNullOrWhiteSpace(rbacNamespace))))
+                    throw new InvalidOperationException("Service identity route RBAC coordinates must be supplied together.");
+                var routeAuthorization = project is null ? authorization :
+                    new AdministrationAuthorizationOptions(project, rbacNamespace!);
                 var model = new ApplicationSecurityModelReference(
                     Identifier(Required(route, "IdentityScopeId")),
                     new ApplicationKey(Required(route, "ApplicationKey")),
@@ -112,14 +122,14 @@ namespace IdentityAccess.Api.Security
                         _ => throw new InvalidOperationException("Operation RequiresResource must be true or false.")
                     };
                     var definition = new ServiceOperationDefinition(Required(entry, "Key"), model, hash,
-                        authorization.RbacProject, authorization.RbacNamespace,
+                        routeAuthorization.RbacProject, routeAuthorization.RbacNamespace,
                         new CapabilityKey(Required(entry, "Resource"), Required(entry, "Feature"), Required(entry, "Action")),
                         requires);
                     if (!keys.Add(definition.OperationKey))
                         throw new InvalidOperationException("Duplicate service operation definition.");
                     operations.Add(definition);
                 }
-                var definitionForRoute = new ServiceIdentityRouteDefinition(model, hash, operations.AsReadOnly());
+                var definitionForRoute = new ServiceIdentityRouteDefinition(model, hash, operations.AsReadOnly(), routeAuthorization);
                 if (!routeKeys.Add(definitionForRoute.Request))
                     throw new InvalidOperationException("Duplicate service identity route definition.");
                 routes.Add(definitionForRoute);
