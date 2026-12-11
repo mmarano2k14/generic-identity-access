@@ -8,6 +8,8 @@ The repository provides a server-authoritative identity core together with a cat
 
 The consolidated `main` checkout uses one API and the canonical PostgreSQL migrations 0001–0035. Existing human integrations retain their HTTP endpoint at `http://127.0.0.1:5080`. Service Identity is opt-in, with a separate HTTPS listener on the same process. See the [current prerequisites, build, SDK distribution, activation and acceptance status](docs/service-identity/SERVICE_IDENTITY_FINAL_DELIVERY.md#current-local-installation-and-activation--2026-12-11). The operator has confirmed the consolidated full local build and schema upgrade; the consumer's live service enrollment is still pending.
 
+The preferred local API startup now uses a private persistent [`config.json` profile](docs/LOCAL_JSON_CONFIGURATION.md) instead of application environment variables. The new JSON mode is source-verified and awaits local execution acceptance.
+
 ## Core responsibilities
 
 Generic Identity & Access owns:
