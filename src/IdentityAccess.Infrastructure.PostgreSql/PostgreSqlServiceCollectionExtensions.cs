@@ -27,6 +27,13 @@ namespace IdentityAccess.Infrastructure.PostgreSql
         public static IServiceCollection AddIdentityAccessPostgreSql(
             this IServiceCollection services,
             IConfigurationSection section)
+            => AddIdentityAccessPostgreSql(services, section, null);
+
+        /// <summary>Adds PostgreSQL with an explicitly selected configuration-only secret provider.</summary>
+        public static IServiceCollection AddIdentityAccessPostgreSql(
+            this IServiceCollection services,
+            IConfigurationSection section,
+            IConfigurationSection? connectionStrings)
         {
             ArgumentNullException.ThrowIfNull(services);
             ArgumentNullException.ThrowIfNull(section);
@@ -91,7 +98,11 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             options.Validate();
 
             services.AddSingleton(options);
-            services.AddSingleton<IConnectionSecretResolver, EnvironmentConnectionSecretResolver>();
+            if (connectionStrings is null)
+                services.AddSingleton<IConnectionSecretResolver, EnvironmentConnectionSecretResolver>();
+            else
+                services.AddSingleton<IConnectionSecretResolver>(
+                    new ConfigurationConnectionSecretResolver(connectionStrings));
             services.AddSingleton<PostgreSqlConnectionFactory>();
             services.AddSingleton<IIdentityDatabaseConnectionFactory>(
                 provider => provider.GetRequiredService<PostgreSqlConnectionFactory>());
