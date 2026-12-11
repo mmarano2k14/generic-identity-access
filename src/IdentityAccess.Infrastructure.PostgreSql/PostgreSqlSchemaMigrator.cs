@@ -24,8 +24,8 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             MigrateCoreAsync(route, stagedThroughVersion: 0, cancellationToken);
 
         /// <summary>
-        /// Explicit server-side staging entry point for isolated service-identity qualification.
-        /// Not registered in the ordinary migration contract or an operational endpoint.
+        /// Historical upgrade prefix for isolated service-identity qualification.
+        /// The normal migration contract always uses the complete canonical catalog.
         /// </summary>
         internal Task MigrateWithStagedServiceIdentityAsync(
             ResolvedDatabaseRoute route,
@@ -34,7 +34,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql
 
         /// <summary>
         /// Explicit staging path through service client directory version 0030.
-        /// Ordinary migration discovery and the 0029-only path remain unchanged.
+        /// Uses the same canonical catalog as the normal migration contract.
         /// </summary>
         internal Task MigrateWithStagedServiceClientsAsync(
             ResolvedDatabaseRoute route,
@@ -71,6 +71,12 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             CancellationToken cancellationToken) =>
             MigrateCoreAsync(route, stagedThroughVersion: 35, cancellationToken);
 
+        // Only the native upgrade fixture starts from a historical prefix of the same
+        // canonical catalog. Normal application migration always applies the full catalog.
+        internal Task MigrateBaselineForQualificationAsync(
+            ResolvedDatabaseRoute route, CancellationToken cancellationToken) =>
+            MigrateCoreAsync(route, stagedThroughVersion: 28, cancellationToken);
+
         private async Task MigrateCoreAsync(
             ResolvedDatabaseRoute route,
             int stagedThroughVersion,
@@ -79,36 +85,19 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             ArgumentNullException.ThrowIfNull(route);
             cancellationToken.ThrowIfCancellationRequested();
 
-            var baseline = LoadMigrations();
-            IReadOnlyList<EmbeddedMigration> migrations = stagedThroughVersion switch
-            {
-                0 => baseline,
-                29 => baseline.Append(LoadStagedServiceIdentityMigration()).OrderBy(m => m.Version).ToArray(),
-                30 => baseline.Append(LoadStagedServiceIdentityMigration())
-                    .Append(LoadStagedServiceClientMigration()).OrderBy(m => m.Version).ToArray(),
-                31 => baseline.Append(LoadStagedServiceIdentityMigration())
-                    .Append(LoadStagedServiceClientMigration()).Append(LoadStagedServiceReplayMigration())
-                    .OrderBy(m => m.Version).ToArray(),
-                32 => baseline.Append(LoadStagedServiceIdentityMigration())
-                    .Append(LoadStagedServiceClientMigration()).Append(LoadStagedServiceReplayMigration())
-                    .Append(LoadStagedServiceTokenMigration()).OrderBy(m => m.Version).ToArray(),
-                33 => baseline.Append(LoadStagedServiceIdentityMigration())
-                    .Append(LoadStagedServiceClientMigration()).Append(LoadStagedServiceReplayMigration())
-                    .Append(LoadStagedServiceTokenMigration()).Append(LoadStagedServiceAssignmentMigration())
-                    .OrderBy(m => m.Version).ToArray(),
-                34 => baseline.Append(LoadStagedServiceIdentityMigration())
-                    .Append(LoadStagedServiceClientMigration()).Append(LoadStagedServiceReplayMigration())
-                    .Append(LoadStagedServiceTokenMigration()).Append(LoadStagedServiceAssignmentMigration())
-                    .Append(LoadStagedServiceAuditMigration()).OrderBy(m => m.Version).ToArray(),
-                35 => baseline.Append(LoadStagedServiceIdentityMigration())
-                    .Append(LoadStagedServiceClientMigration()).Append(LoadStagedServiceReplayMigration())
-                    .Append(LoadStagedServiceTokenMigration()).Append(LoadStagedServiceAssignmentMigration())
-                    .Append(LoadStagedServiceAuditMigration()).Append(LoadStagedServiceTokenRevocationAuditMigration())
-                    .OrderBy(m => m.Version).ToArray(),
-                _ => throw IntegrityFailure()
-            };
-            if (migrations.Select(m => m.Version).Distinct().Count() != migrations.Count)
+            var catalog = LoadMigrations();
+            if (catalog.Count == 0 ||
+                !catalog.Select(m => m.Version).SequenceEqual(Enumerable.Range(1, catalog.Count)))
                 throw IntegrityFailure();
+
+            // A zero limit means the one current schema. The nonzero limits exist
+            // exclusively to replay historical upgrade paths in isolated tests.
+            if (stagedThroughVersion != 0 && (stagedThroughVersion < 28 || stagedThroughVersion > catalog.Count))
+                throw IntegrityFailure();
+
+            IReadOnlyList<EmbeddedMigration> migrations = stagedThroughVersion == 0
+                ? catalog
+                : catalog.Where(m => m.Version <= stagedThroughVersion).ToArray();
 
             await using var connection = (NpgsqlConnection)await connectionFactory
                 .OpenAsync(route, cancellationToken)
@@ -253,96 +242,28 @@ namespace IdentityAccess.Infrastructure.PostgreSql
                 .ToArray();
         }
 
-        /// <summary>Loads only the explicitly staged service identity migration.</summary>
-        internal static EmbeddedMigration LoadStagedServiceIdentityMigration()
-        {
-            const string file = "0029_service_principals.sql";
-            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
-            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
-            using var stream = assembly.GetManifestResourceStream(resource)
-                ?? throw new InvalidOperationException("The staged service identity migration is unavailable.");
-            using var reader = new StreamReader(stream);
-            var sql = reader.ReadToEnd();
-            return new EmbeddedMigration(29, file, sql, MigrationChecksum.Compute(sql));
-        }
+        // Historical fixture accessors refer to the same promoted migration resources;
+        // there is no second embedded schema or duplicate SQL.
+        internal static EmbeddedMigration LoadStagedServiceIdentityMigration() =>
+            LoadMigrations().Single(m => m.Version == 29);
 
-        /// <summary>Loads only the explicitly staged service client directory migration.</summary>
-        internal static EmbeddedMigration LoadStagedServiceClientMigration()
-        {
-            const string file = "0030_service_client_directory.sql";
-            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
-            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
-            using var stream = assembly.GetManifestResourceStream(resource)
-                ?? throw new InvalidOperationException("The staged service client migration is unavailable.");
-            using var reader = new StreamReader(stream);
-            var sql = reader.ReadToEnd();
-            return new EmbeddedMigration(30, file, sql, MigrationChecksum.Compute(sql));
-        }
+        internal static EmbeddedMigration LoadStagedServiceClientMigration() =>
+            LoadMigrations().Single(m => m.Version == 30);
 
-        /// <summary>Loads only the explicitly staged replay receipt migration.</summary>
-        internal static EmbeddedMigration LoadStagedServiceReplayMigration()
-        {
-            const string file = "0031_service_assertion_replay.sql";
-            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
-            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
-            using var stream = assembly.GetManifestResourceStream(resource)
-                ?? throw new InvalidOperationException("The staged service replay migration is unavailable.");
-            using var reader = new StreamReader(stream);
-            var sql = reader.ReadToEnd();
-            return new EmbeddedMigration(31, file, sql, MigrationChecksum.Compute(sql));
-        }
+        internal static EmbeddedMigration LoadStagedServiceReplayMigration() =>
+            LoadMigrations().Single(m => m.Version == 31);
 
-        /// <summary>Loads only the explicitly staged service access-token migration.</summary>
-        internal static EmbeddedMigration LoadStagedServiceTokenMigration()
-        {
-            const string file = "0032_service_access_tokens.sql";
-            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
-            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
-            using var stream = assembly.GetManifestResourceStream(resource)
-                ?? throw new InvalidOperationException("The staged service token migration is unavailable.");
-            using var reader = new StreamReader(stream);
-            var sql = reader.ReadToEnd();
-            return new EmbeddedMigration(32, file, sql, MigrationChecksum.Compute(sql));
-        }
+        internal static EmbeddedMigration LoadStagedServiceTokenMigration() =>
+            LoadMigrations().Single(m => m.Version == 32);
 
-        /// <summary>Loads only the explicitly staged service policy assignment migration.</summary>
-        internal static EmbeddedMigration LoadStagedServiceAssignmentMigration()
-        {
-            const string file = "0033_service_policy_assignments.sql";
-            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
-            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
-            using var stream = assembly.GetManifestResourceStream(resource)
-                ?? throw new InvalidOperationException("The staged service assignment migration is unavailable.");
-            using var reader = new StreamReader(stream);
-            var sql = reader.ReadToEnd();
-            return new EmbeddedMigration(33, file, sql, MigrationChecksum.Compute(sql));
-        }
+        internal static EmbeddedMigration LoadStagedServiceAssignmentMigration() =>
+            LoadMigrations().Single(m => m.Version == 33);
 
-        /// <summary>Loads only the explicitly staged service authorization audit migration.</summary>
-        internal static EmbeddedMigration LoadStagedServiceAuditMigration()
-        {
-            const string file = "0034_service_authorization_audit.sql";
-            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
-            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
-            using var stream = assembly.GetManifestResourceStream(resource)
-                ?? throw new InvalidOperationException("The staged service audit migration is unavailable.");
-            using var reader = new StreamReader(stream);
-            var sql = reader.ReadToEnd();
-            return new EmbeddedMigration(34, file, sql, MigrationChecksum.Compute(sql));
-        }
+        internal static EmbeddedMigration LoadStagedServiceAuditMigration() =>
+            LoadMigrations().Single(m => m.Version == 34);
 
-        /// <summary>Loads only the explicitly staged service token revocation audit migration.</summary>
-        internal static EmbeddedMigration LoadStagedServiceTokenRevocationAuditMigration()
-        {
-            const string file = "0035_service_token_revocation_audit.sql";
-            const string resource = "IdentityAccess.Infrastructure.PostgreSql.StagedMigrations." + file;
-            var assembly = typeof(PostgreSqlSchemaMigrator).Assembly;
-            using var stream = assembly.GetManifestResourceStream(resource)
-                ?? throw new InvalidOperationException("The staged service token revocation audit migration is unavailable.");
-            using var reader = new StreamReader(stream);
-            var sql = reader.ReadToEnd();
-            return new EmbeddedMigration(35, file, sql, MigrationChecksum.Compute(sql));
-        }
+        internal static EmbeddedMigration LoadStagedServiceTokenRevocationAuditMigration() =>
+            LoadMigrations().Single(m => m.Version == 35);
 
         private static async Task<Dictionary<int, AppliedMigration>> LoadAppliedAsync(
             NpgsqlConnection connection,
