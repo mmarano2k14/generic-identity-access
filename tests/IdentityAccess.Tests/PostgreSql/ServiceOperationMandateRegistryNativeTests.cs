@@ -1,4 +1,8 @@
 #if SERVICE_OPERATION_MANDATE_NATIVE_QUALIFICATION
+using System.Diagnostics;
+using IdentityAccess.Api.Security;
+using IdentityAccess.Application.Security;
+using IdentityAccess.Application.Storage;
 using IdentityAccess.Application.Administration;
 using IdentityAccess.Application.Authentication;
 using IdentityAccess.Application.Routing;
@@ -225,9 +229,140 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Equal(revokedHead, await store.GetHeadAsync(a.Route, id, token));
             await readiness.VerifyAsync(firstRoute, token);
             output.WriteLine("PASS: seven retained events, exact co-committed mutation audit, rollback and unchanged canonical migration ledger");
+            await QualifyGovernedMutationsAsync(settings.ConnectionString, database, a, db, token);
+            Assert.Equal(upgraded, await MigrationSnapshot(db, token));
+            output.WriteLine("DYNAMIC MANDATE GOVERNED MUTATION STORE - GREEN");
             output.WriteLine("DYNAMIC MANDATE REGISTRY NATIVE FOUNDATION - GREEN");
             output.WriteLine("DYNAMIC MANDATE CANONICAL MIGRATION AND ROUTED STORE - GREEN");
             output.WriteLine("Scratch database retained for inspection: " + database + "; no operational schema, live Identity or worker effects changed.");
+        }
+
+        // Actual PostgreSQL connection factory, transaction and mutation ledger.
+        // The human context is a test fixture; live human authorization/HTTP remains the final campaign.
+        private static async Task QualifyGovernedMutationsAsync(string connectionString, string database,
+            Fixture fixture, NpgsqlConnection db, CancellationToken token)
+        {
+            await using var factory = new PostgreSqlConnectionFactory(
+                new MandateScratchSecretResolver(connectionString, database, fixture.Route.ConnectionSecretReference),
+                new PostgreSqlStorageOptions { MinimumPoolSize = 0, MaximumPoolSize = 8 });
+            var reads = new PostgreSqlServiceOperationMandateStore(factory);
+            var writes = new PostgreSqlServiceOperationMandateAdministrationStore(factory);
+            await using (var routed = (NpgsqlConnection)await factory.OpenAsync(fixture.Route, token))
+            {
+                await using var verify = new NpgsqlCommand("SELECT current_database()", routed);
+                Assert.Equal(database, (string?)await verify.ExecuteScalarAsync(token));
+            }
+            var now = await Clock(db, token);
+            var baseline = new ServiceOperationMandateHead(Guid.NewGuid(), 1, 3,
+                ServiceOperationMandateEventKind.Imported, fixture.Placement, "read-resource",
+                new ApplicationSecurityModelReference(fixture.Route.Request.IdentityScopeId, fixture.Route.Request.Application, fixture.Model),
+                fixture.Manifest, fixture.Resource, new ResourceScopeTypeKey("business"), "fixture-resource",
+                now.AddHours(-2), now.AddHours(-1), now);
+            var context = new AdministrationRequestContext(
+                new SubjectReference(fixture.Route.Request.IdentityScopeId, Guid.NewGuid()), Guid.NewGuid(),
+                "fixture-human", fixture.Route.Request.Application, "local-session", now.AddMinutes(10));
+            var correlation = Guid.NewGuid().ToString("D");
+            using var activity = new Activity("mandate-native-human-audit").Start();
+            activity.SetTag(SecurityAuditActivityTagNames.CorrelationId, correlation);
+            AdministrationAuditActivityContext.Apply(context);
+            var actor = new ServiceOperationMandateMutationActor(context.Subject, context.SessionId,
+                context.Application, context.ClientId, context.AuthenticationContextKey, correlation, context.ExpiresAt);
+            var wrongActor = new ServiceOperationMandateMutationActor(
+                new SubjectReference(context.Subject.IdentityScopeId, Guid.NewGuid()), context.SessionId,
+                context.Application, context.ClientId, context.AuthenticationContextKey, correlation, context.ExpiresAt);
+            var expiredActor = new ServiceOperationMandateMutationActor(context.Subject, context.SessionId,
+                context.Application, context.ClientId, context.AuthenticationContextKey, correlation, now.AddSeconds(-1));
+
+            var before = await ScalarLong(db, "SELECT count(*) FROM identity_access.service_operation_mandate_events", token);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => writes.AppendGovernedAsync(fixture.Route, baseline,
+                ServiceOperationMandateEventKind.Imported, null, wrongActor, token));
+            Assert.Null(await reads.GetHeadAsync(fixture.Route, baseline.MandateId, token));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => writes.AppendGovernedAsync(fixture.Route, baseline,
+                ServiceOperationMandateEventKind.Imported, null, expiredActor, token));
+            Assert.Null(await reads.GetHeadAsync(fixture.Route, baseline.MandateId, token));
+            Assert.Equal(before, await ScalarLong(db, "SELECT count(*) FROM identity_access.service_operation_mandate_events", token));
+            output.WriteLine("PASS: mismatched or expired human audit actor rolls back the complete append");
+
+            var imported = await writes.AppendGovernedAsync(fixture.Route, baseline,
+                ServiceOperationMandateEventKind.Imported, null, actor, token);
+            Assert.Equal(3, imported.Version);
+            Assert.Equal(1L, imported.Revision);
+            Assert.Equal(imported, await reads.GetHeadAsync(fixture.Route, baseline.MandateId, token));
+            await Assert.ThrowsAsync<IdentityConcurrencyException>(() => writes.AppendGovernedAsync(fixture.Route, baseline,
+                ServiceOperationMandateEventKind.Imported, null, actor, token));
+
+            async Task<ServiceOperationMandateHead?> Compete()
+            {
+                try
+                {
+                    return await writes.AppendGovernedAsync(fixture.Route, imported,
+                        ServiceOperationMandateEventKind.Activated, 60, actor, token);
+                }
+                catch (IdentityConcurrencyException) { return null; }
+            }
+            var competitors = await Task.WhenAll(Compete(), Compete());
+            var successor = Assert.Single(competitors.OfType<ServiceOperationMandateHead>());
+            Assert.Equal(4, successor.Version);
+            Assert.Equal(2L, successor.Revision);
+            Assert.Equal(TimeSpan.FromMinutes(60), successor.ExpiresAt - successor.NotBefore);
+            Assert.True(successor.NotBefore >= imported.ExpiresAt);
+            await Assert.ThrowsAsync<IdentityConcurrencyException>(() => writes.AppendGovernedAsync(fixture.Route, imported,
+                ServiceOperationMandateEventKind.Revoked, null, actor, token));
+            var revoked = await writes.AppendGovernedAsync(fixture.Route, successor,
+                ServiceOperationMandateEventKind.Revoked, null, actor, token);
+            Assert.Equal(4, revoked.Version);
+            Assert.Equal(3L, revoked.Revision);
+            Assert.Equal(ServiceOperationMandateEventKind.Revoked, revoked.EventKind);
+            Assert.Equal(revoked, await reads.GetHeadAsync(fixture.Route, baseline.MandateId, token));
+            await Assert.ThrowsAsync<IdentityConcurrencyException>(() => writes.AppendGovernedAsync(fixture.Route, revoked,
+                ServiceOperationMandateEventKind.Activated, 60, actor, token));
+
+            await using var audit = new NpgsqlCommand("""
+                SELECT count(*) FROM identity_access.security_mutation_events
+                WHERE table_name='service_operation_mandate_events' AND operation='INSERT'
+                  AND identity_scope_id=@scope AND application_key=@app
+                  AND record_key->>'mandate_id'=@mandate
+                  AND actor_identity_scope_id=@scope AND actor_user_id=@user
+                  AND actor_session_id=@session AND actor_client_id=@client AND actor_application_key=@app
+                  AND authentication_context_key=@auth_context AND correlation_id=@correlation;
+                """, db);
+            audit.Parameters.AddWithValue("scope", actor.Subject.IdentityScopeId);
+            audit.Parameters.AddWithValue("app", actor.Application.Value);
+            audit.Parameters.AddWithValue("mandate", baseline.MandateId.ToString("D"));
+            audit.Parameters.AddWithValue("user", actor.Subject.UserId);
+            audit.Parameters.AddWithValue("session", actor.SessionId);
+            audit.Parameters.AddWithValue("client", actor.ClientId);
+            audit.Parameters.AddWithValue("auth_context", actor.AuthenticationContextKey);
+            audit.Parameters.AddWithValue("correlation", actor.CorrelationId);
+            Assert.Equal(3L, (long)(await audit.ExecuteScalarAsync(token) ?? throw new InvalidOperationException("Missing audit count.")));
+            Assert.Equal(before + 3, await ScalarLong(db, "SELECT count(*) FROM identity_access.service_operation_mandate_events", token));
+            output.WriteLine("PASS: governed import, one concurrent successor, terminal revocation and three exact human mutation receipts");
+        }
+
+        private sealed class MandateScratchSecretResolver : IConnectionSecretResolver
+        {
+            private readonly string connectionString;
+            private readonly ConnectionSecretReference expectedReference;
+
+            internal MandateScratchSecretResolver(string connectionString, string database, ConnectionSecretReference reference)
+            {
+                var settings = new NpgsqlConnectionStringBuilder(connectionString);
+                const string prefix = ServicePrincipalQualificationConnectionFactory.DatabasePrefix;
+                if (settings.Host is not ("localhost" or "127.0.0.1" or "::1") ||
+                    settings.Database != database || !database.StartsWith(prefix, StringComparison.Ordinal) ||
+                    !Guid.TryParseExact(database[prefix.Length..], "N", out _))
+                    throw new InvalidOperationException("Only the generated local mandate scratch database is permitted.");
+                this.connectionString = settings.ConnectionString;
+                expectedReference = reference;
+            }
+
+            public ValueTask<string> ResolveAsync(ConnectionSecretReference reference, CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                if (reference != expectedReference)
+                    throw new InvalidOperationException("Unexpected qualification connection reference.");
+                return ValueTask.FromResult(connectionString);
+            }
         }
 
         private static async Task<ServiceOperationMandateHead> RequireStoreHead(IServiceOperationMandateStore store,

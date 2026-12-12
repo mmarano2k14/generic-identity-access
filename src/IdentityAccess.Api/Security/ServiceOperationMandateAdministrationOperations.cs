@@ -1,0 +1,101 @@
+using System.Diagnostics;
+using IdentityAccess.Application.Authentication;
+using IdentityAccess.Application.Routing;
+using IdentityAccess.Application.Security;
+using IdentityAccess.Application.Storage;
+
+namespace IdentityAccess.Api.Security
+{
+    /// <summary>Human-only administration of explicitly prepared mandate templates.
+    /// The caller selects an ID and reviewed lifecycle version/duration, never
+    /// actor, client, operation, model, target or permission coordinates.</summary>
+    internal sealed class ServiceOperationMandateAdministrationOperations(
+        ServicePrincipalAdministrationGuard guard, ServiceOperationMandateRegistry registry,
+        IServiceOperationMandateAdministrationStore mutations, IEnumerable<ServiceOperationMandate> templates)
+    {
+        private readonly IReadOnlyDictionary<Guid, ServiceOperationMandate> prepared =
+            templates.ToDictionary(item => item.MandateId);
+
+        internal ValueTask<(AdministrationAccessResult Access, ServiceOperationMandateHead? Value)> GetAsync(
+            HttpContext http, Guid mandateId, CancellationToken token) =>
+            guard.ExecuteMandateReadAsync<ServiceOperationMandateHead>(http, async (route, ct) =>
+            {
+                var template = Find(route, mandateId);
+                return template is null ? null : await registry.ReadAsync(route, template, ct).ConfigureAwait(false);
+            }, token);
+
+        internal ValueTask<(AdministrationAccessResult Access, ServiceOperationMandateHead? Value)> ImportAsync(
+            HttpContext http, Guid mandateId, int expectedVersion, CancellationToken token) =>
+            MutateAsync(http, mandateId, 0, expectedVersion, ServiceOperationMandateEventKind.Imported, null, token);
+
+        internal ValueTask<(AdministrationAccessResult Access, ServiceOperationMandateHead? Value)> SuccessorAsync(
+            HttpContext http, Guid mandateId, long expectedRevision, int expectedVersion, int durationMinutes, CancellationToken token) =>
+            MutateAsync(http, mandateId, expectedRevision, expectedVersion, ServiceOperationMandateEventKind.Activated, durationMinutes, token);
+
+        internal ValueTask<(AdministrationAccessResult Access, ServiceOperationMandateHead? Value)> RevokeAsync(
+            HttpContext http, Guid mandateId, long expectedRevision, int expectedVersion, CancellationToken token) =>
+            MutateAsync(http, mandateId, expectedRevision, expectedVersion, ServiceOperationMandateEventKind.Revoked, null, token);
+
+        private async ValueTask<(AdministrationAccessResult Access, ServiceOperationMandateHead? Value)> MutateAsync(
+            HttpContext http, Guid mandateId, long expectedRevision, int expectedVersion,
+            ServiceOperationMandateEventKind transition, int? durationMinutes, CancellationToken token)
+        {
+            var result = await guard.ExecuteMandateWriteAsync<ServiceOperationMandateHead>(http, async (route, context, ct) =>
+            {
+                var template = Find(route, mandateId);
+                if (template is null) return null;
+                if (expectedVersion <= 0 ||
+                    (transition != ServiceOperationMandateEventKind.Imported && (expectedRevision <= 0 || expectedRevision == long.MaxValue)) ||
+                    (transition == ServiceOperationMandateEventKind.Activated && (durationMinutes is null or < 1 or > 1440)))
+                    throw new ArgumentException("Invalid reviewed mandate mutation coordinates.");
+
+                ServiceOperationMandateHead expected;
+                if (transition == ServiceOperationMandateEventKind.Imported)
+                {
+                    if (expectedVersion != template.Version) throw new IdentityConcurrencyException();
+                    expected = new ServiceOperationMandateHead(template.MandateId, 1, template.Version,
+                        ServiceOperationMandateEventKind.Imported, template.Placement, template.Operation.OperationKey,
+                        template.Operation.Model, template.Operation.ManifestSha256, template.Target, template.ScopeType,
+                        template.ExternalResourceId, template.NotBefore, template.ExpiresAt, template.NotBefore);
+                }
+                else
+                {
+                    expected = await registry.ReadAsync(route, template, ct).ConfigureAwait(false)
+                        ?? throw new IdentityConcurrencyException();
+                    if (expected.Revision != expectedRevision || expected.Version != expectedVersion ||
+                        expected.EventKind == ServiceOperationMandateEventKind.Revoked ||
+                        (transition == ServiceOperationMandateEventKind.Activated && expectedVersion == int.MaxValue))
+                        throw new IdentityConcurrencyException();
+                }
+
+                var activity = Activity.Current ?? throw new InvalidOperationException("Trusted human audit activity required.");
+                var correlation = activity.GetTagItem(SecurityAuditActivityTagNames.CorrelationId)?.ToString();
+                if (string.IsNullOrWhiteSpace(correlation)) correlation = activity.TraceId.ToString();
+                var actor = new ServiceOperationMandateMutationActor(context.Subject, context.SessionId, context.Application,
+                    context.ClientId, context.AuthenticationContextKey, correlation, context.ExpiresAt.ToUniversalTime());
+                var observed = await mutations.AppendGovernedAsync(route, expected, transition, durationMinutes, actor, ct)
+                    .ConfigureAwait(false);
+                if (!ServiceOperationMandateRegistry.MatchesTemplate(template, observed) ||
+                    observed.EventKind != transition ||
+                    observed.Revision != (transition == ServiceOperationMandateEventKind.Imported ? 1 : expected.Revision + 1) ||
+                    observed.Version != (transition == ServiceOperationMandateEventKind.Activated ? expected.Version + 1 : expected.Version) ||
+                    (transition == ServiceOperationMandateEventKind.Activated
+                        ? observed.NotBefore < expected.ExpiresAt || observed.ExpiresAt - observed.NotBefore != TimeSpan.FromMinutes(durationMinutes!.Value)
+                        : observed.NotBefore != expected.NotBefore || observed.ExpiresAt != expected.ExpiresAt))
+                    throw new InvalidOperationException("Governed mandate mutation readback mismatch.");
+                return observed;
+            }, token).ConfigureAwait(false);
+            return result.Access.Decision == AdministrationAccessDecision.Allowed && result.Value is null
+                ? (AdministrationAccessResult.Deny(AdministrationAccessFailureCode.AuthorizationTargetUnavailable), null)
+                : result;
+        }
+
+        private ServiceOperationMandate? Find(ResolvedDatabaseRoute route, Guid id)
+        {
+            if (id == Guid.Empty) throw new ArgumentException("A mandate identifier is required.");
+            return prepared.TryGetValue(id, out var template) && template.Active &&
+                route.Request == new DatabaseRouteRequest(template.Placement.Application,
+                    template.Placement.Principal.IdentityScopeId) ? template : null;
+        }
+    }
+}

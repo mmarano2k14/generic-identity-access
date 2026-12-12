@@ -20,11 +20,12 @@ namespace IdentityAccess.Api.Security
         internal ServiceAccessTokenProfile Profile { get; }
         internal IReadOnlyList<ServiceIdentityRouteDefinition> Routes { get; }
         internal IReadOnlyList<ServiceOperationMandate> Mandates { get; }
+        internal bool UsesMandateRegistry { get; }
 
         private ServiceIdentityHostConfiguration(ServiceClientInventorySnapshot inventory,
             long expectedInventoryRevision, string expectedInventorySha256,
             string coreSha256, string abstractionsSha256, ServiceAccessTokenProfile profile,
-            IReadOnlyList<ServiceIdentityRouteDefinition> routes, IReadOnlyList<ServiceOperationMandate> mandates)
+            IReadOnlyList<ServiceIdentityRouteDefinition> routes, IReadOnlyList<ServiceOperationMandate> mandates, bool usesMandateRegistry)
         {
             Inventory = inventory;
             ExpectedInventoryRevision = expectedInventoryRevision;
@@ -34,13 +35,14 @@ namespace IdentityAccess.Api.Security
             Profile = profile;
             Routes = routes;
             Mandates = mandates;
+            UsesMandateRegistry = usesMandateRegistry;
         }
 
         internal static bool IsEnabled(IConfigurationSection section)
         {
             Fields(section, "Enabled", "ExpectedInventoryRevision", "ExpectedInventorySha256",
                 "RbacCoreSha256", "RbacAbstractionsSha256", "TokenLifetimeSeconds",
-                "InventoryHistory", "Routes", "OperationMandates");
+                "InventoryHistory", "Routes", "OperationMandates", "OperationMandateSource");
             var enabled = OptionalScalar(section, "Enabled");
             if (enabled is null or "false")
             {
@@ -157,8 +159,16 @@ namespace IdentityAccess.Api.Security
                 throw new InvalidOperationException("Every reserved service client requires an explicit prepared route.");
 
             var mandates = LoadMandates(section.GetSection("OperationMandates"), inventory, routes);
+            var usesRegistry = OptionalScalar(section, "OperationMandateSource") switch
+            {
+                null or "configuration" => false,
+                "registry" => true,
+                _ => throw new InvalidOperationException("Unsupported service operation mandate source.")
+            };
+            if (usesRegistry && (mandates.Count == 0 || mandates.Any(mandate => !mandate.Active)))
+                throw new InvalidOperationException("Registry mode requires explicitly prepared active baseline templates.");
             return new ServiceIdentityHostConfiguration(inventory, revision, pin, core, abstractions,
-                profile, routes.AsReadOnly(), mandates);
+                profile, routes.AsReadOnly(), mandates, usesRegistry);
         }
 
         private static IReadOnlyList<ServiceOperationMandate> LoadMandates(IConfigurationSection section,

@@ -8,5 +8,6 @@ namespace IdentityAccess.Api.Security
         ServicePrincipalAdministrationOperations Principals,
         ServiceClientAdministrationOperations Clients,
         ServicePolicyAssignmentAdministrationOperations Assignments,
-        ServiceAccessTokenAdministrationOperations Tokens);
+        ServiceAccessTokenAdministrationOperations Tokens,
+        ServiceOperationMandateAdministrationOperations? Mandates = null);
 }

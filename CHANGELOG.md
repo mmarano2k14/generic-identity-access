@@ -1,3 +1,9 @@
+# 12 December 2026 · Final dynamic mandate authorization and human administration development candidate
+
+- Operator supplied HF5.31.12b2b2i2 - GREEN on 12 December 2026 after the prescribed build, JSON-only parser, store, canonical migration and isolated native regression sequence. Acceptance is based on the operator marker; detailed test counts, scratch database ID and raw audit receipts were not supplied. This does not establish operational migration or live authorization integration.
+- Explicit registry source mode, current-head resolution from authenticated route, four fresh registry fences around existing RBAC/audit, no static fallback. Existing machine transport and default static mode retained.
+- Dedicated guarded human import/successor/revoke/read operations, exact immutable template pins, atomic lifecycle/audit append and explicit version/revision CAS. No new migration or grant. JSON-only local qualification, additional behavior cases and native governed mutation scenario authored; .NET compilation and local tests pending. Remaining consolidated live qualification i5+i6 only.
+
 # 12 December 2026 · Canonical operation mandate migration and routed read store candidate
 
 - Promoted byte-identical qualified SQL 0036 from the isolated i1 candidate to the canonical migration catalog; no prior migration edits. The old candidate header remains as historical provenance. Exact schema readiness now requires 36 migrations. No operational migration or authorization runtime activation performed.

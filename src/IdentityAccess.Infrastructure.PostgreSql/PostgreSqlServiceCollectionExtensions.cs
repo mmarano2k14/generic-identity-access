@@ -166,6 +166,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             services.AddSingleton<IServiceAuthorizationAuditWriter, PostgreSqlServiceAuthorizationAuditWriter>();
             services.AddSingleton<IServiceAccessTokenAdministrationStore, PostgreSqlServiceAccessTokenAdministrationStore>();
             services.AddSingleton<IServiceOperationMandateStore, PostgreSqlServiceOperationMandateStore>();
+            services.AddSingleton<IServiceOperationMandateAdministrationStore, PostgreSqlServiceOperationMandateAdministrationStore>();
             return services;
         }
 

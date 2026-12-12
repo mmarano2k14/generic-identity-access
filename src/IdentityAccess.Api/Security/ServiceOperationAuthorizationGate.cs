@@ -51,20 +51,47 @@ namespace IdentityAccess.Api.Security
 
         internal Task<ServiceOperationAuthorizationResult> AuthorizeMandateAsync(string? bearer,
             ServiceOperationMandate mandate, IResourceScopeStore store, TimeProvider clock,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Func<AuthenticatedServiceTokenContext, CancellationToken, Task<bool>>? registryCheck = null)
         {
             ArgumentNullException.ThrowIfNull(mandate);
             ArgumentNullException.ThrowIfNull(store);
             ArgumentNullException.ThrowIfNull(clock);
             return AuthorizeCoreAsync(bearer, mandate.Operation.OperationKey, mandate.Target.Tenant,
-                mandate.Target, new MandateFence(mandate, store, clock), cancellationToken);
+                mandate.Target, new MandateFence(mandate, store, clock, registryCheck), cancellationToken);
         }
 
-        private sealed record MandateFence(ServiceOperationMandate Mandate, IResourceScopeStore Store, TimeProvider Clock)
+        private sealed record MandateFence(ServiceOperationMandate Mandate, IResourceScopeStore Store, TimeProvider Clock,
+            Func<AuthenticatedServiceTokenContext, CancellationToken, Task<bool>>? RegistryCheck)
         {
-            internal Task<long?> ReadAsync(AuthenticatedServiceTokenContext actor,
-                ServiceOperationDefinition operation, CancellationToken token) =>
-                Mandate.ReadScopeVersionAsync(actor, operation, Store, Clock, token);
+            internal async Task<long?> ReadAsync(AuthenticatedServiceTokenContext actor,
+                ServiceOperationDefinition operation, CancellationToken token)
+            {
+                if (RegistryCheck is not null && !await RegistryCheck(actor, token).ConfigureAwait(false))
+                    return null;
+                return await Mandate.ReadScopeVersionAsync(actor, operation, Store, Clock, token).ConfigureAwait(false);
+            }
+        }
+
+        private async Task<ServiceOperationAuthorizationResult?> ConfirmRegistryAsync(MandateFence? fence,
+            AuthenticatedServiceTokenContext actor, ServiceOperationDefinition operation, TenantReference tenant,
+            ResourceScopeReference? target, CancellationToken token)
+        {
+            if (fence?.RegistryCheck is not { } confirm) return null;
+            try
+            {
+                if (await confirm(actor, token).ConfigureAwait(false))
+                    return null;
+                return await RecordAsync(actor, operation, tenant, target,
+                    ServiceOperationAuthorizationResult.Denied(), token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch
+            {
+                return await RecordAsync(actor, operation, tenant, target,
+                    ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthorizationUnavailable),
+                    token).ConfigureAwait(false);
+            }
         }
 
         private async Task<ServiceOperationAuthorizationResult> AuthorizeCoreAsync(string? bearer, string operationKey,
@@ -168,6 +195,10 @@ namespace IdentityAccess.Api.Security
                 return await RecordAsync(actor, operation, tenant, targetScope,
                     ServiceOperationAuthorizationResult.Unauthenticated(), cancellationToken).ConfigureAwait(false);
 
+            var registryBeforeAudit = await ConfirmRegistryAsync(fence, current, operation, tenant, targetScope, cancellationToken)
+                .ConfigureAwait(false);
+            if (registryBeforeAudit is not null) return registryBeforeAudit;
+
             var recorded = await RecordAsync(current, operation, tenant, targetScope,
                 ServiceOperationAuthorizationResult.Allowed(
                     new ServiceOperationAdmission(operation.OperationKey, current, request, Guid.NewGuid())),
@@ -208,6 +239,18 @@ namespace IdentityAccess.Api.Security
                 if (fence is not null && !fence.Mandate.IsCurrent(fence.Clock.GetUtcNow()))
                     return await RecordAsync(final, operation, tenant, targetScope,
                         ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
+                var registryFinal = await ConfirmRegistryAsync(fence, final, operation, tenant, targetScope, cancellationToken)
+                    .ConfigureAwait(false);
+                if (registryFinal is not null) return registryFinal;
+                cancellationToken.ThrowIfCancellationRequested();
+                if (fence?.RegistryCheck is not null)
+                {
+                    if (final.Registration.ExpiresAt <= fence.Clock.GetUtcNow())
+                        return ServiceOperationAuthorizationResult.Unauthenticated();
+                    if (!fence.Mandate.IsCurrent(fence.Clock.GetUtcNow()))
+                        return await RecordAsync(final, operation, tenant, targetScope,
+                            ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
+                }
                 return ServiceOperationAuthorizationResult.Allowed(new ServiceOperationAdmission(operation.OperationKey, final, request,
                     recorded.Admission!.AuditEventId));
             }

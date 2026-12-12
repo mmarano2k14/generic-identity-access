@@ -124,6 +124,12 @@ namespace IdentityAccess.Tests.Authorization
         [InlineData("audit-failure")]
         [InlineData("token-revoked-after-audit")]
         [InlineData("expired-after-audit")]
+        [InlineData("registry-allowed")]
+        [InlineData("registry-missing")]
+        [InlineData("registry-before-audit")]
+        [InlineData("registry-after-audit")]
+        [InlineData("registry-final")]
+        [InlineData("registry-failure")]
         public async Task Mandate_checks_exact_live_resource_and_reuses_existing_rbac_gate(string variant)
         {
             using var f = new ServiceAuthenticationTestFixture();
@@ -174,11 +180,37 @@ namespace IdentityAccess.Tests.Authorization
                 new ServiceCapabilityAuthorizationEvaluator(new ServicePrincipalTestCatalogStore(catalog), reader,
                     new RbacTrnCompiler(), adapter), [operation], audit);
 
-            var result = await gate.AuthorizeMandateAsync(issued.RevealBearer(), mandate, scopes, f, token);
+            var registryCalls = 0;
+            Task<bool> ConfirmRegistry(AuthenticatedServiceTokenContext actor, CancellationToken ct)
+            {
+                ct.ThrowIfCancellationRequested();
+                Assert.Same(f.Route, actor.Route);
+                Assert.Equal(issued.TokenId, actor.TokenId);
+                registryCalls++;
+                if (variant == "registry-failure") throw new IOException("Fixture registry unavailable.");
+                return Task.FromResult(variant switch
+                {
+                    "registry-missing" => false,
+                    "registry-before-audit" => registryCalls < 2,
+                    "registry-after-audit" => registryCalls < 3,
+                    "registry-final" => registryCalls < 4,
+                    _ => true
+                });
+            }
+            var result = await gate.AuthorizeMandateAsync(issued.RevealBearer(), mandate, scopes, f, token,
+                variant.StartsWith("registry-", StringComparison.Ordinal) ? ConfirmRegistry : null);
+            if (variant.StartsWith("registry-", StringComparison.Ordinal))
+                Assert.Equal(variant switch
+                {
+                    "registry-missing" or "registry-failure" => 1,
+                    "registry-before-audit" => 2,
+                    "registry-after-audit" => 3,
+                    _ => 4
+                }, registryCalls);
             var expected = variant switch
             {
-                "allowed" => ServiceOperationAuthorizationDecision.Allowed,
-                "scope-failure" or "audit-failure" => ServiceOperationAuthorizationDecision.TechnicalFailure,
+                "allowed" or "registry-allowed" => ServiceOperationAuthorizationDecision.Allowed,
+                "scope-failure" or "audit-failure" or "registry-failure" => ServiceOperationAuthorizationDecision.TechnicalFailure,
                 "token-revoked-after-audit" => ServiceOperationAuthorizationDecision.Unauthenticated,
                 _ => ServiceOperationAuthorizationDecision.Denied
             };
@@ -187,7 +219,7 @@ namespace IdentityAccess.Tests.Authorization
             Assert.All(audit.Routes, route => Assert.Same(f.Route, route));
             Assert.All(tokens.Routes, route => Assert.Same(f.Route, route));
             Assert.Equal(2, f.RouteCalls);
-            if (variant == "allowed")
+            if (variant is "allowed" or "registry-allowed")
             {
                 var admission = Assert.IsType<ServiceOperationAdmission>(result.Admission);
                 Assert.Equal(issued.TokenId, admission.Actor.TokenId);
@@ -209,6 +241,23 @@ namespace IdentityAccess.Tests.Authorization
                 Assert.Equal(2, audit.Events.Count);
                 Assert.Equal(ServiceAuthorizationAuditDecision.Denied, audit.Events[1].Decision);
             }
+        }
+
+        [Theory]
+        [InlineData("configuration", false)]
+        [InlineData("registry", true)]
+        public void Mandate_source_is_explicit_and_static_is_compatible(string mode, bool dynamic)
+        {
+            using var f = new ServiceAuthenticationTestFixture();
+            var values = Values(f);
+            Assert.False(Load(values).UsesMandateRegistry);
+            values[Prefix + "OperationMandateSource"] = mode;
+            Assert.Equal(dynamic, Load(values).UsesMandateRegistry);
+            values[Prefix + "OperationMandateSource"] = "fallback";
+            Assert.Throws<InvalidOperationException>(() => Load(values));
+            values[Prefix + "OperationMandateSource"] = "registry";
+            values[MandatePrefix + "Status"] = "revoked";
+            Assert.Throws<InvalidOperationException>(() => Load(values));
         }
 
         [Theory]

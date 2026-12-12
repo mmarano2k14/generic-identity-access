@@ -45,10 +45,30 @@ namespace IdentityAccess.Api.Security
                 if (bearer.Length != CryptographicServiceAccessTokenService.WireLength || bearer.Any(char.IsWhiteSpace))
                     return Error(401, "invalid_token");
 
-                if (!runtime.Mandates.TryGetValue(mandateId, out var mandate) || version != mandate.Version)
+                if (!runtime.Mandates.TryGetValue(mandateId, out var template))
+                    return Error(403, "mandate_denied");
+                var mandate = template;
+                Func<AuthenticatedServiceTokenContext, CancellationToken, Task<bool>>? confirm = null;
+                if (runtime.Registry is { } registry)
+                {
+                    // Only the real authenticated actor supplies the resolved route. A URL ID never selects a database.
+                    var authenticated = await runtime.Authentication.TryAuthenticateAsync(bearer, token).ConfigureAwait(false);
+                    if (authenticated is null) return Error(401, "invalid_token");
+                    if (!template.MatchesActor(authenticated, template.Operation))
+                        return Error(403, "mandate_denied");
+                    var resolved = await registry.ResolveAsync(authenticated.Route, template, version, token).ConfigureAwait(false);
+                    if (resolved is null) return Error(403, "mandate_denied");
+                    mandate = resolved.Mandate;
+                    confirm = (actor, ct) =>
+                        actor.TokenId == authenticated.TokenId && ReferenceEquals(actor.Route, authenticated.Route) &&
+                        resolved.Mandate.MatchesActor(actor, template.Operation)
+                            ? registry.ConfirmAsync(actor.Route, template, resolved, ct)
+                            : Task.FromResult(false);
+                }
+                else if (version != mandate.Version)
                     return Error(403, "mandate_denied");
 
-                var result = await runtime.Authorization.AuthorizeMandateAsync(bearer, mandate, store, clock, token)
+                var result = await runtime.Authorization.AuthorizeMandateAsync(bearer, mandate, store, clock, token, confirm)
                     .ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 if (result.Decision == ServiceOperationAuthorizationDecision.Unauthenticated)

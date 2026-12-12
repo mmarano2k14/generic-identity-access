@@ -171,7 +171,51 @@ namespace IdentityAccess.Api.Security
                     await RequireEmptyBodyAsync(http, ct);
                     return await CompleteAsync(admin.Tokens.RevokeAsync(http, clientId, tokenId, ct), Token);
                 }, token));
+
+            if (runtime.Registry is not null)
+            {
+                const string mandates = "/mandates/{mandateId:guid}";
+                group.MapGet(mandates, (HttpContext http, Guid mandateId, CancellationToken token) =>
+                    ExecuteAsync(http, runtime, (admin, ct) => admin.Mandates is { } operations
+                        ? CompleteAsync(operations.GetAsync(http, mandateId, ct), Mandate)
+                        : MandateUnavailable(), token));
+
+                group.MapPost(mandates + "/import", (HttpContext http, Guid mandateId, CancellationToken token) =>
+                    ExecuteAsync(http, runtime, async (admin, ct) =>
+                    {
+                        if (admin.Mandates is not { } operations) return await MandateUnavailable();
+                        var body = await ServiceIdentityHttpRequest.ReadJsonAsync(http.Request, ["expectedVersion"], [], ct);
+                        return await CompleteAsync(operations.ImportAsync(http, mandateId,
+                            ServiceIdentityHttpRequest.PositiveInt(body, "expectedVersion"), ct), Mandate, 201);
+                    }, token));
+
+                group.MapPost(mandates + "/successor", (HttpContext http, Guid mandateId, CancellationToken token) =>
+                    ExecuteAsync(http, runtime, async (admin, ct) =>
+                    {
+                        if (admin.Mandates is not { } operations) return await MandateUnavailable();
+                        var body = await ServiceIdentityHttpRequest.ReadJsonAsync(http.Request,
+                            ["expectedRevision", "expectedVersion", "durationMinutes"], [], ct);
+                        return await CompleteAsync(operations.SuccessorAsync(http, mandateId,
+                            ServiceIdentityHttpRequest.PositiveLong(body, "expectedRevision"),
+                            ServiceIdentityHttpRequest.PositiveInt(body, "expectedVersion"),
+                            ServiceIdentityHttpRequest.PositiveInt(body, "durationMinutes"), ct), Mandate);
+                    }, token));
+
+                group.MapPost(mandates + "/revoke", (HttpContext http, Guid mandateId, CancellationToken token) =>
+                    ExecuteAsync(http, runtime, async (admin, ct) =>
+                    {
+                        if (admin.Mandates is not { } operations) return await MandateUnavailable();
+                        var body = await ServiceIdentityHttpRequest.ReadJsonAsync(http.Request,
+                            ["expectedRevision", "expectedVersion"], [], ct);
+                        return await CompleteAsync(operations.RevokeAsync(http, mandateId,
+                            ServiceIdentityHttpRequest.PositiveLong(body, "expectedRevision"),
+                            ServiceIdentityHttpRequest.PositiveInt(body, "expectedVersion"), ct), Mandate);
+                    }, token));
+            }
         }
+
+        private static Task<IResult> MandateUnavailable() =>
+            Task.FromResult<IResult>(Results.Problem(statusCode: 404, title: "Mandate administration unavailable."));
 
         private static async Task<IResult> ExecuteAsync(HttpContext http, ServiceIdentityHostRuntime runtime,
             Func<ServiceIdentityAdministration, CancellationToken, Task<IResult>> execute, CancellationToken token)
@@ -329,6 +373,28 @@ namespace IdentityAccess.Api.Security
                 version = row.Version
             };
         }
+
+        private static object Mandate(ServiceOperationMandateHead value) => new
+        {
+            mandateId = value.MandateId,
+            revision = value.Revision,
+            mandateVersion = value.Version,
+            eventKind = value.EventKind.ToString().ToLowerInvariant(),
+            identityScopeId = value.Placement.Principal.IdentityScopeId,
+            applicationKey = value.Placement.Application.Value,
+            servicePrincipalId = value.Placement.Principal.ServicePrincipalId,
+            clientId = value.Placement.ClientId,
+            operationKey = value.OperationKey,
+            modelVersion = value.Model.Version,
+            manifestSha256 = value.ManifestSha256,
+            tenantId = value.Target.Tenant.TenantId,
+            resourceScopeId = value.Target.ResourceScopeId,
+            scopeType = value.ScopeType.Value,
+            externalResourceId = value.ExternalResourceId,
+            notBefore = value.NotBefore,
+            expiresAt = value.ExpiresAt,
+            recordedAt = value.RecordedAt
+        };
 
         private static object Token(ServiceAccessTokenAdministrationRecord value) => new
         {

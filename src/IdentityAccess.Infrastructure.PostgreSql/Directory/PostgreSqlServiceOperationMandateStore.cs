@@ -22,13 +22,19 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
             cancellationToken.ThrowIfCancellationRequested();
             await using var connection = (NpgsqlConnection)await connectionFactory.OpenAsync(route, cancellationToken)
                 .ConfigureAwait(false);
+            return await ReadHeadAsync(connection, null, route, mandateId, cancellationToken).ConfigureAwait(false);
+        }
+
+        internal static async Task<ServiceOperationMandateHead?> ReadHeadAsync(NpgsqlConnection connection,
+            NpgsqlTransaction? transaction, ResolvedDatabaseRoute route, Guid mandateId, CancellationToken cancellationToken)
+        {
             await using var command = new NpgsqlCommand("""
                 SELECT identity_scope_id, application_key, mandate_id, revision, mandate_version, event_kind,
                        service_principal_id, client_registration_id, operation_key, model_version, manifest_sha256,
                        tenant_id, resource_scope_id, scope_type_key, external_resource_id, not_before, expires_at, recorded_at
                 FROM identity_access.service_operation_mandate_heads
                 WHERE identity_scope_id = @scope AND application_key = @application AND mandate_id = @mandate;
-                """, connection);
+                """, connection, transaction);
             command.Parameters.AddWithValue("scope", route.Request.IdentityScopeId);
             command.Parameters.AddWithValue("application", route.Request.Application.Value);
             command.Parameters.AddWithValue("mandate", mandateId);

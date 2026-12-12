@@ -51,3 +51,35 @@ dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -p:ServiceOpe
 ```
 
 Expected: DYNAMIC MANDATE CANONICAL MIGRATION AND ROUTED STORE - GREEN. Source candidate, local compilation/tests/native execution pending. After acceptance, i3 introduces explicit live source mode and repeated authorization-fence reads; i4 human administration and i5 live transition proof remain separate gates. No new environment-variable configuration; existing private config.json only.
+
+
+## HF5.31.12b2b2i3+i4 — final Identity development pack (candidate)
+
+Operator supplied HF5.31.12b2b2i2 - GREEN on 12 December 2026 after the prescribed build, JSON-only parser, store, canonical migration and isolated native regression sequence. Acceptance is based on the operator marker; detailed test counts, scratch database ID and raw audit receipts were not supplied. This does not establish operational migration or live authorization integration.
+
+The existing static mode remains the default. Explicit trusted private JSON configuration under `IdentityAccess.ServiceIdentity` selects `"OperationMandateSource": "registry"`. Existing `OperationMandates` entries remain reviewed, immutable coordinate templates and baseline import metadata (including original version and interval), not current authority. Registry mode requires active configured templates, but an absent, expired, superseded or revoked registry head can never fall back to those templates. Keep the template version/interval unchanged across successor events. The registry is scoped by the authenticated actor's pinned route; no caller-chosen physical DB. Prepared client, operation, manifest, model, tenant, resource and external ID coordinates remain exact. Version/revision progression is verified against the imported baseline. Source mode is an explicit deployment decision, not a runtime retry mechanism.
+
+The existing machine HTTPS check endpoint and response contract are preserved. Registry mode first authenticates the machine, resolves the exact current head and passes it into the existing RBAC/resource/audit gate. Four additional fresh registry confirmations fence initial evaluation, before recording an allowed audit, after the audit and before returning admission. A changed head, missing head or expired authority denies; storage failures are unavailable; no automatic grant or renewal. Static mode retains its previous scope checks. A successful check is point-in-time evidence, never an execution lease; a revocation committed after the final read is not atomic with a later cross-database business effect.
+
+Human administration uses the existing identity-scope human guard and HTTPS transport with dedicated capabilities `identity-access/service-operation-mandate/read` and `identity-access/service-operation-mandate/write`. They must be explicitly declared in the pinned administration model and granted by the authority owner; existing service-token or service-principal rights do not substitute. No manifest or grant is changed by this pack. Machine credentials remain rejected by the human administration transport.
+
+Under the existing administration base path `/api/v1/identity-scopes/{identityScopeId}/applications/{applicationKey}/service-identity` (registry mode only):
+
+| Endpoint | Strict body | Effect |
+|---|---|---|
+| GET /mandates/{mandateId} | None | Retained latest head (including expired/revoked) |
+| POST /mandates/{mandateId}/import | expectedVersion | Import the exact reviewed configured baseline once; no fabricated prior history |
+| POST /mandates/{mandateId}/successor | expectedRevision, expectedVersion, durationMinutes | Explicit next version after natural expiry; duration 1–1440 min; start from DB clock |
+| POST /mandates/{mandateId}/revoke | expectedRevision, expectedVersion | Append terminal revocation retaining version and interval |
+
+No caller-provided actor, client, resource, capability or policy coordinates. All mutations are constrained to prepared templates. The server constructs the admitted human actor, verifies the exact prior head, uses the existing 0036 append guards/CAS, re-reads the inserted event, and requires exactly one co-committed matching human actor/session/client/context/correlation audit while the session deadline remains current. A mismatched or missing audit rolls back. Stale transition conflicts return 409; uncertain commit/storage failure is not retried. Revoked mandate identities cannot be resurrected. New unrelated templates are outside this pack.
+
+Qualification: existing JSON-only isolated canonical migration/concurrency campaign extended with actual PostgreSqlConnectionFactory and governed write-store import, concurrent succession, stale/terminal refusal, mismatched/expired actor rollback and exact transaction audit. This native test uses synthetic human context; separate behavior tests exercise the real guard with fixture admission and dynamic gate revocation points. No actual human login or live HTTP/worker campaign is claimed here. Six added gate cases, two explicit source-mode cases, eight new registry/admin cases, and expanded isolated native mutation test authored. Local .NET compilation and execution are pending. No new migration, no config edit, no operational DB mutation, no grant, no SDK change.
+
+```powershell
+dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -p:ServiceOperationMandateNativeQualification=true --filter "FullyQualifiedName~ServiceOperationMandate|FullyQualifiedName~LocalMandateQualificationSettingsTests|FullyQualifiedName~ServiceIdentityHostPreparationTests|FullyQualifiedName~ServicePrincipalAdministrationGuardTests|FullyQualifiedName~ServiceAccessTokenAdministrationOperationsTests|FullyQualifiedName~ServiceIdentityHttpTransportTests|FullyQualifiedName~PostgreSqlMigrationIntegrityTests" --logger "console;verbosity=detailed"
+```
+
+Require DYNAMIC MANDATE GOVERNED MUTATION STORE - GREEN and DYNAMIC MANDATE CANONICAL MIGRATION AND ROUTED STORE - GREEN plus all selected tests passing. The generated scratch DB is retained for inspection.
+
+**Fixed remaining scope:** after this development pack is GREEN, one consolidated i5+i6 live qualification: reviewed JSON-only backup and 0036 upgrade, approved dedicated human administration capability/assignment, one explicit mode switch/import, successor and same-token predecessor refusal, terminal revocation with no new worker effect, and exact worker provenance/readback. Adapt the existing worker's static enrollment lifecycle to the reviewed dynamic version without implicit mandate renewal. Preserve old receipts and stop/reconcile on failures. No new infrastructure feature pack. Existing 0035 operational schema is still incompatible with a newly built service Identity host; do not restart or switch mode before the final reviewed procedure.

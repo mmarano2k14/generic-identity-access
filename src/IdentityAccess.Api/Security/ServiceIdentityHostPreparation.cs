@@ -96,6 +96,12 @@ namespace IdentityAccess.Api.Security
                 configuration.Routes.SelectMany(definition => definition.Operations),
                 services.GetRequiredService<IServiceAuthorizationAuditWriter>());
 
+            var registry = configuration.UsesMandateRegistry
+                ? new ServiceOperationMandateRegistry(services.GetRequiredService<IServiceOperationMandateStore>(), clock)
+                : null;
+            var mandateMutations = configuration.UsesMandateRegistry
+                ? services.GetRequiredService<IServiceOperationMandateAdministrationStore>() : null;
+
             var administration = configuration.Routes.Select(definition =>
             {
                 var guard = new ServicePrincipalAdministrationGuard(humanContext, scopeAuthorization, pinnedResolver,
@@ -105,13 +111,16 @@ namespace IdentityAccess.Api.Security
                     new ServicePrincipalAdministrationOperations(guard, principals),
                     new ServiceClientAdministrationOperations(guard, inventory, principals, clients, publicKeys),
                     new ServicePolicyAssignmentAdministrationOperations(guard, assignments),
-                    new ServiceAccessTokenAdministrationOperations(guard, inventory, tokenAdministration));
+                    new ServiceAccessTokenAdministrationOperations(guard, inventory, tokenAdministration),
+                    registry is not null && mandateMutations is not null
+                        ? new ServiceOperationMandateAdministrationOperations(guard, registry, mandateMutations, configuration.Mandates)
+                        : null);
             }).ToArray();
 
             cancellationToken.ThrowIfCancellationRequested();
             if (configuration.Mandates.Count > 0)
                 _ = services.GetRequiredService<IResourceScopeStore>();
-            Volatile.Write(ref runtime, new ServiceIdentityHostRuntime(tokenService, gate, administration, configuration.Mandates));
+            Volatile.Write(ref runtime, new ServiceIdentityHostRuntime(tokenService, gate, administration, configuration.Mandates, registry));
         }
 
         internal static void ValidateAdministrationCatalog(ServiceIdentityRouteDefinition definition,
