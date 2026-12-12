@@ -1,3 +1,8 @@
+# 12 December 2026 · Final development GREEN; JSON-only operational upgrade qualification
+
+- Operator supplied HF5.31.12b2b2i3+i4 - GREEN after the combined development qualification on 12 December 2026. Accept the selected source, gate, administration and isolated native mutation tests on the operator marker. Raw test counts and native audit receipts were not supplied. No operational 0036 installation, actual human administration or live worker transition is implied.
+- Added an explicit review/apply local maintenance command using the canonical migrator and verified full archive backup before an operational 0035-to-0036 upgrade. No production schema edit or live authority switch performed here. Local execution pending.
+
 # 12 December 2026 · Final dynamic mandate authorization and human administration development candidate
 
 - Operator supplied HF5.31.12b2b2i2 - GREEN on 12 December 2026 after the prescribed build, JSON-only parser, store, canonical migration and isolated native regression sequence. Acceptance is based on the operator marker; detailed test counts, scratch database ID and raw audit receipts were not supplied. This does not establish operational migration or live authorization integration.

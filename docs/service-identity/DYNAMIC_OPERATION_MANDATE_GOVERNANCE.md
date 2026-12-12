@@ -83,3 +83,29 @@ dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -p:ServiceOpe
 Require DYNAMIC MANDATE GOVERNED MUTATION STORE - GREEN and DYNAMIC MANDATE CANONICAL MIGRATION AND ROUTED STORE - GREEN plus all selected tests passing. The generated scratch DB is retained for inspection.
 
 **Fixed remaining scope:** after this development pack is GREEN, one consolidated i5+i6 live qualification: reviewed JSON-only backup and 0036 upgrade, approved dedicated human administration capability/assignment, one explicit mode switch/import, successor and same-token predecessor refusal, terminal revocation with no new worker effect, and exact worker provenance/readback. Adapt the existing worker's static enrollment lifecycle to the reviewed dynamic version without implicit mandate renewal. Preserve old receipts and stop/reconcile on failures. No new infrastructure feature pack. Existing 0035 operational schema is still incompatible with a newly built service Identity host; do not restart or switch mode before the final reviewed procedure.
+
+
+## HF5.31.12b2b2i5+i6 — consolidated final live qualification
+
+Operator supplied HF5.31.12b2b2i3+i4 - GREEN after the combined development qualification on 12 December 2026. Accept the selected source, gate, administration and isolated native mutation tests on the operator marker. Raw test counts and native audit receipts were not supplied. No operational 0036 installation, actual human administration or live worker transition is implied.
+
+The last development pack is complete. One live campaign remains. Do not expand the functional scope.
+
+Step 1 uses the operator-only local maintenance command in `scripts/postgresql/LocalIdentitySchemaUpgrade`. It reads only the existing private root `config.json`, resolves the enrolled consumer-app route through the existing JSON routing provider, pins the actual local database/OID/user, verifies all existing migration names and checksums against the embedded catalog, and reports a non-secret approval digest. Inspection is read-only. The apply command requires the exact reviewed digest, stopped 5080/7080 listeners, and no other client connections. Stop all materialization workers before apply.
+
+```powershell
+cd D:\Dev\Personal\identity-access
+git pull --ff-only origin main
+dotnet run --project scripts/postgresql/LocalIdentitySchemaUpgrade/LocalIdentitySchemaUpgrade.csproj -- inspect
+```
+
+Review database generic_identity_access_default, local address, exact ledger 35, and pending migration 0036. Only if correct, stop the existing API/workers and other clients, and apply with the digest returned by inspection:
+
+```powershell
+$UpgradePin = Read-Host "Reviewed 0036 upgrade approval SHA-256"
+dotnet run --project scripts/postgresql/LocalIdentitySchemaUpgrade/LocalIdentitySchemaUpgrade.csproj -- apply $UpgradePin
+```
+
+No environmental credential configuration or repeated password prompt. The tool uses a temporary private libpq passfile under the user's local application-data backup directory to authenticate pg_dump with the existing JSON credentials, deletes it in a finally block, retains a full custom-format backup and verifies pg_restore --list plus SHA-256. Listing verifies archive readability, not full restore qualification. Existing privileges must permit the dump and migration; no auto-grant. The tool rechecks database identity/history/client activity and config bytes before invoking the normal embedded migrator, verifies all 35 previous ledger receipts unchanged, exact full catalog and empty fresh registry. No automatic restore, schema reset, seed, grant or change to config.json. The operator must keep other writers stopped throughout; listener/activity checks cannot exclude arbitrary concurrent clients starting after a check. Existing 0036 is read-only accepted without re-running migration. Source authored, local compile and actual upgrade remain pending.
+
+After successful schema readback, start the usual static-configured host with the existing JSON, register the reviewed successor administration manifest and verify the human's dedicated authorization before switching explicitly to registry mode. The existing static baseline mandate remains unchanged until imported; do not use the old configuration successor tool in registry mode. The final live authority and worker receipt campaign follows only the approved exact scope. This remains a single i5+i6 qualification, not a new development roadmap.
