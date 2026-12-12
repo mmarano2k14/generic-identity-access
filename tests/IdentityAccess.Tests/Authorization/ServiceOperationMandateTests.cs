@@ -250,7 +250,13 @@ namespace IdentityAccess.Tests.Authorization
             var values = Values(f);
             values[MandatePrefix + "ValidityMode"] = "standing";
             values.Remove(MandatePrefix + "ExpiresAt");
-            Assert.Throws<InvalidOperationException>(() => Load(values));
+            // Missing source defaults to configuration. Both static paths must fail
+            // at preparation, rather than merely relying on a later runtime check.
+            var implicitStatic = Assert.Throws<InvalidOperationException>(() => Load(values));
+            Assert.Contains("Standing mandates require the durable registry", implicitStatic.Message);
+            values[Prefix + "OperationMandateSource"] = "configuration";
+            var explicitStatic = Assert.Throws<InvalidOperationException>(() => Load(values));
+            Assert.Contains("Standing mandates require the durable registry", explicitStatic.Message);
             values[Prefix + "OperationMandateSource"] = "registry";
             var mandate = Assert.Single(Load(values).Mandates);
             Assert.True(mandate.IsStanding);

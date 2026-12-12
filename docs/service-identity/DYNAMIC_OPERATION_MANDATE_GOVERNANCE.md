@@ -132,3 +132,9 @@ dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -p:ServiceOpe
 ```
 
 Expected: STANDING MANDATES 0037 - NATIVE GREEN. Local .NET compilation/native execution NOT_RUN at publication. VERIDYRA must explicitly support null mandate expiration and standing processing authority; no new standing credentials or configuration auto-activation.
+
+### Standing 0037 qualification — configuration guard hotfix
+
+12 December 2026: operator supplied the complete selected xUnit summary for 9345253: 126/127 passed, one failure in Standing_requires_explicit_registry_configuration_and_no_expiry at line 253. Isolated native database identity_service_qual_b5719f11bf8b451e94103298208c7b42 reported STANDING MANDATES 0037 - NATIVE GREEN and the retained temporary lifecycle/native mutation markers. Accept the bounded isolated native result; the combined pack is not GREEN yet. No operational migration, machine admission or business effect established.
+
+Root cause: LoadMandates parsed standing correctly, but ServiceIdentityHostConfiguration.Load omitted the final registry-only guard. Fix at the trusted host preparation boundary after source mode resolution: refuse every standing template when the source is missing/default configuration or explicitly configuration. Keep registry checks and all existing temporary semantics. Extend the failing test to verify both static paths and the precise refusal. Do not change migration 0037 or any previous SQL bytes. Rerun the same selected .NET test campaign; require all tests passing and the native marker before the reviewed operational upgrade. Hotfix local execution NOT_RUN at publication.

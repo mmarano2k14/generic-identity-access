@@ -167,6 +167,8 @@ namespace IdentityAccess.Api.Security
             };
             if (usesRegistry && (mandates.Count == 0 || mandates.Any(mandate => !mandate.Active)))
                 throw new InvalidOperationException("Registry mode requires explicitly prepared active baseline templates.");
+            if (!usesRegistry && mandates.Any(mandate => mandate.IsStanding))
+                throw new InvalidOperationException("Standing mandates require the durable registry; static standing authorization is forbidden.");
             return new ServiceIdentityHostConfiguration(inventory, revision, pin, core, abstractions,
                 profile, routes.AsReadOnly(), mandates, usesRegistry);
         }
