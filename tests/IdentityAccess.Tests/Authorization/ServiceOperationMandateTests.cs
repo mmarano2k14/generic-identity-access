@@ -246,13 +246,13 @@ namespace IdentityAccess.Tests.Authorization
         [Theory]
         [InlineData("configuration", false)]
         [InlineData("registry", true)]
-        public void Mandate_source_is_explicit_and_static_is_compatible(string mode, bool dynamic)
+        public void Mandate_source_is_explicit_and_static_is_compatible(string mode, bool registryMode)
         {
             using var f = new ServiceAuthenticationTestFixture();
             var values = Values(f);
             Assert.False(Load(values).UsesMandateRegistry);
             values[Prefix + "OperationMandateSource"] = mode;
-            Assert.Equal(dynamic, Load(values).UsesMandateRegistry);
+            Assert.Equal(registryMode, Load(values).UsesMandateRegistry);
             values[Prefix + "OperationMandateSource"] = "fallback";
             Assert.Throws<InvalidOperationException>(() => Load(values));
             values[Prefix + "OperationMandateSource"] = "registry";

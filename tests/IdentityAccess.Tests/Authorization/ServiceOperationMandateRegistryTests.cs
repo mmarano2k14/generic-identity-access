@@ -83,10 +83,10 @@ namespace IdentityAccess.Tests.Authorization
             Assert.Equal(ServiceOperationMandateEventKind.Imported, imported.Value.EventKind);
             Assert.Equal(f.Template.NotBefore, imported.Value.NotBefore);
             Assert.Equal(new CapabilityKey("identity-access", Feature, "write"), f.Authorization.Request?.Capability);
-            Assert.NotNull(f.Store.Actor);
-            Assert.Equal(new SubjectReference(Scope, User), f.Store.Actor.Subject);
-            Assert.Equal(Session, f.Store.Actor.SessionId);
-            Assert.Equal(correlation, f.Store.Actor.CorrelationId);
+            var actor = Assert.IsType<ServiceOperationMandateMutationActor>(f.Store.Actor);
+            Assert.Equal(new SubjectReference(Scope, User), actor.Subject);
+            Assert.Equal(Session, actor.SessionId);
+            Assert.Equal(correlation, actor.CorrelationId);
 
             await Assert.ThrowsAsync<IdentityConcurrencyException>(() =>
                 f.Operations.SuccessorAsync(Request(), Id, 2, 3, 60, token).AsTask());

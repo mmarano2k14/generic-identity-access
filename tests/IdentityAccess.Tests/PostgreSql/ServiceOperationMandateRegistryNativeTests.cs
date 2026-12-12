@@ -239,7 +239,7 @@ namespace IdentityAccess.Tests.PostgreSql
 
         // Actual PostgreSQL connection factory, transaction and mutation ledger.
         // The human context is a test fixture; live human authorization/HTTP remains the final campaign.
-        private static async Task QualifyGovernedMutationsAsync(string connectionString, string database,
+        private async Task QualifyGovernedMutationsAsync(string connectionString, string database,
             Fixture fixture, NpgsqlConnection db, CancellationToken token)
         {
             await using var factory = new PostgreSqlConnectionFactory(
