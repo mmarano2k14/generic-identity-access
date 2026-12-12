@@ -66,7 +66,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                 reader.GetString(10),
                 new ResourceScopeReference(new TenantReference(scope, reader.GetGuid(11)), application, reader.GetGuid(12)),
                 new ResourceScopeTypeKey(reader.GetString(13)), reader.GetString(14),
-                reader.GetFieldValue<DateTimeOffset>(15), reader.GetFieldValue<DateTimeOffset>(16),
+                reader.GetFieldValue<DateTimeOffset>(15), reader.IsDBNull(16) ? null : reader.GetFieldValue<DateTimeOffset>(16),
                 reader.GetFieldValue<DateTimeOffset>(17));
             if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 throw new InvalidOperationException("Ambiguous current mandate head.");

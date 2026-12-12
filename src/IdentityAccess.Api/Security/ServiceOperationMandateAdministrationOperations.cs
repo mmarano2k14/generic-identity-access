@@ -64,7 +64,7 @@ namespace IdentityAccess.Api.Security
                         ?? throw new IdentityConcurrencyException();
                     if (expected.Revision != expectedRevision || expected.Version != expectedVersion ||
                         expected.EventKind == ServiceOperationMandateEventKind.Revoked ||
-                        (transition == ServiceOperationMandateEventKind.Activated && expectedVersion == int.MaxValue))
+                        (transition == ServiceOperationMandateEventKind.Activated && (expected.IsStanding || expectedVersion == int.MaxValue)))
                         throw new IdentityConcurrencyException();
                 }
 
@@ -80,7 +80,7 @@ namespace IdentityAccess.Api.Security
                     observed.Revision != (transition == ServiceOperationMandateEventKind.Imported ? 1 : expected.Revision + 1) ||
                     observed.Version != (transition == ServiceOperationMandateEventKind.Activated ? expected.Version + 1 : expected.Version) ||
                     (transition == ServiceOperationMandateEventKind.Activated
-                        ? observed.NotBefore < expected.ExpiresAt || observed.ExpiresAt - observed.NotBefore != TimeSpan.FromMinutes(durationMinutes!.Value)
+                        ? expected.ExpiresAt is not { } expiry || observed.NotBefore < expiry || observed.ExpiresAt - observed.NotBefore != TimeSpan.FromMinutes(durationMinutes!.Value)
                         : observed.NotBefore != expected.NotBefore || observed.ExpiresAt != expected.ExpiresAt))
                     throw new InvalidOperationException("Governed mandate mutation readback mismatch.");
                 return observed;

@@ -64,7 +64,7 @@ namespace IdentityAccess.Tests.Authorization
             Assert.Equal(Guid.Parse(values[MandatePrefix + "ResourceScopeId"]!), mandate.Target.ResourceScopeId);
             Assert.Equal("fixture-enterprise", mandate.ExternalResourceId);
             Assert.True(mandate.IsCurrent(f.Now));
-            Assert.False(mandate.IsCurrent(mandate.ExpiresAt));
+            Assert.False(mandate.IsCurrent(mandate.ExpiresAt!.Value));
             values[MandatePrefix + "Status"] = "revoked";
             Assert.False(Assert.Single(Load(values).Mandates).IsCurrent(f.Now));
         }
@@ -173,7 +173,7 @@ namespace IdentityAccess.Tests.Authorization
                 {
                     if (variant == "scope-changed") scopes.Current = new VersionedRecord<ResourceScope>(record, 2);
                     if (variant == "token-revoked-after-audit") tokens.SuppressLookup = true;
-                    if (variant == "expired-after-audit") f.Now = mandate.ExpiresAt;
+                    if (variant == "expired-after-audit") f.Now = mandate.ExpiresAt!.Value;
                 }
             };
             var gate = new ServiceOperationAuthorizationGate(service,
@@ -241,6 +241,27 @@ namespace IdentityAccess.Tests.Authorization
                 Assert.Equal(2, audit.Events.Count);
                 Assert.Equal(ServiceAuthorizationAuditDecision.Denied, audit.Events[1].Decision);
             }
+        }
+
+        [Fact]
+        public void Standing_requires_explicit_registry_configuration_and_no_expiry()
+        {
+            using var f = new ServiceAuthenticationTestFixture();
+            var values = Values(f);
+            values[MandatePrefix + "ValidityMode"] = "standing";
+            values.Remove(MandatePrefix + "ExpiresAt");
+            Assert.Throws<InvalidOperationException>(() => Load(values));
+            values[Prefix + "OperationMandateSource"] = "registry";
+            var mandate = Assert.Single(Load(values).Mandates);
+            Assert.True(mandate.IsStanding);
+            Assert.Null(mandate.ExpiresAt);
+            Assert.False(mandate.IsCurrent(mandate.NotBefore.AddTicks(-1)));
+            Assert.True(mandate.IsCurrent(mandate.NotBefore.AddYears(20)));
+            values[MandatePrefix + "ExpiresAt"] = "2026-12-10T13:00:00.000Z";
+            Assert.Throws<InvalidOperationException>(() => Load(values));
+            values.Remove(MandatePrefix + "ExpiresAt");
+            values[MandatePrefix + "ValidityMode"] = "temporary";
+            Assert.Throws<InvalidOperationException>(() => Load(values));
         }
 
         [Theory]

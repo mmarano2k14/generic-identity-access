@@ -35,7 +35,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
             if (transition != ServiceOperationMandateEventKind.Imported &&
                 (expected.EventKind == ServiceOperationMandateEventKind.Revoked || expected.Revision == long.MaxValue))
                 throw new IdentityConcurrencyException();
-            if (transition == ServiceOperationMandateEventKind.Activated && expected.Version == int.MaxValue)
+            if (transition == ServiceOperationMandateEventKind.Activated && (expected.IsStanding || expected.Version == int.MaxValue))
                 throw new IdentityConcurrencyException();
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -54,7 +54,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
             if (transition == ServiceOperationMandateEventKind.Activated)
             {
                 start = await DatabaseClockAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
-                if (start < expected.ExpiresAt)
+                if (expected.ExpiresAt is not { } expiry || start < expiry)
                     throw new IdentityConcurrencyException();
                 end = start.AddMinutes(durationMinutes!.Value);
             }
@@ -82,7 +82,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                 insert.Parameters.AddWithValue("type", expected.ScopeType.Value);
                 insert.Parameters.AddWithValue("external", expected.ExternalResourceId);
                 insert.Parameters.AddWithValue("start", start);
-                insert.Parameters.AddWithValue("end", end);
+                insert.Parameters.AddWithValue("end", NpgsqlTypes.NpgsqlDbType.TimestampTz, (object?)end ?? DBNull.Value);
                 if (await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
                     throw new InvalidOperationException("Mandate event append not confirmed.");
             }

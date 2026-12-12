@@ -29,14 +29,15 @@ namespace IdentityAccess.Application.Authentication
         public ResourceScopeTypeKey ScopeType { get; }
         public string ExternalResourceId { get; }
         public DateTimeOffset NotBefore { get; }
-        public DateTimeOffset ExpiresAt { get; }
+        public DateTimeOffset? ExpiresAt { get; }
+        public bool IsStanding => ExpiresAt is null;
         public DateTimeOffset RecordedAt { get; }
 
         public ServiceOperationMandateHead(Guid mandateId, long revision, int version,
             ServiceOperationMandateEventKind eventKind, ServiceClientPlacement placement,
             string operationKey, ApplicationSecurityModelReference model, string manifestSha256,
             ResourceScopeReference target, ResourceScopeTypeKey scopeType, string externalResourceId,
-            DateTimeOffset notBefore, DateTimeOffset expiresAt, DateTimeOffset recordedAt)
+            DateTimeOffset notBefore, DateTimeOffset? expiresAt, DateTimeOffset recordedAt)
         {
             ArgumentNullException.ThrowIfNull(placement);
             ArgumentNullException.ThrowIfNull(model);
@@ -55,8 +56,10 @@ namespace IdentityAccess.Application.Authentication
             if (string.IsNullOrWhiteSpace(externalResourceId) || externalResourceId.Length > 200 ||
                 externalResourceId != externalResourceId.Trim() || externalResourceId.Any(char.IsControl))
                 throw new ArgumentException("Invalid external resource identifier.");
-            if (!IsStorageTime(notBefore) || !IsStorageTime(expiresAt) || !IsStorageTime(recordedAt) ||
-                expiresAt <= notBefore || expiresAt - notBefore > TimeSpan.FromHours(24))
+            if (!IsStorageTime(notBefore) || !IsStorageTime(recordedAt) ||
+                (expiresAt is { } expiry && (!IsStorageTime(expiry) || expiry <= notBefore || expiry - notBefore > TimeSpan.FromHours(24))) ||
+                (expiresAt is null && (eventKind == ServiceOperationMandateEventKind.Activated ||
+                    revision != (eventKind == ServiceOperationMandateEventKind.Imported ? 1 : 2))))
                 throw new ArgumentException("Invalid retained mandate timestamps.");
 
             MandateId = mandateId;
@@ -77,7 +80,8 @@ namespace IdentityAccess.Application.Authentication
 
         /// <summary>Only a local metadata predicate. Never substitutes for live Identity/RBAC checks.</summary>
         public bool IsWithinValidityWindow(DateTimeOffset now) =>
-            EventKind != ServiceOperationMandateEventKind.Revoked && now >= NotBefore && now < ExpiresAt;
+            EventKind != ServiceOperationMandateEventKind.Revoked && now >= NotBefore &&
+            (ExpiresAt is not { } expiry || now < expiry);
 
         private static bool IsStorageTime(DateTimeOffset time) =>
             time.Offset == TimeSpan.Zero && time != DateTimeOffset.MinValue &&

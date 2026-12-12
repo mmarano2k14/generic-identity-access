@@ -17,11 +17,13 @@ namespace IdentityAccess.Api.Security
                 template.Operation.Model == head.Model && template.Operation.ManifestSha256 == head.ManifestSha256 &&
                 template.Target == head.Target && template.ScopeType == head.ScopeType &&
                 string.Equals(template.ExternalResourceId, head.ExternalResourceId, StringComparison.Ordinal) &&
+                template.IsStanding == head.IsStanding &&
+                (!template.IsStanding || increment == 0) &&
                 increment >= 0 &&
                 head.Revision == increment + 1 + (head.EventKind == ServiceOperationMandateEventKind.Revoked ? 1 : 0) &&
                 (increment == 0
                     ? head.NotBefore == template.NotBefore && head.ExpiresAt == template.ExpiresAt
-                    : head.NotBefore >= template.ExpiresAt);
+                    : template.ExpiresAt is { } expiry && head.NotBefore >= expiry);
         }
 
         internal async Task<ServiceOperationMandateHead?> ReadAsync(ResolvedDatabaseRoute route,

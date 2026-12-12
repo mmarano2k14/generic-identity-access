@@ -6,7 +6,7 @@ using IdentityAccess.Infrastructure.Authentication;
 namespace IdentityAccess.Api.Security
 {
     /// <summary>
-    /// Trusted deployment-owned, time-bounded operation selection. This is an additional
+    /// Trusted deployment-owned, explicit temporary or standing operation selection. This is an additional
     /// restriction, not a grant. No mandate fields are accepted from an HTTP request body.
     /// The local profile is immutable for one host lifetime.
     /// </summary>
@@ -14,9 +14,12 @@ namespace IdentityAccess.Api.Security
         Guid MandateId, int Version, bool Active, ServiceClientPlacement Placement,
         ServiceOperationDefinition Operation, ResourceScopeReference Target,
         ResourceScopeTypeKey ScopeType, string ExternalResourceId,
-        DateTimeOffset NotBefore, DateTimeOffset ExpiresAt)
+        DateTimeOffset NotBefore, DateTimeOffset? ExpiresAt)
     {
-        internal bool IsCurrent(DateTimeOffset now) => Active && now >= NotBefore && now < ExpiresAt;
+        internal bool IsStanding => ExpiresAt is null;
+
+        internal bool IsCurrent(DateTimeOffset now) => Active && now >= NotBefore &&
+            (ExpiresAt is not { } expiry || now < expiry);
 
         internal bool MatchesActor(AuthenticatedServiceTokenContext actor, ServiceOperationDefinition operation) =>
             actor.Registration.Placement == Placement && ReferenceEquals(Operation, operation) &&

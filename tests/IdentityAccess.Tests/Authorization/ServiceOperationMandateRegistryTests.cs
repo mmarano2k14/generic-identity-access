@@ -51,6 +51,28 @@ namespace IdentityAccess.Tests.Authorization
         }
 
         [Fact]
+        public async Task Standing_head_is_current_until_revoked_and_cannot_change_lifetime_mode()
+        {
+            var f = Fixture();
+            var token = TestContext.Current.CancellationToken;
+            var standing = f.Template with { Version = 1, ExpiresAt = null };
+            Assert.Null(await f.Registry.ResolveAsync(f.Route, standing, 1, token));
+            var imported = Head(standing, 1, 1, ServiceOperationMandateEventKind.Imported, standing.NotBefore, null);
+            f.Store.Current = imported;
+            Assert.True(imported.IsStanding);
+            Assert.True(imported.IsWithinValidityWindow(Now.AddYears(20)));
+            var admitted = await f.Registry.ResolveAsync(f.Route, standing, 1, token);
+            Assert.NotNull(admitted);
+            Assert.Null(admitted.Mandate.ExpiresAt);
+            Assert.True(await f.Registry.ConfirmAsync(f.Route, standing, admitted, token));
+            Assert.False(ServiceOperationMandateRegistry.MatchesTemplate(f.Template, imported));
+            Assert.Throws<ArgumentException>(() => Head(standing, 2, 2, ServiceOperationMandateEventKind.Activated, Now, null));
+            f.Store.Current = Head(standing, 2, 1, ServiceOperationMandateEventKind.Revoked, standing.NotBefore, null);
+            Assert.False(await f.Registry.ConfirmAsync(f.Route, standing, admitted, token));
+            Assert.Null(await f.Registry.ResolveAsync(f.Route, standing, 1, token));
+        }
+
+        [Fact]
         public async Task Immutable_pins_and_original_import_revision_are_not_replaceable()
         {
             var f = Fixture();
@@ -129,7 +151,7 @@ namespace IdentityAccess.Tests.Authorization
         }
 
         private static ServiceOperationMandateHead Head(ServiceOperationMandate template, long revision,
-            int version, ServiceOperationMandateEventKind kind, DateTimeOffset start, DateTimeOffset end) =>
+            int version, ServiceOperationMandateEventKind kind, DateTimeOffset start, DateTimeOffset? end) =>
             new(template.MandateId, revision, version, kind, template.Placement, template.Operation.OperationKey,
                 template.Operation.Model, template.Operation.ManifestSha256, template.Target, template.ScopeType,
                 template.ExternalResourceId, start, end, Now);

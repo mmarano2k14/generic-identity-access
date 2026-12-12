@@ -181,7 +181,7 @@ namespace IdentityAccess.Api.Security
                 Fields(entry, "MandateId", "Version", "Status", "RegistrationId", "IdentityScopeId",
                     "ServicePrincipalId", "ApplicationKey", "OperationKey", "ModelVersion", "ManifestSha256",
                     "TenantId", "ResourceScopeId", "ResourceScopeType", "ExternalResourceId",
-                    "NotBefore", "ExpiresAt");
+                    "NotBefore", "ExpiresAt", "ValidityMode");
                 var mandateId = Identifier(Required(entry, "MandateId"));
                 if (!ids.Add(mandateId))
                     throw new InvalidOperationException("Duplicate service operation mandate.");
@@ -219,9 +219,22 @@ namespace IdentityAccess.Api.Security
                     externalResourceId.Any(char.IsControl))
                     throw new InvalidOperationException("Invalid service mandate external resource identifier.");
                 var notBefore = UtcTimestamp(Required(entry, "NotBefore"));
-                var expiresAt = UtcTimestamp(Required(entry, "ExpiresAt"));
-                if (expiresAt <= notBefore || expiresAt - notBefore > TimeSpan.FromHours(24))
-                    throw new InvalidOperationException("Local service mandates must have a positive validity window of at most 24 hours.");
+                var mode = OptionalScalar(entry, "ValidityMode") ?? "temporary";
+                DateTimeOffset? expiresAt;
+                if (mode == "standing")
+                {
+                    if (entry.GetChildren().Any(child => child.Key.Equals("ExpiresAt", StringComparison.OrdinalIgnoreCase)))
+                        throw new InvalidOperationException("A standing mandate must omit ExpiresAt.");
+                    expiresAt = null;
+                }
+                else if (mode == "temporary")
+                {
+                    var expiry = UtcTimestamp(Required(entry, "ExpiresAt"));
+                    if (expiry <= notBefore || expiry - notBefore > TimeSpan.FromHours(24))
+                        throw new InvalidOperationException("Temporary service mandates must have a positive validity window of at most 24 hours.");
+                    expiresAt = expiry;
+                }
+                else throw new InvalidOperationException("Unsupported mandate validity mode.");
 
                 mandates.Add(new ServiceOperationMandate(mandateId, version, active, placement,
                     operation, target, scopeType, externalResourceId, notBefore, expiresAt));

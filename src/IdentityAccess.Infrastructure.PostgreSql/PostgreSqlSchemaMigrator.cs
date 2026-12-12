@@ -71,6 +71,11 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             CancellationToken cancellationToken) =>
             MigrateCoreAsync(route, stagedThroughVersion: 35, cancellationToken);
 
+        /// Explicit compatibility qualification of the original mandate schema.
+        internal Task MigrateWithStagedServiceMandatesAsync(
+            ResolvedDatabaseRoute route, CancellationToken cancellationToken = default) =>
+            MigrateCoreAsync(route, stagedThroughVersion: 36, cancellationToken);
+
         // Only the native upgrade fixture starts from a historical prefix of the same
         // canonical catalog. Normal application migration always applies the full catalog.
         internal Task MigrateBaselineForQualificationAsync(

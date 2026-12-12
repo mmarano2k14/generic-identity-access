@@ -75,15 +75,16 @@ try
     var state = await InspectAsync(settings, catalog);
     var approval = Digest(JsonSerializer.Serialize(new
     {
-        kind = "identity-local-0036-upgrade-v1",
-        state.Oid, state.Database, state.Address, state.Port, state.User, state.Ledger,
+        kind = "identity-local-0037-upgrade-v1",
+        state.Oid, state.Database, state.Address, state.Port, state.User, state.Ledger, state.MandateSha256,
         route.DestinationKey, route.ConfigurationRevision, route.RouteVersion,
         catalog
     }));
     Console.WriteLine(JsonSerializer.Serialize(new
     {
         state.Oid, state.Database, state.Address, state.Port, state.User,
-        schemaVersion = state.Ledger.Length, targetVersion = 36, pendingMigration = state.Ledger.Length == 35 ? catalog[^1] : null,
+        schemaVersion = state.Ledger.Length, targetVersion = 37, pendingMigration = state.Ledger.Length == 36 ? catalog[^1] : null,
+        state.MandateCount, state.MandateSha256,
         otherClientConnections = state.OtherClients,
         identityListenersStopped = ListenersStopped(),
         approvalSha256 = approval
@@ -91,16 +92,16 @@ try
 
     if (!apply)
     {
-        Console.WriteLine("IDENTITY 0036 OPERATIONAL UPGRADE INSPECTION - GREEN");
+        Console.WriteLine("IDENTITY 0037 OPERATIONAL UPGRADE INSPECTION - GREEN");
         Console.WriteLine("Read only; no migration, backup, grant or configuration change.");
         return 0;
     }
 
     if (args[1] != approval)
         throw new Refusal("Current destination or migration history differs from the reviewed approval.");
-    if (state.Ledger.Length == 36)
+    if (state.Ledger.Length == 37)
     {
-        Console.WriteLine("IDENTITY 0036 ALREADY INSTALLED - GREEN");
+        Console.WriteLine("IDENTITY 0037 ALREADY INSTALLED - GREEN");
         return 0;
     }
     if (!ListenersStopped() || state.OtherClients != 0)
@@ -111,7 +112,7 @@ try
     if (string.IsNullOrWhiteSpace(local))
         throw new Refusal("Private user-local backup directory unavailable.");
     var backupDir = Path.Combine(local, "GenericIdentity", "Backups",
-        "schema0035-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N"));
+        "schema0036-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(backupDir);
     var backup = Path.Combine(backupDir, "generic_identity_access_default.dump");
     var passfile = Path.Combine(backupDir, "pgpass.temporary");
@@ -153,7 +154,7 @@ try
     var again = await InspectAsync(settings, catalog);
     if (!ListenersStopped() || again.OtherClients != 0 || again.Oid != state.Oid || again.Database != state.Database ||
         again.Address != state.Address || again.Port != state.Port || again.User != state.User ||
-        !again.Ledger.SequenceEqual(state.Ledger) ||
+        !again.Ledger.SequenceEqual(state.Ledger) || again.MandateCount != state.MandateCount || again.MandateSha256 != state.MandateSha256 ||
         !CryptographicOperations.FixedTimeEquals(await File.ReadAllBytesAsync(file), configBytes))
         throw new Refusal("Configuration, destination, history or client activity changed after backup. Stop and inspect.");
 
@@ -162,20 +163,11 @@ try
     stage = "post-migration independent readback";
     var after = await InspectAsync(settings, catalog);
     if (after.Oid != state.Oid || after.Database != state.Database || after.Address != state.Address ||
-        after.Port != state.Port || after.User != state.User || after.Ledger.Length != 36 ||
-        !after.Ledger.Take(35).SequenceEqual(state.Ledger))
+        after.Port != state.Port || after.User != state.User || after.Ledger.Length != 37 ||
+        !after.Ledger.Take(36).SequenceEqual(state.Ledger) || after.MandateCount != state.MandateCount || after.MandateSha256 != state.MandateSha256)
         throw new Refusal("Post-migration readback differs; retain backup and inspect without automatic restore.");
-    await using (var connection = new NpgsqlConnection(settings.ConnectionString))
-    {
-        await connection.OpenAsync();
-        await using var verify = new NpgsqlCommand("""
-            SELECT count(*) FROM identity_access.service_operation_mandate_events;
-            """, connection);
-        if (await verify.ExecuteScalarAsync() is not long count || count != 0)
-            throw new Refusal("Fresh mandate registry is not empty. No automatic cleanup.");
-    }
-    Console.WriteLine("IDENTITY 0036 OPERATIONAL UPGRADE - GREEN");
-    Console.WriteLine("35 prior receipts retained; canonical 0036 installed; empty registry; no grant or config change.");
+    Console.WriteLine("IDENTITY 0037 OPERATIONAL UPGRADE - GREEN");
+    Console.WriteLine("36 prior receipts and all retained mandate/audit records unchanged; canonical 0037 installed; no grant or config change.");
     return 0;
 }
 catch (Refusal error)
@@ -216,9 +208,9 @@ static Migration[] Catalog()
             var sql = reader.ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\r", "\n", StringComparison.Ordinal);
             return new Migration(version, file, Digest(sql));
         }).OrderBy(m => m.Version).ToArray();
-    if (result.Length != 36 || !result.Select(m => m.Version).SequenceEqual(Enumerable.Range(1, 36)) ||
-        result[^1].Name != "0036_service_operation_mandates.sql")
-        throw new Refusal("This explicit upgrade is pinned to canonical migrations 0001–0036.");
+    if (result.Length != 37 || !result.Select(m => m.Version).SequenceEqual(Enumerable.Range(1, 37)) ||
+        result[^1].Name != "0037_standing_service_operation_mandates.sql")
+        throw new Refusal("This explicit upgrade is pinned to canonical migrations 0001–0037.");
     return result;
 }
 
@@ -261,14 +253,26 @@ static async Task<Inspection> InspectAsync(NpgsqlConnectionStringBuilder setting
             history.Add(new Receipt(row, reader.GetFieldValue<DateTimeOffset>(3)));
         }
     }
-    if (history.Count is not (35 or 36))
-        throw new Refusal("Only the existing complete 0035 or 0036 database is accepted.");
+    if (history.Count is not (36 or 37))
+        throw new Refusal("Only the existing complete 0036 or 0037 database is accepted.");
     await using var clients = new NpgsqlCommand("""
         SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()
           AND pid<>pg_backend_pid() AND backend_type='client backend';
         """, connection);
     var other = (long)(await clients.ExecuteScalarAsync() ?? throw new Refusal("Client activity unavailable."));
-    return new Inspection(oid, db, address, port, user, history.ToArray(), other);
+    await using var retained = new NpgsqlCommand("""
+        SELECT (SELECT count(*) FROM identity_access.service_operation_mandate_events),
+               jsonb_build_object(
+                 'events',(SELECT jsonb_agg(to_jsonb(e) ORDER BY identity_scope_id,application_key,mandate_id,revision)
+                           FROM identity_access.service_operation_mandate_events e),
+                 'audits',(SELECT jsonb_agg(to_jsonb(m) ORDER BY (to_jsonb(m))::text)
+                           FROM identity_access.security_mutation_events m
+                           WHERE table_name='service_operation_mandate_events'))::text;
+        """, connection);
+    await using var readback = await retained.ExecuteReaderAsync();
+    if (!await readback.ReadAsync()) throw new Refusal("Retained registry snapshot unavailable.");
+    return new Inspection(oid, db, address, port, user, history.ToArray(), other,
+        readback.GetInt64(0), Digest(readback.GetString(1)));
 }
 
 static async Task RunToolAsync(string executable, params string[] arguments)
@@ -292,5 +296,5 @@ static async Task RunToolAsync(string executable, params string[] arguments)
 
 internal sealed record Migration(int Version, string Name, string Checksum);
 internal sealed record Receipt(Migration Migration, DateTimeOffset AppliedAt);
-internal sealed record Inspection(long Oid, string Database, string Address, int Port, string User, Receipt[] Ledger, long OtherClients);
+internal sealed record Inspection(long Oid, string Database, string Address, int Port, string User, Receipt[] Ledger, long OtherClients, long MandateCount, string MandateSha256);
 internal sealed class Refusal(string message) : Exception(message);

@@ -22,7 +22,7 @@ namespace IdentityAccess.Tests.PostgreSql
         private sealed record Fixture(ResolvedDatabaseRoute Route, ServiceClientPlacement Placement,
             TenantReference Tenant, ResourceScopeReference Resource, int Model, string Manifest);
         private sealed record Head(long Revision, int Version, string Kind, DateTimeOffset Start,
-            DateTimeOffset End, string Operation, Guid Resource);
+            DateTimeOffset? End, string Operation, Guid Resource);
 
         [Fact]
         public async Task Isolated_registry_qualifies_monotonic_history_and_concurrent_terminal_transitions()
@@ -70,7 +70,7 @@ namespace IdentityAccess.Tests.PostgreSql
             var missing = await Assert.ThrowsAsync<PostgresException>(() => store.GetHeadAsync(firstRoute, Guid.NewGuid(), token));
             Assert.Equal("42P01", missing.SqlState);
 
-            await migrator.MigrateAsync(firstRoute, token);
+            await migrator.MigrateWithStagedServiceMandatesAsync(firstRoute, token);
             var upgraded = await MigrationSnapshot(db, token);
             Assert.Equal(before, await MigrationSnapshot(db, token, 35));
             Assert.Equal(36L, await ScalarLong(db, "SELECT count(*) FROM identity_access.schema_migrations", token));
@@ -81,10 +81,10 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Equal("0036_service_operation_mandates.sql", migration.Name);
             await using (var checksum = new NpgsqlCommand("SELECT trim(checksum) FROM identity_access.schema_migrations WHERE version=36", db))
                 Assert.Equal(migration.Checksum, (string?)await checksum.ExecuteScalarAsync(token));
-            await migrator.MigrateAsync(firstRoute, token);
+            await migrator.MigrateWithStagedServiceMandatesAsync(firstRoute, token);
             Assert.Equal(upgraded, await MigrationSnapshot(db, token));
-            await readiness.VerifyAsync(firstRoute, token);
-            await readiness.VerifyAsync(secondRoute, token);
+            var beforeStanding = await Assert.ThrowsAsync<PostgreSqlStorageException>(() => readiness.VerifyAsync(firstRoute, token));
+            Assert.Equal(PostgreSqlStorageFailure.MigrationIntegrityViolation, beforeStanding.Failure);
             var oldCatalog = await Assert.ThrowsAsync<PostgreSqlStorageException>(() =>
                 migrator.MigrateWithStagedServiceTokenRevocationAuditAsync(firstRoute, token));
             Assert.Equal(PostgreSqlStorageFailure.MigrationIntegrityViolation, oldCatalog.Failure);
@@ -227,10 +227,46 @@ namespace IdentityAccess.Tests.PostgreSql
                 """, token));
             Assert.Equal(upgraded, await MigrationSnapshot(db, token));
             Assert.Equal(revokedHead, await store.GetHeadAsync(a.Route, id, token));
-            await readiness.VerifyAsync(firstRoute, token);
             output.WriteLine("PASS: seven retained events, exact co-committed mutation audit, rollback and unchanged canonical migration ledger");
             await QualifyGovernedMutationsAsync(settings.ConnectionString, database, a, db, token);
             Assert.Equal(upgraded, await MigrationSnapshot(db, token));
+            // Upgrade a populated 0036 registry. Previous temporary and revoked
+            // heads and every audit receipt must survive byte-for-byte in JSON.
+            var oldEvents = await MandateSnapshot(db, token);
+            await migrator.MigrateAsync(firstRoute, token);
+            Assert.Equal(37L, await ScalarLong(db, "SELECT count(*) FROM identity_access.schema_migrations", token));
+            Assert.Equal(upgraded, await MigrationSnapshot(db, token, 36));
+            Assert.Equal(oldEvents, await MandateSnapshot(db, token));
+            await readiness.VerifyAsync(firstRoute, token);
+            await readiness.VerifyAsync(secondRoute, token);
+            await migrator.MigrateAsync(firstRoute, token);
+            Assert.Equal(oldEvents, await MandateSnapshot(db, token));
+            Assert.Equal(revokedHead, await store.GetHeadAsync(a.Route, id, token));
+
+            var standingId = Guid.NewGuid();
+            await Insert(db, null, a, standingId, 1, 1, "imported", liveStart, null, token);
+            var standing = await store.GetHeadAsync(a.Route, standingId, token);
+            Assert.NotNull(standing);
+            Assert.True(standing.IsStanding);
+            Assert.Null(standing.ExpiresAt);
+            Assert.True(standing.IsWithinValidityWindow(now.AddYears(20)));
+            await Reject(() => Insert(db, null, a, standingId, 2, 2, "activated", liveStart, liveEnd, token), "23514");
+            await Reject(() => Insert(db, null, a, standingId, 2, 1, "revoked", liveStart, liveEnd, token), "23514");
+            var temporaryId = Guid.NewGuid();
+            await Insert(db, null, a, temporaryId, 1, 1, "imported", oldStart, oldEnd, token);
+            await Reject(() => Insert(db, null, a, temporaryId, 2, 2, "activated", liveStart, null, token), "23514");
+            await Reject(() => Insert(db, null, a, temporaryId, 2, 1, "revoked", oldStart, null, token), "23514");
+            var standingRevocations = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ =>
+                Compete(factory, a, standingId, 2, 1, "revoked", liveStart, null, token)));
+            Assert.Single(standingRevocations, result => result);
+            var terminal = await store.GetHeadAsync(a.Route, standingId, token);
+            Assert.NotNull(terminal);
+            Assert.True(terminal.IsStanding);
+            Assert.Equal(ServiceOperationMandateEventKind.Revoked, terminal.EventKind);
+            Assert.False(terminal.IsWithinValidityWindow(now.AddYears(20)));
+            await Reject(() => Insert(db, null, a, standingId, 3, 2, "activated", liveStart, liveEnd, token), "23514");
+            await QualifyGovernedStandingAsync(settings.ConnectionString, database, a, db, token);
+            output.WriteLine("STANDING MANDATES 0037 - NATIVE GREEN");
             output.WriteLine("DYNAMIC MANDATE GOVERNED MUTATION STORE - GREEN");
             output.WriteLine("DYNAMIC MANDATE REGISTRY NATIVE FOUNDATION - GREEN");
             output.WriteLine("DYNAMIC MANDATE CANONICAL MIGRATION AND ROUTED STORE - GREEN");
@@ -304,8 +340,8 @@ namespace IdentityAccess.Tests.PostgreSql
             var successor = Assert.Single(competitors.OfType<ServiceOperationMandateHead>());
             Assert.Equal(4, successor.Version);
             Assert.Equal(2L, successor.Revision);
-            Assert.Equal(TimeSpan.FromMinutes(60), successor.ExpiresAt - successor.NotBefore);
-            Assert.True(successor.NotBefore >= imported.ExpiresAt);
+            Assert.Equal(TimeSpan.FromMinutes(60), successor.ExpiresAt!.Value - successor.NotBefore);
+            Assert.True(successor.NotBefore >= imported.ExpiresAt!.Value);
             await Assert.ThrowsAsync<IdentityConcurrencyException>(() => writes.AppendGovernedAsync(fixture.Route, imported,
                 ServiceOperationMandateEventKind.Revoked, null, actor, token));
             var revoked = await writes.AppendGovernedAsync(fixture.Route, successor,
@@ -337,6 +373,53 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Equal(3L, (long)(await audit.ExecuteScalarAsync(token) ?? throw new InvalidOperationException("Missing audit count.")));
             Assert.Equal(before + 3, await ScalarLong(db, "SELECT count(*) FROM identity_access.service_operation_mandate_events", token));
             output.WriteLine("PASS: governed import, one concurrent successor, terminal revocation and three exact human mutation receipts");
+        }
+
+        private static async Task<string> MandateSnapshot(NpgsqlConnection db, CancellationToken token)
+        {
+            await using var command = new NpgsqlCommand("""
+                SELECT jsonb_build_object(
+                    'events',(SELECT jsonb_agg(to_jsonb(e) ORDER BY identity_scope_id,application_key,mandate_id,revision)
+                              FROM identity_access.service_operation_mandate_events e),
+                    'audits',(SELECT jsonb_agg(to_jsonb(m) ORDER BY (to_jsonb(m))::text)
+                              FROM identity_access.security_mutation_events m WHERE table_name='service_operation_mandate_events'))::text;
+                """, db);
+            return (string)(await command.ExecuteScalarAsync(token) ?? throw new InvalidOperationException("Mandate snapshot missing."));
+        }
+
+        private static async Task QualifyGovernedStandingAsync(string connectionString, string database,
+            Fixture fixture, NpgsqlConnection db, CancellationToken token)
+        {
+            await using var factory = new PostgreSqlConnectionFactory(
+                new MandateScratchSecretResolver(connectionString, database, fixture.Route.ConnectionSecretReference),
+                new PostgreSqlStorageOptions { MinimumPoolSize = 0, MaximumPoolSize = 8 });
+            var reads = new PostgreSqlServiceOperationMandateStore(factory);
+            var writes = new PostgreSqlServiceOperationMandateAdministrationStore(factory);
+            var now = await Clock(db, token);
+            var baseline = new ServiceOperationMandateHead(Guid.NewGuid(), 1, 1, ServiceOperationMandateEventKind.Imported,
+                fixture.Placement,"read-resource",new ApplicationSecurityModelReference(fixture.Route.Request.IdentityScopeId,
+                fixture.Route.Request.Application,fixture.Model),fixture.Manifest,fixture.Resource,new ResourceScopeTypeKey("business"),
+                "fixture-resource",now,null,now);
+            var context = new AdministrationRequestContext(new SubjectReference(fixture.Route.Request.IdentityScopeId,Guid.NewGuid()),
+                Guid.NewGuid(),"fixture-human",fixture.Route.Request.Application,"local-session",now.AddMinutes(10));
+            var correlation = Guid.NewGuid().ToString("D");
+            using var activity = new Activity("standing-mandate-human-audit").Start();
+            activity.SetTag(SecurityAuditActivityTagNames.CorrelationId,correlation);
+            AdministrationAuditActivityContext.Apply(context);
+            var actor = new ServiceOperationMandateMutationActor(context.Subject,context.SessionId,context.Application,
+                context.ClientId,context.AuthenticationContextKey,correlation,context.ExpiresAt);
+            var imported = await writes.AppendGovernedAsync(fixture.Route,baseline,ServiceOperationMandateEventKind.Imported,null,actor,token);
+            Assert.True(imported.IsStanding);
+            Assert.Equal(imported,await reads.GetHeadAsync(fixture.Route,baseline.MandateId,token));
+            await Assert.ThrowsAsync<IdentityConcurrencyException>(() => writes.AppendGovernedAsync(fixture.Route,imported,
+                ServiceOperationMandateEventKind.Activated,60,actor,token));
+            var revoked = await writes.AppendGovernedAsync(fixture.Route,imported,ServiceOperationMandateEventKind.Revoked,null,actor,token);
+            Assert.Null(revoked.ExpiresAt);
+            Assert.Equal(2L,revoked.Revision);
+            Assert.False(revoked.IsWithinValidityWindow(now));
+            Assert.Equal(revoked,await reads.GetHeadAsync(fixture.Route,baseline.MandateId,token));
+            await Assert.ThrowsAsync<IdentityConcurrencyException>(() => writes.AppendGovernedAsync(fixture.Route,revoked,
+                ServiceOperationMandateEventKind.Activated,60,actor,token));
         }
 
         private sealed class MandateScratchSecretResolver : IConnectionSecretResolver
@@ -443,7 +526,7 @@ namespace IdentityAccess.Tests.PostgreSql
         }
 
         private static async Task Insert(NpgsqlConnection db, NpgsqlTransaction? tx, Fixture f, Guid id,
-            long revision, int version, string kind, DateTimeOffset start, DateTimeOffset end,
+            long revision, int version, string kind, DateTimeOffset start, DateTimeOffset? end,
             CancellationToken token, string operation = "read-resource", string external = "fixture-resource", string? manifest = null)
         {
             await using var command = new NpgsqlCommand("""
@@ -467,12 +550,12 @@ namespace IdentityAccess.Tests.PostgreSql
             command.Parameters.AddWithValue("resource", f.Resource.ResourceScopeId);
             command.Parameters.AddWithValue("external", external);
             command.Parameters.AddWithValue("start", start);
-            command.Parameters.AddWithValue("end", end);
+            command.Parameters.AddWithValue("end", NpgsqlTypes.NpgsqlDbType.TimestampTz, (object?)end ?? DBNull.Value);
             Assert.Equal(1, await command.ExecuteNonQueryAsync(token));
         }
 
         private static async Task<bool> Compete(ServicePrincipalQualificationConnectionFactory factory, Fixture f,
-            Guid id, long revision, int version, string kind, DateTimeOffset start, DateTimeOffset end, CancellationToken token)
+            Guid id, long revision, int version, string kind, DateTimeOffset start, DateTimeOffset? end, CancellationToken token)
         {
             await using var db = await factory.OpenNativeAsync(f.Route, token);
             try { await Insert(db, null, f, id, revision, version, kind, start, end, token); return true; }
@@ -496,7 +579,7 @@ namespace IdentityAccess.Tests.PostgreSql
             await using var r = await command.ExecuteReaderAsync(token);
             Assert.True(await r.ReadAsync(token));
             var result = new Head(r.GetInt64(0), r.GetInt32(1), r.GetString(2),
-                r.GetFieldValue<DateTimeOffset>(3), r.GetFieldValue<DateTimeOffset>(4), r.GetString(5), r.GetGuid(6));
+                r.GetFieldValue<DateTimeOffset>(3), r.IsDBNull(4) ? null : r.GetFieldValue<DateTimeOffset>(4), r.GetString(5), r.GetGuid(6));
             Assert.False(await r.ReadAsync(token));
             return result;
         }
