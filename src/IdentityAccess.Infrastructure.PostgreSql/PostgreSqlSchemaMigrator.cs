@@ -76,6 +76,10 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             ResolvedDatabaseRoute route, CancellationToken cancellationToken = default) =>
             MigrateCoreAsync(route, stagedThroughVersion: 36, cancellationToken);
 
+        /// <summary>Isolated upgrade qualification through the last standing-mandate migration.</summary>
+        internal Task MigrateWithStagedStandingMandatesAsync(ResolvedDatabaseRoute route, CancellationToken cancellationToken) =>
+            MigrateCoreAsync(route, stagedThroughVersion: 37, cancellationToken);
+
         // Only the native upgrade fixture starts from a historical prefix of the same
         // canonical catalog. Normal application migration always applies the full catalog.
         internal Task MigrateBaselineForQualificationAsync(

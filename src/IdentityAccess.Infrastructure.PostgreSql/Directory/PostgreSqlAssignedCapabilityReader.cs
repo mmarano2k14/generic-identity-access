@@ -9,9 +9,10 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
 {
 
     /// <summary>
-    /// Operation-scoped managed-policy assignment projection. Tenant-wide bindings always apply. Scoped bindings apply
-    /// to an exact target, while ancestor bindings require IncludeDescendants. Only published managed-policy versions
-    /// participate in authorization; RBAC wildcard evaluation remains external.
+    /// Projects current legacy grants and exact resource-scoped group assignments.
+    /// Legacy membership semantics are unchanged. Scoped membership intersects the group binding with
+    /// the exact assigned resource and model, without tenant-wide or descendant expansion.
+    /// Only published policy versions participate; wildcard evaluation remains external.
     /// </summary>
     internal sealed class PostgreSqlAssignedCapabilityReader(IIdentityDatabaseConnectionFactory connectionFactory)
         : IAssignedCapabilityReader
@@ -60,7 +61,8 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                 ),
                 eligible_groups AS
                 (
-                    SELECT ug.group_id
+                    SELECT ug.group_id, NULL::uuid AS assignment_scope_id,
+                           NULL::integer AS assignment_model_version
                     FROM identity_access.users u
                     JOIN identity_access.tenants t
                       ON t.identity_scope_id = u.identity_scope_id
@@ -85,6 +87,45 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                       AND t.status = 1
                       AND tm.status = 1
                       AND ug.status = 1
+                      AND ug.membership_scope_mode = 1
+
+                    UNION ALL
+
+                    SELECT ug.group_id, gm.resource_scope_id, gm.scope_model_version
+                    FROM identity_access.users u
+                    JOIN identity_access.tenants t
+                      ON t.identity_scope_id = u.identity_scope_id
+                     AND t.tenant_id = @tenant_id
+                    JOIN identity_access.tenant_memberships tm
+                      ON tm.identity_scope_id = u.identity_scope_id
+                     AND tm.tenant_id = t.tenant_id
+                     AND tm.user_id = u.user_id
+                    JOIN identity_access.scoped_group_memberships gm
+                      ON gm.identity_scope_id = tm.identity_scope_id
+                     AND gm.tenant_id = tm.tenant_id
+                     AND gm.tenant_membership_id = tm.membership_id
+                     AND gm.application_key = @application_key
+                    JOIN identity_access.user_groups ug
+                      ON ug.identity_scope_id = gm.identity_scope_id
+                     AND ug.tenant_id = gm.tenant_id
+                     AND ug.application_key = gm.application_key
+                     AND ug.group_id = gm.group_id
+                    JOIN identity_access.resource_scopes rs
+                      ON rs.identity_scope_id = gm.identity_scope_id
+                     AND rs.tenant_id = gm.tenant_id
+                     AND rs.application_key = gm.application_key
+                     AND rs.resource_scope_id = gm.resource_scope_id
+                     AND rs.scope_model_version = gm.scope_model_version
+                     AND rs.status = 1
+                    WHERE u.identity_scope_id = @scope
+                      AND u.user_id = @user_id
+                      AND u.status = 1
+                      AND t.status = 1
+                      AND tm.status = 1
+                      AND ug.status = 1
+                      AND ug.membership_scope_mode = 2
+                      AND @resource_scope_id IS NOT NULL
+                      AND gm.resource_scope_id = @resource_scope_id
                 )
                 SELECT
                     eg.group_id,
@@ -95,8 +136,8 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                     mps.capability_resource,
                     mps.capability_feature,
                     mps.capability_action,
-                    mgb.resource_scope_id,
-                    mgb.include_descendants
+                    COALESCE(eg.assignment_scope_id, mgb.resource_scope_id),
+                    CASE WHEN eg.assignment_scope_id IS NOT NULL THEN FALSE ELSE mgb.include_descendants END
                 FROM eligible_groups eg
                 JOIN identity_access.managed_group_policy_bindings mgb
                   ON mgb.identity_scope_id = @scope
@@ -122,17 +163,24 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                   AND mpv.published_at IS NOT NULL
                   AND
                   (
-                      (@resource_scope_id IS NULL AND mgb.resource_scope_id IS NULL)
-                      OR
-                      (@resource_scope_id IS NOT NULL
-                       AND EXISTS (SELECT 1 FROM scope_ancestry a WHERE a.resource_scope_id = @resource_scope_id)
-                       AND
+                      (eg.assignment_scope_id IS NULL AND
                        (
-                           mgb.resource_scope_id IS NULL
-                           OR mgb.resource_scope_id = @resource_scope_id
-                           OR (mgb.include_descendants = TRUE AND EXISTS
-                               (SELECT 1 FROM scope_ancestry a WHERE a.resource_scope_id = mgb.resource_scope_id))
+                           (@resource_scope_id IS NULL AND mgb.resource_scope_id IS NULL)
+                           OR
+                           (@resource_scope_id IS NOT NULL
+                            AND EXISTS (SELECT 1 FROM scope_ancestry a WHERE a.resource_scope_id = @resource_scope_id)
+                            AND
+                            (
+                                mgb.resource_scope_id IS NULL
+                                OR mgb.resource_scope_id = @resource_scope_id
+                                OR (mgb.include_descendants = TRUE AND EXISTS
+                                    (SELECT 1 FROM scope_ancestry a WHERE a.resource_scope_id = mgb.resource_scope_id))
+                            ))
                        ))
+                      OR
+                      (eg.assignment_scope_id = @resource_scope_id
+                       AND eg.assignment_model_version = mpv.model_version
+                       AND (mgb.resource_scope_id IS NULL OR mgb.resource_scope_id = eg.assignment_scope_id))
                   )
                 ORDER BY eg.group_id, mp.policy_id, mgb.policy_version, mps.statement_id,
                          mgb.resource_scope_id NULLS FIRST;
