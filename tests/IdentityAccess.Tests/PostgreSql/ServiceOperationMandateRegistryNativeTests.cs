@@ -234,7 +234,7 @@ namespace IdentityAccess.Tests.PostgreSql
             // heads and every audit receipt must survive byte-for-byte in JSON.
             var oldEvents = await MandateSnapshot(db, token);
             await migrator.MigrateAsync(firstRoute, token);
-            Assert.Equal(37L, await ScalarLong(db, "SELECT count(*) FROM identity_access.schema_migrations", token));
+            Assert.Equal((long)PostgreSqlSchemaMigrator.LoadMigrations().Count, await ScalarLong(db, "SELECT count(*) FROM identity_access.schema_migrations", token));
             Assert.Equal(upgraded, await MigrationSnapshot(db, token, 36));
             Assert.Equal(oldEvents, await MandateSnapshot(db, token));
             await readiness.VerifyAsync(firstRoute, token);

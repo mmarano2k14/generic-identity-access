@@ -17,21 +17,18 @@ namespace IdentityAccess.Api.Controllers
         OptionalFeature<IDatabaseRouteResolver> routingFeature,
         OptionalFeature<ITenantGroupAssignmentDelegationGuard> delegationFeature) : ControllerBase
     {
-        public sealed record EnableScopedGroupRequest(long ExpectedVersion);
-        public sealed record AddScopedMembershipRequest(long ExpectedGroupVersion, long ExpectedScopeVersion, int ExpectedScopeModelVersion);
-
         [HttpGet("scoped-groups")]
         [RequireAdministrationCapability(IdentityAccessAdministrationCapabilities.Resource, IdentityAccessAdministrationCapabilities.Groups, IdentityAccessAdministrationCapabilities.Read)]
         public async Task<IActionResult> ListGroups(Guid identityScopeId, Guid tenantId, string applicationKey,
-            [FromQuery] int offset = 0, [FromQuery] int limit = 50, CancellationToken cancellationToken = default)
+            [FromQuery] int? offset, [FromQuery] int? limit, CancellationToken cancellationToken)
         {
-            if (offset < 0 || limit is < 1 or > 200) return ApiProblems.BadRequest("Invalid page");
+            if ((offset ?? 0) < 0 || (limit ?? 50) is < 1 or > 200) return ApiProblems.BadRequest("Invalid page");
             if (!storeFeature.TryGet(out var store) || !routingFeature.TryGet(out var routing))
                 return ApiProblems.DirectoryAdministrationUnavailable();
             var app = new ApplicationKey(applicationKey);
             var tenant = new TenantReference(identityScopeId, tenantId);
             var route = await routing.ResolveAsync(new DatabaseRouteRequest(app, identityScopeId), cancellationToken);
-            return Ok(await store.ListGroupsAsync(route, tenant, app, offset, limit, cancellationToken));
+            return Ok(await store.ListGroupsAsync(route, tenant, app, offset ?? 0, limit ?? 50, cancellationToken));
         }
 
         // Deliberately identity-scope-only: sourceTenantId is not a tenant authorization route key.
@@ -56,15 +53,15 @@ namespace IdentityAccess.Api.Controllers
         [HttpGet("resource-scopes/{resourceScopeId:guid}/group-memberships")]
         [RequireAdministrationCapability(IdentityAccessAdministrationCapabilities.Resource, IdentityAccessAdministrationCapabilities.GroupMemberships, IdentityAccessAdministrationCapabilities.Read)]
         public async Task<IActionResult> List(Guid identityScopeId, Guid tenantId, string applicationKey, Guid resourceScopeId,
-            [FromQuery] int offset = 0, [FromQuery] int limit = 50, CancellationToken cancellationToken = default)
+            [FromQuery] int? offset, [FromQuery] int? limit, CancellationToken cancellationToken)
         {
-            if (offset < 0 || limit is < 1 or > 200) return ApiProblems.BadRequest("Invalid page");
+            if ((offset ?? 0) < 0 || (limit ?? 50) is < 1 or > 200) return ApiProblems.BadRequest("Invalid page");
             if (!storeFeature.TryGet(out var store) || !routingFeature.TryGet(out var routing))
                 return ApiProblems.DirectoryAdministrationUnavailable();
             var app = new ApplicationKey(applicationKey);
             var scope = new ResourceScopeReference(new TenantReference(identityScopeId, tenantId), app, resourceScopeId);
             var route = await routing.ResolveAsync(new DatabaseRouteRequest(app, identityScopeId), cancellationToken);
-            return Ok(await store.ListAsync(route, scope, offset, limit, cancellationToken));
+            return Ok(await store.ListAsync(route, scope, offset ?? 0, limit ?? 50, cancellationToken));
         }
 
         [HttpPost("resource-scopes/{resourceScopeId:guid}/group-memberships/{groupId:guid}/{tenantMembershipId:guid}")]

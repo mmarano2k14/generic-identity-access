@@ -1,0 +1,24 @@
+# Resource-scoped shared group memberships — candidate
+
+One native Tenant/application Group ID may be used across independently assigned ResourceScopes. No template, clone, separate role catalogue or application-owned RBAC engine is involved.
+
+## Compatibility and security
+
+- Migration 0038 adds a legacy-default group membership mode and a separate exact scoped assignment relation. No historical row is converted to scoped mode and no grant is created by migration. Legacy group bindings/memberships retain their previous evaluation.
+- Explicit scoped-mode activation requires an active non-template group, its exact row version, and no legacy memberships. The two composite foreign keys fence mixed legacy/scoped edges, including concurrent conversion. Scoped mode cannot be reversed. A scoped group cannot be marked reusable.
+- The exact assignment is group + tenant membership + resource scope, under the existing IdentityScope/Tenant/Application keys. It pins the scope's security model. The human grant reader intersects current active assignment and group policy: an unscoped group binding becomes scoped only to the assigned resource, and a scoped binding must match that exact resource. No descendant inheritance, tenant-wide authority or mismatched model is inferred from a scoped membership. Legacy membership behavior and machine-policy assignments are unchanged.
+- The native transactional security mutation trigger records the exact assignment coordinates. Removal is scoped and does not affect other resources.
+- Initial API uses the existing group/membership capabilities and conservative existing full-group delegation guard; scoped mode activation is identity-scope administration only. No new manifest or privilege is automatically registered. Tenant administrators with narrower rights may be refused by this conservative guard.
+- Current generic group UI and SDK have not yet been adapted to advertise scoped-only mode. Do not switch operational groups or enable the new mode in the existing deployment before the native and API gates. VERIDYRA integration and explicit migration of selected historical rights are separate steps; retain A/B as currently qualified.
+
+## Native test
+
+Use the isolated generated database test from the repository root; it reads the existing private config.json, connects to the local maintenance database, migrates only a newly generated scratch database, and drops only that scratch database in finally. The operational Identity database is not opened by this test.
+
+```powershell
+dotnet build IdentityAccess.sln
+dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj --filter FullyQualifiedName~ScopedGroupMembershipContractTests
+dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -p:ScopedGroupMembershipNativeQualification=true --filter FullyQualifiedName~ScopedGroupMembershipNativeTests
+```
+
+Expected: SCOPED GROUP MEMBERSHIP NATIVE QUALIFICATION - GREEN. The candidate has not been compiled or executed against local PostgreSQL at publication. Scope mode, projection, and native route/store APIs are the first gate; SDK/VERIDYRA UI, live authorization, historical grant migration and operational upgrade remain unqualified.

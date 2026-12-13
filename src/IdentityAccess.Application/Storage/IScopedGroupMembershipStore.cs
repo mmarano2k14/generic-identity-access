@@ -3,13 +3,6 @@ using IdentityAccess.Domain;
 
 namespace IdentityAccess.Application.Storage
 {
-    /// <summary>Readback of one exact resource-scoped group membership. Not an authorization receipt.</summary>
-    public sealed record ScopedGroupMembershipRecord(Guid GroupId, Guid TenantMembershipId, Guid UserId,
-        Guid ResourceScopeId, int ScopeModelVersion);
-
-    /// <summary>Native shared group definition available for resource-scoped assignment.</summary>
-    public sealed record ScopedGroupRecord(Guid GroupId, string DisplayName, long Version);
-
     /// <summary>Additive structural assignment store. Authorization belongs to the administration boundary.</summary>
     public interface IScopedGroupMembershipStore
     {
