@@ -3,6 +3,7 @@ import { IdentityAccessAdministrationTransport } from "./IdentityAccessAdministr
 import { IdentityAccessAdministrationContextClient } from "./IdentityAccessAdministrationContextClient.js";
 import { IdentityAccessCredentialsClient } from "./IdentityAccessCredentialsClient.js";
 import { IdentityAccessGroupsClient } from "./IdentityAccessGroupsClient.js";
+import { IdentityAccessScopedGroupsClient } from "./IdentityAccessScopedGroupsClient.js";
 import { IdentityAccessMembershipCandidatesClient } from "./IdentityAccessMembershipCandidatesClient.js";
 import { IdentityAccessTenantGroupAssignmentsClient } from "./IdentityAccessTenantGroupAssignmentsClient.js";
 import { IdentityAccessMembershipsClient } from "./IdentityAccessMembershipsClient.js";
@@ -38,6 +39,7 @@ export class IdentityAccessAdministrationClient {
   public readonly managedPolicies: IdentityAccessManagedPoliciesClient;
   public readonly managedPolicyBindings: IdentityAccessManagedPolicyBindingsClient;
   public readonly groups: IdentityAccessGroupsClient;
+  public readonly scopedGroups: IdentityAccessScopedGroupsClient;
   public readonly resourceScopes: IdentityAccessResourceScopesClient;
   public readonly securityModels: IdentityAccessSecurityModelsClient;
   public readonly sessions: IdentityAccessSessionsClient;
@@ -61,6 +63,7 @@ export class IdentityAccessAdministrationClient {
     this.managedPolicies = new IdentityAccessManagedPoliciesClient(admin);
     this.managedPolicyBindings = new IdentityAccessManagedPolicyBindingsClient(admin);
     this.groups = new IdentityAccessGroupsClient(admin);
+    this.scopedGroups = new IdentityAccessScopedGroupsClient(admin);
     this.resourceScopes = new IdentityAccessResourceScopesClient(admin);
     this.securityModels = new IdentityAccessSecurityModelsClient(admin);
     this.sessions = new IdentityAccessSessionsClient(admin);

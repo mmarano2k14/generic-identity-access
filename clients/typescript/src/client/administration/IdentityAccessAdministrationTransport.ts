@@ -72,6 +72,20 @@ export class IdentityAccessAdministrationTransport {
     );
   }
 
+  /** Execute a JSON command that must return an exact HTTP 204 acknowledgement. */
+  public async postNoContent(
+    path: string,
+    context: IdentityAdministrationContext,
+    body: IdentityJsonObject,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    return this.#transport.perform(
+      path,
+      this.jsonOptions("POST", context, body, signal, [204]),
+      async () => undefined,
+    );
+  }
+
   public async put<T>(
     path: string,
     context: IdentityAdministrationContext,

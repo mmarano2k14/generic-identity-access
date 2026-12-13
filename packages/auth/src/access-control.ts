@@ -13,6 +13,10 @@ import type {
   IdentityCreateManagedPolicyVersionRequest,
   IdentityCreatePolicyRequest,
   IdentityCreateResourceScopeRequest,
+  IdentityScopedGroupRecord,
+  IdentityScopedGroupMembershipRecord,
+  IdentityAddScopedGroupMembershipRequest,
+  IdentityScopedGroupListOptions,
   IdentityGroupMemberRecord,
   IdentityGroupRecord,
   IdentityGroupTemplateResourceScopeRequirement,
@@ -98,8 +102,19 @@ export interface GenericIdentityDelegatedAuthorityClient {
   removePolicyBinding(context: IdentityAdministrationContext, groupId: string, policyId: string, signal?: AbortSignal): Promise<boolean>;
 }
 
+/** Scoped assignments do not create, clone or change group definitions. */
+export interface GenericIdentityScopedGroupsClient {
+  list(context: IdentityTenantAdministrationContext, options?: IdentityScopedGroupListOptions, signal?: AbortSignal): Promise<readonly IdentityScopedGroupRecord[]>;
+  enable(context: IdentityAdministrationContext, sourceTenantId: string, groupId: string, expectedVersion: number, signal?: AbortSignal): Promise<void>;
+  listMembers(context: IdentityTenantAdministrationContext, resourceScopeId: string, options?: IdentityScopedGroupListOptions, signal?: AbortSignal): Promise<readonly IdentityScopedGroupMembershipRecord[]>;
+  addMember(context: IdentityTenantAdministrationContext, resourceScopeId: string, groupId: string, tenantMembershipId: string, request: IdentityAddScopedGroupMembershipRequest, signal?: AbortSignal): Promise<void>;
+  removeMember(context: IdentityTenantAdministrationContext, resourceScopeId: string, groupId: string, tenantMembershipId: string, signal?: AbortSignal): Promise<boolean>;
+}
+
 export interface GenericIdentityAccessControlClient {
   readonly groups: GenericIdentityAccessGroupsClient;
+  /** Optional only for compatibility with existing injected consumer clients. */
+  readonly scopedGroups?: GenericIdentityScopedGroupsClient;
   readonly managedPolicies: GenericIdentityManagedPoliciesCatalogClient;
   readonly managedPolicyBindings: GenericIdentityManagedPolicyBindingsClient;
   readonly resourceScopes: GenericIdentityResourceScopesClient;

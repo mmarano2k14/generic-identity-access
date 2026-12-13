@@ -10,7 +10,7 @@ One native Tenant/application Group ID may be used across independently assigned
 - The native transactional security mutation trigger records the exact assignment coordinates. Removal is scoped and does not affect other resources.
 - Initial API uses the existing group/membership capabilities and conservative existing full-group delegation guard; scoped mode activation is identity-scope administration only. No new manifest or privilege is automatically registered. Tenant administrators with narrower rights may be refused by this conservative guard.
 - Existing native group-definition and managed-binding mutation guards also require identity-scope authority for scoped shared groups. Concurrent definition changes versus assignment and live endpoint behavior still require qualification before production use.
-- Current generic group UI and SDK have not yet been adapted to advertise scoped-only mode. Do not switch operational groups or enable the new mode in the existing deployment before the native and API gates. VERIDYRA integration and explicit migration of selected historical rights are separate steps; retain A/B as currently qualified.
+- The TypeScript SDK exposes accessControl.scopedGroups; its build and transport tests must pass before consumer installation. The generic group UI has not yet been adapted to advertise scoped-only mode. Do not switch operational groups or enable the new mode in the existing deployment before the native and API gates. VERIDYRA integration and explicit migration of selected historical rights are separate steps; retain A/B as currently qualified.
 
 ## Native test
 
@@ -23,3 +23,15 @@ dotnet test tests/IdentityAccess.Tests/IdentityAccess.Tests.csproj -p:ScopedGrou
 ```
 
 Expected: SCOPED GROUP MEMBERSHIP NATIVE QUALIFICATION - GREEN. The candidate has not been compiled or executed against local PostgreSQL at publication. Scope mode, projection, and native route/store APIs are the first gate; SDK/VERIDYRA UI, live authorization, historical grant migration and operational upgrade remain unqualified.
+
+## SDK qualification
+
+From the repository root:
+
+```powershell
+npm.cmd --prefix clients/typescript test
+npm.cmd --prefix packages/contracts run typecheck
+npm.cmd --prefix packages/auth run typecheck
+```
+
+The new SDK uses the existing protected transport and explicit scope paths. POST accepts HTTP 204 only; denial, conflict and missing endpoint are not treated as success or retried. All readback is separate. Existing packages continue using their legacy methods unless they explicitly adopt scopedGroups.

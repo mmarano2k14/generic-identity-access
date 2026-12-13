@@ -82,6 +82,7 @@ export function createIdentityClient(options: GenericIdentityClientOptions): Gen
     ),
     accessControl: {
       groups: legacy.administration.groups,
+      scopedGroups: legacy.administration.scopedGroups,
       managedPolicies: legacy.administration.managedPolicies,
       managedPolicyBindings: legacy.administration.managedPolicyBindings,
       resourceScopes: legacy.administration.resourceScopes,
