@@ -35,3 +35,22 @@ npm.cmd --prefix packages/auth run typecheck
 ```
 
 The new SDK uses the existing protected transport and explicit scope paths. POST accepts HTTP 204 only; denial, conflict and missing endpoint are not treated as success or retried. All readback is separate. Existing packages continue using their legacy methods unless they explicitly adopt scopedGroups.
+
+## Controlled operational upgrade (0037 to 0038)
+
+Stop the local Identity API, VERIDYRA and any other clients of the Identity database. From the existing Identity repository root, with its private regular config.json and PostgreSQL tools on PATH:
+
+```powershell
+dotnet run --project scripts/postgresql/LocalIdentitySchemaUpgrade -- inspect
+```
+
+Review the physical database identity, exact canonical history, listeners stopped, zero other clients, and the approval hash. Apply only the reviewed hash:
+
+```powershell
+$Approval = Read-Host "Reviewed approvalSha256"
+dotnet run --project scripts/postgresql/LocalIdentitySchemaUpgrade -- apply $Approval
+```
+
+The existing upgrade tool is now pinned to migrations 0001–0038 and accepts only complete 0037 or 0038 ledgers. It uses the existing JSON routing and canonical migrator, a private full backup and a readable archive listing, repeatable-read inspection, and fingerprints of retained legacy access, directory, policy, service assignment and audit records. The post-upgrade gate requires unchanged prior receipts, unchanged protected rows and no new scoped group or scoped membership. No group is converted and no assignment is created by this upgrade. Archive listing is not a restore qualification; no automatic restore or retry is performed. Keep the private backup and do not start an old 0037 binary on the upgraded database.
+
+Expected: `IDENTITY 0038 OPERATIONAL UPGRADE - GREEN`. Restart the current Identity API using its existing private configuration only after that gate. This source update is not a claim that the local operational migration has run.
