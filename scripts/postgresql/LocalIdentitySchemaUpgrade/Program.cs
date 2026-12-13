@@ -19,9 +19,9 @@ var stage = "arguments";
 try
 {
     if (!OperatingSystem.IsWindows() || !(args.Length == 1 && args[0] == "inspect" ||
-        args.Length == 2 && args[0] == "apply" && args[1].Length == 64 &&
+        args.Length == 2 && (args[0] is "apply" or "verify") && args[1].Length == 64 &&
         args[1].All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f')))
-        throw new Refusal("Use inspect or apply <reviewed approval SHA-256> on the local Windows installation.");
+        throw new Refusal("Use inspect, apply <reviewed approval SHA-256>, or verify <original 0037 approval SHA-256> on the local Windows installation.");
 
     var apply = args[0] == "apply";
     var root = Path.GetFullPath(Directory.GetCurrentDirectory());
@@ -73,13 +73,7 @@ try
     var catalog = Catalog();
     stage = "physical destination and migration readback";
     var state = await InspectAsync(settings, catalog);
-    var approval = Digest(JsonSerializer.Serialize(new
-    {
-        kind = "identity-local-0038-upgrade-v1",
-        state.Oid, state.Database, state.Address, state.Port, state.User, state.Ledger, state.MandateSha256, state.LegacyAccessSha256, state.ScopedGroups, state.ScopedMemberships,
-        route.DestinationKey, route.ConfigurationRevision, route.RouteVersion,
-        catalog
-    }));
+    var approval = Approval(state, route, catalog);
     Console.WriteLine(JsonSerializer.Serialize(new
     {
         state.Oid, state.Database, state.Address, state.Port, state.User,
@@ -90,6 +84,33 @@ try
         identityListenersStopped = ListenersStopped(),
         approvalSha256 = approval
     }, new JsonSerializerOptions { WriteIndented = true }));
+
+    if (args[0] == "verify")
+    {
+        // Recovery from an interrupted post-commit readback: reconstruct the
+        // original approved 0037 state using ONLY the retained prefix and
+        // current protected fingerprints. Never apply, restore or repair.
+        stage = "read-only original approval verification";
+        if (state.Ledger.Length != 38)
+            throw new Refusal("0038 is not installed. Read-only verification cannot close the upgrade.");
+        var original = Approval(state with { Ledger = state.Ledger.Take(37).ToArray() }, route, catalog);
+        var matches = original == args[1];
+        var quiet = ListenersStopped() && state.OtherClients == 0;
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            originalApprovalMatches = matches,
+            reconstructedOriginalApprovalSha256 = original,
+            priorReceipts = 37,
+            scopedGroups = state.ScopedGroups,
+            scopedMemberships = state.ScopedMemberships,
+            noConcurrentClients = quiet
+        }, new JsonSerializerOptions { WriteIndented = true }));
+        if (!matches || !quiet || state.ScopedGroups != 0 || state.ScopedMemberships != 0)
+            throw new Refusal("The original approval or quiet/empty scoped-state gate does not match. No changes made.");
+        Console.WriteLine("IDENTITY 0038 POST-UPGRADE VERIFICATION - GREEN");
+        Console.WriteLine("Original 0037 approval reconstructed exactly; 0038 installed, retained protected rows unchanged, zero scoped groups or assignments. Read only.");
+        return 0;
+    }
 
     if (!apply)
     {
@@ -163,6 +184,10 @@ try
 
     stage = "canonical migration";
     await provider.GetRequiredService<IIdentitySchemaMigrator>().MigrateAsync(route, CancellationToken.None);
+    // The canonical factory owns a pooled NpgsqlDataSource. Disposing only
+    // its borrowed connection leaves an idle backend until provider disposal.
+    // Close the tool's own pool before the unchanged zero-client gate.
+    await provider.DisposeAsync();
     stage = "post-migration independent readback";
     var after = await InspectAsync(settings, catalog);
     if (after.Oid != state.Oid || after.Database != state.Database || after.Address != state.Address ||
@@ -170,7 +195,20 @@ try
         !after.Ledger.Take(37).SequenceEqual(state.Ledger) || after.MandateCount != state.MandateCount || after.MandateSha256 != state.MandateSha256 ||
         after.LegacyAccessSha256 != state.LegacyAccessSha256 || after.ScopedGroups != 0 || after.ScopedMemberships != 0 ||
         after.OtherClients != 0 || !ListenersStopped())
+    {
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            sameDestination = after.Oid == state.Oid && after.Database == state.Database && after.Address == state.Address &&
+                after.Port == state.Port && after.User == state.User,
+            schemaVersion = after.Ledger.Length,
+            priorReceiptsUnchanged = after.Ledger.Take(37).SequenceEqual(state.Ledger),
+            mandatesUnchanged = after.MandateCount == state.MandateCount && after.MandateSha256 == state.MandateSha256,
+            legacyAccessUnchanged = after.LegacyAccessSha256 == state.LegacyAccessSha256,
+            after.ScopedGroups, after.ScopedMemberships, after.OtherClients,
+            identityListenersStopped = ListenersStopped()
+        }, new JsonSerializerOptions { WriteIndented = true }));
         throw new Refusal("Post-migration readback differs; retain backup and inspect without automatic restore.");
+    }
     Console.WriteLine("IDENTITY 0038 OPERATIONAL UPGRADE - GREEN");
     Console.WriteLine("37 prior receipts, retained directory, policy, membership, scope, service assignment and mandate/audit records unchanged; canonical 0038 installed; zero scoped groups or assignments created; no grant or config change.");
     return 0;
@@ -193,6 +231,16 @@ catch (Exception)
 }
 
 static string Digest(string input) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
+
+// Keep the exact original approval protocol and serialization field order.
+static string Approval(Inspection state, ResolvedDatabaseRoute route, Migration[] catalog) =>
+    Digest(JsonSerializer.Serialize(new
+    {
+        kind = "identity-local-0038-upgrade-v1",
+        state.Oid, state.Database, state.Address, state.Port, state.User, state.Ledger, state.MandateSha256, state.LegacyAccessSha256, state.ScopedGroups, state.ScopedMemberships,
+        route.DestinationKey, route.ConfigurationRevision, route.RouteVersion,
+        catalog
+    }));
 
 static bool ListenersStopped() =>
     !IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(endpoint => endpoint.Port is 5080 or 7080);

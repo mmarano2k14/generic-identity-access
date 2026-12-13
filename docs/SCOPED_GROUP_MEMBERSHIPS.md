@@ -54,3 +54,15 @@ dotnet run --project scripts/postgresql/LocalIdentitySchemaUpgrade -- apply $App
 The existing upgrade tool is now pinned to migrations 0001–0038 and accepts only complete 0037 or 0038 ledgers. It uses the existing JSON routing and canonical migrator, a private full backup and a readable archive listing, repeatable-read inspection, and fingerprints of retained legacy access, directory, policy, service assignment and audit records. The post-upgrade gate requires unchanged prior receipts, unchanged protected rows and no new scoped group or scoped membership. No group is converted and no assignment is created by this upgrade. Archive listing is not a restore qualification; no automatic restore or retry is performed. Keep the private backup and do not start an old 0037 binary on the upgraded database.
 
 Expected: `IDENTITY 0038 OPERATIONAL UPGRADE - GREEN`. Restart the current Identity API using its existing private configuration only after that gate. This source update is not a claim that the local operational migration has run.
+
+### Recovery after post-migration independent readback refusal
+
+The canonical migration connection factory creates a pooled data source. A successful migration may leave the tool's own idle connection visible until its DI provider is disposed; this can cause the zero-other-client post-check to refuse even after commit. The maintenance tool now disposes that provider before the independent readback, without ignoring any other client or weakening the retained-data checks. The particular cause of a prior refusal is not established by source inspection alone.
+
+Keep the applications stopped and the private backup retained. Do not rerun apply or restore solely because of a post-commit refusal. Use the original 0037 approval SHA-256 from the preflight (not a newly generated 0038 approval):
+
+```powershell
+dotnet run --project scripts/postgresql/LocalIdentitySchemaUpgrade -- verify $Approval
+```
+
+This read-only command requires a canonical 0038 ledger, reconstructs the exact original 0037 approval using the first 37 receipts, current physical/routing coordinates and retained access/mandate fingerprints, and checks zero other clients, stopped listeners and zero scoped groups/assignments. It performs no migration, grants, restores or metadata repair. Expected: IDENTITY 0038 POST-UPGRADE VERIFICATION - GREEN. If any check differs, retain the backup and investigate. Local compilation and readback of the recovery command are still required.
