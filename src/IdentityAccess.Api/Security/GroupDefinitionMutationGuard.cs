@@ -6,15 +6,15 @@ using IdentityAccess.Domain;
 namespace IdentityAccess.Api.Security
 {
     /// <summary>
-    /// Normal groups follow tenant authorization. Once a real group is marked reusable, mutations
-    /// to its reusable definition require identity-scope authority so tenant administration cannot
-    /// silently change what another tenant may clone.
+    /// Normal legacy groups follow tenant authorization. Reusable and resource-scoped shared
+    /// group definitions require identity-scope authority because changes may affect several resources.
     /// </summary>
     internal sealed class GroupDefinitionMutationGuard(
         IAdministrationRequestContextResolver contextResolver,
         IIdentityScopeAuthorizationService scopeAuthorization,
         IDatabaseRouteResolver routeResolver,
         IUserGroupStore groups,
+        IScopedGroupMembershipStore scopedGroups,
         AdministrationAuthorizationOptions options) : IGroupDefinitionMutationGuard
     {
         public async ValueTask<AdministrationAccessResult> AuthorizeAsync(
@@ -31,7 +31,12 @@ namespace IdentityAccess.Api.Security
                 new DatabaseRouteRequest(application, identityScopeId), cancellationToken).ConfigureAwait(false);
             var reference = new GroupReference(new TenantReference(identityScopeId, tenantId), application, groupId);
             var group = await groups.GetAsync(route, reference, cancellationToken).ConfigureAwait(false);
-            if (group is null || !group.Value.IsTemplate) return AdministrationAccessResult.Allow();
+            // Shared scoped roles affect independent resources. Protect their definition
+            // with the same scope-level gate as reusable definitions.
+            if (group is null) return AdministrationAccessResult.Allow();
+            if (!group.Value.IsTemplate &&
+                !await scopedGroups.IsScopedModeAsync(route, reference, cancellationToken).ConfigureAwait(false))
+                return AdministrationAccessResult.Allow();
 
             var authentication = await contextResolver.ResolveAsync(httpContext, cancellationToken).ConfigureAwait(false);
             if (authentication.Decision == AdministrationAuthenticationDecision.Unavailable)

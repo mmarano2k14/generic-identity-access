@@ -8,6 +8,7 @@ namespace IdentityAccess.Application.Storage
     {
         Task<IReadOnlyList<ScopedGroupRecord>> ListGroupsAsync(ResolvedDatabaseRoute route, TenantReference tenant,
             ApplicationKey application, int offset, int limit, CancellationToken cancellationToken);
+        Task<bool> IsScopedModeAsync(ResolvedDatabaseRoute route, GroupReference group, CancellationToken cancellationToken);
         Task<bool> EnableScopedModeAsync(ResolvedDatabaseRoute route, GroupReference group,
             long expectedVersion, CancellationToken cancellationToken);
         Task<IReadOnlyList<ScopedGroupMembershipRecord>> ListAsync(ResolvedDatabaseRoute route,

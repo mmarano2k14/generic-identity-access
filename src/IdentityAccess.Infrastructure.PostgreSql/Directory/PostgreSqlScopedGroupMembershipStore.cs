@@ -32,6 +32,18 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
             return result.AsReadOnly();
         }
 
+        public async Task<bool> IsScopedModeAsync(ResolvedDatabaseRoute route, GroupReference group, CancellationToken cancellationToken)
+        {
+            RequireRoute(route, group.Tenant, group.Application);
+            await using var connection = (NpgsqlConnection)await connectionFactory.OpenAsync(route, cancellationToken);
+            await using var command = new NpgsqlCommand("""
+                SELECT membership_scope_mode=2 FROM identity_access.user_groups
+                WHERE identity_scope_id=@scope AND tenant_id=@tenant_id AND application_key=@app AND group_id=@group_id;
+                """, connection);
+            BindGroup(command, group);
+            return await command.ExecuteScalarAsync(cancellationToken) is true;
+        }
+
         public async Task<bool> EnableScopedModeAsync(ResolvedDatabaseRoute route, GroupReference group,
             long expectedVersion, CancellationToken cancellationToken)
         {
