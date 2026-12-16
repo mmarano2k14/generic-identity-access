@@ -175,6 +175,15 @@ namespace IdentityAccess.Api.Security
             if (runtime.Registry is not null)
             {
                 const string mandates = "/mandates/{mandateId:guid}";
+                group.MapGet("/mandates", (HttpContext http, Guid? principalId, int? offset, int? limit, CancellationToken token) =>
+                    ExecuteAsync(http, runtime, (admin, ct) => admin.Mandates is { } operations
+                        ? CompleteAsync(operations.ListAsync(http, principalId, offset ?? 0, limit ?? 50, ct),
+                            rows => rows.Select(row => new
+                            {
+                                template = MandateTemplate(row.Template),
+                                head = row.Head is null ? null : Mandate(row.Head)
+                            }).ToArray())
+                        : MandateUnavailable(), token));
                 group.MapGet(mandates, (HttpContext http, Guid mandateId, CancellationToken token) =>
                     ExecuteAsync(http, runtime, (admin, ct) => admin.Mandates is { } operations
                         ? CompleteAsync(operations.GetAsync(http, mandateId, ct), Mandate)
@@ -373,6 +382,25 @@ namespace IdentityAccess.Api.Security
                 version = row.Version
             };
         }
+
+        private static object MandateTemplate(ServiceOperationMandate value) => new
+        {
+            mandateId = value.MandateId,
+            mandateVersion = value.Version,
+            identityScopeId = value.Placement.Principal.IdentityScopeId,
+            applicationKey = value.Placement.Application.Value,
+            servicePrincipalId = value.Placement.Principal.ServicePrincipalId,
+            clientId = value.Placement.ClientId,
+            operationKey = value.Operation.OperationKey,
+            modelVersion = value.Operation.Model.Version,
+            manifestSha256 = value.Operation.ManifestSha256,
+            tenantId = value.Target.Tenant.TenantId,
+            resourceScopeId = value.Target.ResourceScopeId,
+            scopeType = value.ScopeType.Value,
+            externalResourceId = value.ExternalResourceId,
+            notBefore = value.NotBefore,
+            expiresAt = value.ExpiresAt
+        };
 
         private static object Mandate(ServiceOperationMandateHead value) => new
         {

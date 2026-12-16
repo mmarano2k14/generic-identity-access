@@ -41,3 +41,16 @@ export function bindServiceIdentityAdministration(client: GenericIdentityService
 }
 
 export type GenericIdentityServiceIdentityAdministration = ReturnType<typeof bindServiceIdentityAdministration>;
+
+
+/** Registry-backed operation mandate administration, using the same human credential boundary. */
+export function bindServiceOperationMandateAdministration(client: GenericIdentityServiceIdentityClient, context: IdentityAdministrationContext) {
+  return {
+    list: (principalId: string | null, offset: number, limit: number) => client.listMandates(context, principalId, {offset, limit}),
+    import: (id: string, version: number) => client.importMandate(context, id, version),
+    revoke: (id: string, version: number, revision: number) => client.revokeMandate(context, id, version, revision),
+    successor: (id: string, version: number, revision: number, durationMinutes: number) =>
+      client.successorMandate(context, id, version, revision, durationMinutes),
+  };
+}
+export type GenericIdentityServiceOperationMandateAdministration = ReturnType<typeof bindServiceOperationMandateAdministration>;

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { IdentityButton, IdentityDrawer } from "../components/index";
 
-export type ServiceIdentityHelpSection = "principals" | "clients" | "keys" | "assignments" | "tokens";
+export type ServiceIdentityHelpSection = "principals" | "clients" | "keys" | "assignments" | "tokens" | "mandates";
 
 const steps: readonly { section: ServiceIdentityHelpSection; title: string; instruction: string; result: string }[] = [
   { section: "principals", title: "Create a service principal",
@@ -24,7 +24,10 @@ const steps: readonly { section: ServiceIdentityHelpSection; title: string; inst
 ];
 
 /** Read-only tutorial content; independent of deployment records and action callbacks. */
-export function ServiceIdentityHelpContent({ section }: { readonly section: ServiceIdentityHelpSection }) {
+export function ServiceIdentityHelpContent({ section, showMandates = false }: { readonly section: ServiceIdentityHelpSection; readonly showMandates?: boolean }) {
+  const displayedSteps = showMandates || section==="mandates" ? [...steps, { section:"mandates" as const, title:"Review operation mandates",
+    instruction:"Select the principal and open Operation mandates. Review the deployed template, target and lifetime, then explicitly import or revoke the exact registry entry.",
+    result:"A retained current head, not a permission grant. Standing mandates remain current until revoked; machine authorization is still required." }] : steps;
   return <div className="gi-service-help">
     <div className="gi-service-help-intro">
       <p>Give a worker, agent or integration its own identity without a human login or shared password.</p>
@@ -35,7 +38,7 @@ export function ServiceIdentityHelpContent({ section }: { readonly section: Serv
       </div>
     </div>
     <ol className="gi-service-help-steps" aria-label="Enrollment steps">
-      {steps.map((step, index) => <li key={step.section} data-current={step.section === section}>
+      {displayedSteps.map((step, index) => <li key={step.section} data-current={step.section === section}>
         <span className="gi-service-help-number" aria-hidden="true">{index + 1}</span>
         <div className="gi-service-help-step">
           <h3>{step.title}</h3>
@@ -66,17 +69,18 @@ export function ServiceIdentityHelpContent({ section }: { readonly section: Serv
 }
 
 /** Contextual help reuses the shared modal drawer and never invokes identity operations. */
-export function ServiceIdentityHelp({ section, disabled = false }: { readonly section: ServiceIdentityHelpSection; readonly disabled?: boolean }) {
+export function ServiceIdentityHelp({ section, disabled = false, showMandates = false }: { readonly section: ServiceIdentityHelpSection; readonly disabled?: boolean; readonly showMandates?: boolean }) {
   const [open, setOpen] = useState(false);
   return <>
     <IdentityButton disabled={disabled} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
       <span className="gi-service-help-icon" aria-hidden="true">?</span> Help
     </IdentityButton>
     {open ? <IdentityDrawer open title="Service identities · Quick guide"
-      description="Five steps to register and govern a machine identity."
+      description="Register and govern a machine identity."
       onClose={() => setOpen(false)}
       footer={<IdentityButton variant="primary" onClick={() => setOpen(false)}>Got it</IdentityButton>}>
-      <ServiceIdentityHelpContent section={section} />
+      <ServiceIdentityHelpContent section={section} showMandates={showMandates} />
     </IdentityDrawer> : null}
   </>;
 }
+

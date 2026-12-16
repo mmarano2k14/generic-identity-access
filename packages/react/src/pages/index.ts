@@ -33,3 +33,4 @@ export * from "./UserAccessInsightPanel";
 export * from "./UserPasswordCredentialPanel";
 
 export * from "./ServiceIdentityAdministrationPage";
+export * from "./ServiceOperationMandates";

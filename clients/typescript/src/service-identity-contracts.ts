@@ -76,3 +76,29 @@ export interface IdentityIssuedServiceToken {
   readonly expiresIn: number;
   readonly expiresAt: string;
 }
+
+
+/** Deployment-reviewed operation template metadata; never a grant. */
+export interface IdentityServiceOperationMandateTemplate extends IdentityServiceBoundary {
+  readonly mandateId: string;
+  readonly mandateVersion: number;
+  readonly clientId: string;
+  readonly operationKey: string;
+  readonly modelVersion: number;
+  readonly manifestSha256: string;
+  readonly tenantId: string;
+  readonly resourceScopeId: string;
+  readonly scopeType: string;
+  readonly externalResourceId: string;
+  readonly notBefore: string;
+  readonly expiresAt: string | null;
+}
+export interface IdentityServiceOperationMandateHead extends IdentityServiceOperationMandateTemplate {
+  readonly revision: number;
+  readonly eventKind: "imported" | "activated" | "revoked";
+  readonly recordedAt: string;
+}
+export interface IdentityServiceOperationMandateEntry {
+  readonly template: IdentityServiceOperationMandateTemplate;
+  readonly head: IdentityServiceOperationMandateHead | null;
+}
