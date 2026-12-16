@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode } from "react";
+import { ServiceOperationMandates, type ServiceOperationMandateActions } from "./ServiceOperationMandates";
 import { ServiceIdentityHelp } from "./ServiceIdentityHelp";
 import type { GenericIdentityServiceIdentityAdministration } from "@generic-identity/auth";
 import type {
@@ -16,16 +17,20 @@ export interface ServiceIdentityAdministrationPageProps {
   readonly canManage?: Readonly<Partial<Record<"principals" | "clients" | "keys" | "assignments" | "tokens", boolean>>>;
   /** Optional first authenticated page, requested by the host with offset 0 and limit 50. */
   readonly initialPrincipals?: readonly IdentityServicePrincipalRecord[];
+  readonly mandateActions?: ServiceOperationMandateActions | undefined;
+  readonly canManageMandates?: boolean;
+  readonly initialSection?: Section;
 }
 
 const pageSize = 50;
-type Section = "principals" | "clients" | "keys" | "assignments" | "tokens";
+type Section = "principals" | "clients" | "keys" | "assignments" | "tokens" | "mandates";
 const sections: readonly { key: Section; label: string }[] = [
   { key: "principals", label: "Principals" },
   { key: "clients", label: "Service clients" },
   { key: "keys", label: "Verification keys" },
   { key: "assignments", label: "Policy assignments" },
   { key: "tokens", label: "Access tokens" },
+  { key: "mandates", label: "Operation mandates" },
 ];
 type EditorKind = "principal" | "client-lookup" | "client-register" | "key-lookup" | "key-register" | "scope" | "assignment";
 type DrawerState =
@@ -65,8 +70,8 @@ function Toolbar({ description, children }: { description: string; children: Rea
 }
 
 /** Reusable administration workspace; no client-side grants, implicit activation or invented inventories. */
-export function ServiceIdentityAdministrationPage({ actions, canManage = {}, initialPrincipals }: ServiceIdentityAdministrationPageProps) {
-  const [section, setSection] = useState<Section>("principals");
+export function ServiceIdentityAdministrationPage({ actions, canManage = {}, initialPrincipals, mandateActions, canManageMandates = false, initialSection = "principals" }: ServiceIdentityAdministrationPageProps) {
+  const [section, setSection] = useState<Section>(initialSection === "mandates" && !mandateActions ? "principals" : initialSection);
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const running = useRef(false);
@@ -238,13 +243,13 @@ export function ServiceIdentityAdministrationPage({ actions, canManage = {}, ini
 
   const editor = drawer && drawer.kind !== "details" && drawer.kind !== "confirm" ? renderEditor(drawer.kind) : null;
   return <IdentityPageFrame title="Service identities" description="Govern machine identities, credentials and scoped access without exposing private signing material."
-    actions={<><ServiceIdentityHelp section={section} disabled={busy || drawer !== null} />{canManage.principals ? <IdentityButton variant="primary" disabled={busy} onClick={() => open({ kind: "principal" })}>+ New principal</IdentityButton> : null}</>}>
+    actions={<><ServiceIdentityHelp section={section} showMandates={!!mandateActions} disabled={busy || drawer !== null} />{canManage.principals ? <IdentityButton variant="primary" disabled={busy} onClick={() => open({ kind: "principal" })}>+ New principal</IdentityButton> : null}</>}>
     <div className="gi-service-workspace">
       {error && !drawer ? <p className="gi-form-error gi-service-status" role="alert">{error}</p> : null}
       {notice ? <p className="gi-service-status" role="status">{notice}</p> : null}
       {busy && !drawer ? <p role="status">Working…</p> : null}
       <nav className="gi-service-nav" aria-label="Service identity sections">
-        {sections.map(item => <IdentityButton key={item.key} disabled={busy} aria-pressed={section === item.key} onClick={() => { setSection(item.key); setNotice(""); setError(""); }}>{item.label}</IdentityButton>)}
+        {sections.filter(item => item.key !== "mandates" || mandateActions).map(item => <IdentityButton key={item.key} disabled={busy} aria-pressed={section === item.key} onClick={() => { setSection(item.key); setNotice(""); setError(""); }}>{item.label}</IdentityButton>)}
       </nav>
       <div className="gi-service-context" aria-label="Selected service identity context">
         <div><small>Selected principal</small><strong>{principalName || (principalId ? "Principal selected" : "None selected")}</strong>{principalId ? <code>{principalId}</code> : null}</div>
@@ -306,6 +311,8 @@ export function ServiceIdentityAdministrationPage({ actions, canManage = {}, ini
         {tokensLoaded ? <Pager offset={tokenOffset} count={tokens.length} busy={busy} load={offset => void run(() => loadTokens(offset))} /> : null}
       </IdentityPanel> : null}
 
+      {section === "mandates" && mandateActions ? <ServiceOperationMandates key={principalId || "all"} actions={mandateActions}
+        principalId={principalId || null} canManage={canManageMandates} /> : null}
       <div className="gi-service-note"><strong>Governed enrollment:</strong> principal → reserved client → public verification key → explicit policy assignment. Each lifecycle transition is independent. Registration and activation never bypass backend authorization.</div>
 
       {drawer ? <IdentityDrawer key={drawer.kind} open title={editor?.title ?? (drawer.kind === "details" || drawer.kind === "confirm" ? drawer.title : "Service identity")}

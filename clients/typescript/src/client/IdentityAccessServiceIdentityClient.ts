@@ -4,7 +4,8 @@ import type {
   IdentityServiceBoundary, IdentityServiceClientRecord, IdentityServiceKeyRecord, IdentityServiceKeyStatus,
   IdentityServicePage, IdentityServicePolicyCoordinates, IdentityServicePrincipalRecord,
   IdentityServicePrincipalStatus, IdentityServicePublicKeyRequest, IdentityServiceSession,
-  IdentityServiceTokenRecord, IdentityServiceTransition,
+  IdentityServiceTokenRecord, IdentityServiceTransition, IdentityServiceOperationMandateTemplate,
+  IdentityServiceOperationMandateHead, IdentityServiceOperationMandateEntry,
 } from "../service-identity-contracts.js";
 import { IdentityAccessClientError } from "../errors.js";
 import { IdentityAccessHttpTransport } from "./IdentityAccessHttpTransport.js";
@@ -58,6 +59,52 @@ export class IdentityAccessServiceIdentityClient {
       return { ...boundary(row), tokenId: uuid(row.tokenId), clientId,
         expiresAt: V.timestamp(row.expiresAt), validatedAt: V.timestamp(row.validatedAt) };
     });
+  }
+
+  /** The registry, rather than a host-specific plan, supplies the reviewed directory. */
+  listMandates(context: IdentityAdministrationContext, principalId: string | null, page?: IdentityServicePage,
+    signal?: AbortSignal): Promise<readonly IdentityServiceOperationMandateEntry[]> {
+    const id = principalId === null ? null : V.uuid(principalId);
+    const limit = page?.limit ?? 50;
+    if (limit > 50) throw new IdentityAccessClientError("configuration");
+    return this.#admin.get(base(context) + "/mandates" + paging(page) + (id === null ? "" : "&principalId=" + id),
+      context, value => {
+        const rows = V.array(value, entry => {
+          const row = V.object(entry);
+          const template = mandateTemplate(row.template, context);
+          const head = row.head === null ? null : mandateHead(row.head, context, template.mandateId);
+          requireMatch(id === null || template.servicePrincipalId === id);
+          if (head) for (const k of ["mandateId","identityScopeId","applicationKey","servicePrincipalId","clientId","operationKey",
+            "modelVersion","manifestSha256","tenantId","resourceScopeId","scopeType","externalResourceId"] as const)
+            requireMatch(head[k] === template[k]);
+          return {template, head};
+        });
+        requireMatch(rows.length <= limit && new Set(rows.map(row => row.template.mandateId)).size === rows.length);
+        return rows;
+      }, signal);
+  }
+  importMandate(context: IdentityAdministrationContext, mandateId: string, expectedVersion: number,
+    signal?: AbortSignal): Promise<IdentityServiceOperationMandateHead> {
+    const id = V.uuid(mandateId);
+    return this.#admin.post(base(context) + "/mandates/" + id + "/import", context,
+      { expectedVersion: V.version(expectedVersion) },
+      row => { const h = mandateHead(row, context, id); requireMatch(h.eventKind === "imported" && h.revision === 1 && h.mandateVersion === expectedVersion); return h; }, signal);
+  }
+  revokeMandate(context: IdentityAdministrationContext, mandateId: string, expectedVersion: number, expectedRevision: number,
+    signal?: AbortSignal): Promise<IdentityServiceOperationMandateHead> {
+    const id = V.uuid(mandateId);
+    return this.#admin.postJsonAction(base(context) + "/mandates/" + id + "/revoke", context,
+      { expectedVersion: V.version(expectedVersion), expectedRevision: V.version(expectedRevision) },
+      row => { const h = mandateHead(row, context, id); requireMatch(h.eventKind === "revoked" && h.revision === expectedRevision + 1 && h.mandateVersion === expectedVersion); return h; }, signal);
+  }
+  successorMandate(context: IdentityAdministrationContext, mandateId: string, expectedVersion: number, expectedRevision: number,
+    durationMinutes: number, signal?: AbortSignal): Promise<IdentityServiceOperationMandateHead> {
+    const id = V.uuid(mandateId);
+    if (!Number.isSafeInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440)
+      throw new IdentityAccessClientError("configuration");
+    return this.#admin.postJsonAction(base(context) + "/mandates/" + id + "/successor", context,
+      { expectedVersion: V.version(expectedVersion), expectedRevision: V.version(expectedRevision), durationMinutes },
+      row => { const h = mandateHead(row, context, id); requireMatch(h.eventKind === "activated" && h.revision === expectedRevision + 1 && h.mandateVersion === expectedVersion + 1 && h.expiresAt !== null); return h; }, signal);
   }
 
   listPrincipals(context: IdentityAdministrationContext, page?: IdentityServicePage, signal?: AbortSignal): Promise<readonly IdentityServicePrincipalRecord[]> {
@@ -245,4 +292,28 @@ function tokenRecord(value: unknown, context: IdentityAdministrationContext, cli
     (id === undefined || tokenId === V.uuid(id)));
   return { ...boundary(r, context), registrationId, clientId: observedClient, tokenId, keyId: uuid(r.keyId),
     issuedAt: V.timestamp(r.issuedAt), expiresAt: V.timestamp(r.expiresAt), revokedAt: r.revokedAt == null ? null : V.timestamp(r.revokedAt) };
+}
+
+
+function mandateTemplate(value: unknown, context: IdentityAdministrationContext): IdentityServiceOperationMandateTemplate {
+  const r = V.object(value);
+  const result = {
+    ...boundary(r, context), mandateId: uuid(r.mandateId), mandateVersion: V.positiveInteger(r.mandateVersion),
+    clientId: serviceClientId(V.text(r.clientId)), operationKey: V.slug(V.text(r.operationKey)),
+    modelVersion: V.positiveInteger(r.modelVersion), manifestSha256: V.sha256(r.manifestSha256),
+    tenantId: uuid(r.tenantId), resourceScopeId: uuid(r.resourceScopeId), scopeType: V.slug(V.text(r.scopeType)),
+    externalResourceId: V.text(r.externalResourceId), notBefore: V.timestamp(r.notBefore),
+    expiresAt: r.expiresAt === null ? null : V.timestamp(r.expiresAt),
+  };
+  requireMatch(result.expiresAt === null || Date.parse(result.expiresAt) > Date.parse(result.notBefore));
+  return result;
+}
+function mandateHead(value: unknown, context: IdentityAdministrationContext, expectedId: string): IdentityServiceOperationMandateHead {
+  const r = V.object(value);
+  const template = mandateTemplate(r, context);
+  const eventKind = r.eventKind;
+  if (eventKind !== "imported" && eventKind !== "activated" && eventKind !== "revoked")
+    throw new IdentityAccessClientError("protocol");
+  requireMatch(template.mandateId === expectedId && (eventKind !== "activated" || template.expiresAt !== null));
+  return { ...template, revision: V.positiveInteger(r.revision), eventKind, recordedAt: V.timestamp(r.recordedAt) };
 }

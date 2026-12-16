@@ -16,6 +16,31 @@ namespace IdentityAccess.Api.Security
         private readonly IReadOnlyDictionary<Guid, ServiceOperationMandate> prepared =
             templates.ToDictionary(item => item.MandateId);
 
+        internal sealed record DirectoryEntry(ServiceOperationMandate Template, ServiceOperationMandateHead? Head);
+
+        // The directory is rooted in the deployed, reviewed template inventory, not
+        // browser-provided plan paths or IDs. Each retained head is read from the registry.
+        internal ValueTask<(AdministrationAccessResult Access, IReadOnlyList<DirectoryEntry>? Value)> ListAsync(
+            HttpContext http, Guid? principalId, int offset, int limit, CancellationToken token) =>
+            guard.ExecuteMandateReadAsync<IReadOnlyList<DirectoryEntry>>(http, async (route, ct) =>
+            {
+                if (principalId == Guid.Empty || offset < 0 || limit is < 1 or > 50)
+                    throw new ArgumentException("Invalid mandate directory selection.");
+                var page = prepared.Values.Where(template => template.Active &&
+                    route.Request == new DatabaseRouteRequest(template.Placement.Application,
+                        template.Placement.Principal.IdentityScopeId) &&
+                    (principalId is null || template.Placement.Principal.ServicePrincipalId == principalId))
+                    .OrderBy(template => template.MandateId).Skip(offset).Take(limit);
+                var result = new List<DirectoryEntry>();
+                foreach (var template in page)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var head = await registry.ReadAsync(route, template, ct).ConfigureAwait(false);
+                    result.Add(new DirectoryEntry(template, head));
+                }
+                return result;
+            }, token);
+
         internal ValueTask<(AdministrationAccessResult Access, ServiceOperationMandateHead? Value)> GetAsync(
             HttpContext http, Guid mandateId, CancellationToken token) =>
             guard.ExecuteMandateReadAsync<ServiceOperationMandateHead>(http, async (route, ct) =>

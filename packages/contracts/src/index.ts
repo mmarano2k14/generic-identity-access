@@ -31,5 +31,7 @@ export type {
   IdentityServiceAssignmentStatus, IdentityServicePrincipalRecord, IdentityServiceClientRecord,
   IdentityServiceKeyRecord, IdentityServicePolicyCoordinates, IdentityServiceAssignmentRecord,
   IdentityServiceTokenRecord, IdentityServiceSession, IdentityServiceTransition,
-  IdentityServicePage, IdentityServicePublicKeyRequest,
+  IdentityServicePage, IdentityServicePublicKeyRequest, IdentityServiceOperationMandateTemplate,
+  IdentityServiceOperationMandateHead, IdentityServiceOperationMandateEntry,
 } from "@identity-access/client";
+
