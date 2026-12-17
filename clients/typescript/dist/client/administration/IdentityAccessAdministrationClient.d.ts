@@ -2,6 +2,7 @@ import { IdentityAccessHttpTransport } from "../IdentityAccessHttpTransport.js";
 import { IdentityAccessAdministrationContextClient } from "./IdentityAccessAdministrationContextClient.js";
 import { IdentityAccessCredentialsClient } from "./IdentityAccessCredentialsClient.js";
 import { IdentityAccessGroupsClient } from "./IdentityAccessGroupsClient.js";
+import { IdentityAccessScopedGroupsClient } from "./IdentityAccessScopedGroupsClient.js";
 import { IdentityAccessMembershipCandidatesClient } from "./IdentityAccessMembershipCandidatesClient.js";
 import { IdentityAccessTenantGroupAssignmentsClient } from "./IdentityAccessTenantGroupAssignmentsClient.js";
 import { IdentityAccessMembershipsClient } from "./IdentityAccessMembershipsClient.js";
@@ -36,6 +37,7 @@ export declare class IdentityAccessAdministrationClient {
     readonly managedPolicies: IdentityAccessManagedPoliciesClient;
     readonly managedPolicyBindings: IdentityAccessManagedPolicyBindingsClient;
     readonly groups: IdentityAccessGroupsClient;
+    readonly scopedGroups: IdentityAccessScopedGroupsClient;
     readonly resourceScopes: IdentityAccessResourceScopesClient;
     readonly securityModels: IdentityAccessSecurityModelsClient;
     readonly sessions: IdentityAccessSessionsClient;
