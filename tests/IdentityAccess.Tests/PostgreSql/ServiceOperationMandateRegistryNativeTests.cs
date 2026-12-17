@@ -379,7 +379,7 @@ namespace IdentityAccess.Tests.PostgreSql
         {
             await using var command = new NpgsqlCommand("""
                 SELECT jsonb_build_object(
-                    'events',(SELECT jsonb_agg(to_jsonb(e) ORDER BY identity_scope_id,application_key,mandate_id,revision)
+                    'events',(SELECT jsonb_agg(to_jsonb(e) - 'reviewed_renewal' ORDER BY identity_scope_id,application_key,mandate_id,revision)
                               FROM identity_access.service_operation_mandate_events e),
                     'audits',(SELECT jsonb_agg(to_jsonb(m) ORDER BY (to_jsonb(m))::text)
                               FROM identity_access.security_mutation_events m WHERE table_name='service_operation_mandate_events'))::text;
@@ -413,9 +413,17 @@ namespace IdentityAccess.Tests.PostgreSql
             Assert.Equal(imported,await reads.GetHeadAsync(fixture.Route,baseline.MandateId,token));
             await Assert.ThrowsAsync<IdentityConcurrencyException>(() => writes.AppendGovernedAsync(fixture.Route,imported,
                 ServiceOperationMandateEventKind.Activated,60,actor,token));
-            var revoked = await writes.AppendGovernedAsync(fixture.Route,imported,ServiceOperationMandateEventKind.Revoked,null,actor,token);
+            var until = new DateTimeOffset(now.Year,now.Month,now.Day,12,0,0,TimeSpan.Zero).AddMonths(1);
+            var limited = await writes.RenewGovernedAsync(fixture.Route,imported,new ReviewedMandateValidity(until),actor,token);
+            Assert.Equal(until,limited.ExpiresAt);
+            await Assert.ThrowsAsync<IdentityConcurrencyException>(() => writes.RenewGovernedAsync(fixture.Route,imported,
+                new ReviewedMandateValidity(until.AddMonths(1)),actor,token));
+            var permanent = await writes.RenewGovernedAsync(fixture.Route,limited,new ReviewedMandateValidity(null),actor,token);
+            Assert.True(permanent.IsStanding);
+            Assert.Equal(3,permanent.Version);
+            var revoked = await writes.AppendGovernedAsync(fixture.Route,permanent,ServiceOperationMandateEventKind.Revoked,null,actor,token);
             Assert.Null(revoked.ExpiresAt);
-            Assert.Equal(2L,revoked.Revision);
+            Assert.Equal(4L,revoked.Revision);
             Assert.False(revoked.IsWithinValidityWindow(now));
             Assert.Equal(revoked,await reads.GetHeadAsync(fixture.Route,baseline.MandateId,token));
             await Assert.ThrowsAsync<IdentityConcurrencyException>(() => writes.AppendGovernedAsync(fixture.Route,revoked,

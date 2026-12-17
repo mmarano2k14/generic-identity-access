@@ -57,9 +57,8 @@ namespace IdentityAccess.Application.Authentication
                 externalResourceId != externalResourceId.Trim() || externalResourceId.Any(char.IsControl))
                 throw new ArgumentException("Invalid external resource identifier.");
             if (!IsStorageTime(notBefore) || !IsStorageTime(recordedAt) ||
-                (expiresAt is { } expiry && (!IsStorageTime(expiry) || expiry <= notBefore || expiry - notBefore > TimeSpan.FromHours(24))) ||
-                (expiresAt is null && (eventKind == ServiceOperationMandateEventKind.Activated ||
-                    revision != (eventKind == ServiceOperationMandateEventKind.Imported ? 1 : 2))))
+                (expiresAt is { } expiry && (!IsStorageTime(expiry) || expiry <= notBefore ||
+                    (eventKind == ServiceOperationMandateEventKind.Imported && expiry - notBefore > TimeSpan.FromHours(24)))))
                 throw new ArgumentException("Invalid retained mandate timestamps.");
 
             MandateId = mandateId;

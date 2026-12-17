@@ -51,7 +51,7 @@ namespace IdentityAccess.Tests.Authorization
         }
 
         [Fact]
-        public async Task Standing_head_is_current_until_revoked_and_cannot_change_lifetime_mode()
+        public async Task Standing_head_is_current_until_revoked_or_explicit_change_of_lifetime_mode()
         {
             var f = Fixture();
             var token = TestContext.Current.CancellationToken;
@@ -66,7 +66,12 @@ namespace IdentityAccess.Tests.Authorization
             Assert.Null(admitted.Mandate.ExpiresAt);
             Assert.True(await f.Registry.ConfirmAsync(f.Route, standing, admitted, token));
             Assert.False(ServiceOperationMandateRegistry.MatchesTemplate(f.Template, imported));
-            Assert.Throws<ArgumentException>(() => Head(standing, 2, 2, ServiceOperationMandateEventKind.Activated, Now, null));
+            var limited = Head(standing, 2, 2, ServiceOperationMandateEventKind.Activated, Now, Now.AddMonths(3));
+            Assert.True(ServiceOperationMandateRegistry.MatchesTemplate(standing, limited));
+            Assert.False(limited.IsWithinValidityWindow(Now.AddMonths(3)));
+            var permanent = Head(f.Template, 2, 4, ServiceOperationMandateEventKind.Activated, Now, null);
+            Assert.True(ServiceOperationMandateRegistry.MatchesTemplate(f.Template, permanent));
+            Assert.True(permanent.IsWithinValidityWindow(Now.AddYears(20)));
             f.Store.Current = Head(standing, 2, 1, ServiceOperationMandateEventKind.Revoked, standing.NotBefore, null);
             Assert.False(await f.Registry.ConfirmAsync(f.Route, standing, admitted, token));
             Assert.Null(await f.Registry.ResolveAsync(f.Route, standing, 1, token));

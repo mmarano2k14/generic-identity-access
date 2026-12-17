@@ -198,6 +198,26 @@ namespace IdentityAccess.Api.Security
                             ServiceIdentityHttpRequest.PositiveInt(body, "expectedVersion"), ct), Mandate, 201);
                     }, token));
 
+                group.MapPost(mandates + "/renew", (HttpContext http, Guid mandateId, CancellationToken token) =>
+                    ExecuteAsync(http, runtime, async (admin, ct) =>
+                    {
+                        if (admin.Mandates is not { } operations) return await MandateUnavailable();
+                        var body = await ServiceIdentityHttpRequest.ReadJsonAsync(http.Request,
+                            ["expectedRevision", "expectedVersion", "validity"], ["expiresAt"], ct);
+                        var hasEnd = body.TryGetProperty("expiresAt", out _);
+                        DateTimeOffset? end = ServiceIdentityHttpRequest.Text(body, "validity") switch
+                        {
+                            "permanent" when !hasEnd => null,
+                            "limited" when hasEnd && ServiceIdentityHttpRequest.Text(body, "expiresAt").EndsWith('Z')
+                                => ServiceIdentityHttpRequest.Timestamp(body, "expiresAt"),
+                            _ => throw new ArgumentException("Explicit mandate validity required.")
+                        };
+                        return await CompleteAsync(operations.RenewAsync(http, mandateId,
+                            ServiceIdentityHttpRequest.PositiveLong(body, "expectedRevision"),
+                            ServiceIdentityHttpRequest.PositiveInt(body, "expectedVersion"),
+                            new ReviewedMandateValidity(end), ct), Mandate);
+                    }, token));
+
                 group.MapPost(mandates + "/successor", (HttpContext http, Guid mandateId, CancellationToken token) =>
                     ExecuteAsync(http, runtime, async (admin, ct) =>
                     {

@@ -49,7 +49,7 @@ export function bindServiceOperationMandateAdministration(client: GenericIdentit
     list: (principalId: string | null, offset: number, limit: number) => client.listMandates(context, principalId, {offset, limit}),
     import: (id: string, version: number) => client.importMandate(context, id, version),
     revoke: (id: string, version: number, revision: number) => client.revokeMandate(context, id, version, revision),
-    successor: (id: string, version: number, revision: number, durationMinutes: number) =>
+    successor: (id: string, version: number, revision: number, durationMinutes: Parameters<GenericIdentityServiceIdentityClient["successorMandate"]>[4]) =>
       client.successorMandate(context, id, version, revision, durationMinutes),
   };
 }

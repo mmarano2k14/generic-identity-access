@@ -11,9 +11,20 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
     internal sealed class PostgreSqlServiceOperationMandateAdministrationStore(IIdentityDatabaseConnectionFactory connectionFactory)
         : IServiceOperationMandateAdministrationStore
     {
-        public async Task<ServiceOperationMandateHead> AppendGovernedAsync(ResolvedDatabaseRoute route,
+        public Task<ServiceOperationMandateHead> RenewGovernedAsync(ResolvedDatabaseRoute route,
+            ServiceOperationMandateHead expected, ReviewedMandateValidity validity,
+            ServiceOperationMandateMutationActor actor, CancellationToken cancellationToken) =>
+            AppendAsync(route, expected, ServiceOperationMandateEventKind.Activated, null, actor, cancellationToken,
+                validity ?? throw new ArgumentNullException(nameof(validity)));
+
+        public Task<ServiceOperationMandateHead> AppendGovernedAsync(ResolvedDatabaseRoute route,
             ServiceOperationMandateHead expected, ServiceOperationMandateEventKind transition,
-            int? durationMinutes, ServiceOperationMandateMutationActor actor, CancellationToken cancellationToken)
+            int? durationMinutes, ServiceOperationMandateMutationActor actor, CancellationToken cancellationToken) =>
+            AppendAsync(route, expected, transition, durationMinutes, actor, cancellationToken, null);
+
+        private async Task<ServiceOperationMandateHead> AppendAsync(ResolvedDatabaseRoute route,
+            ServiceOperationMandateHead expected, ServiceOperationMandateEventKind transition,
+            int? durationMinutes, ServiceOperationMandateMutationActor actor, CancellationToken cancellationToken, ReviewedMandateValidity? review)
         {
             ArgumentNullException.ThrowIfNull(route);
             ArgumentNullException.ThrowIfNull(expected);
@@ -26,7 +37,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                 throw new InvalidOperationException("Mandate mutation route or actor provenance mismatch.");
             if (!Enum.IsDefined(transition) ||
                 (transition == ServiceOperationMandateEventKind.Activated
-                    ? durationMinutes is null or < 1 or > 1440
+                    ? review is null && (durationMinutes is null or < 1 or > 1440)
                     : durationMinutes is not null))
                 throw new ArgumentException("Invalid explicit mandate transition.");
             if (transition == ServiceOperationMandateEventKind.Imported &&
@@ -35,7 +46,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
             if (transition != ServiceOperationMandateEventKind.Imported &&
                 (expected.EventKind == ServiceOperationMandateEventKind.Revoked || expected.Revision == long.MaxValue))
                 throw new IdentityConcurrencyException();
-            if (transition == ServiceOperationMandateEventKind.Activated && (expected.IsStanding || expected.Version == int.MaxValue))
+            if (transition == ServiceOperationMandateEventKind.Activated && ((review is null && expected.IsStanding) || expected.Version == int.MaxValue))
                 throw new IdentityConcurrencyException();
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -54,9 +65,20 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
             if (transition == ServiceOperationMandateEventKind.Activated)
             {
                 start = await DatabaseClockAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
-                if (expected.ExpiresAt is not { } expiry || start < expiry)
-                    throw new IdentityConcurrencyException();
-                end = start.AddMinutes(durationMinutes!.Value);
+                if (review is null)
+                {
+                    if (expected.ExpiresAt is not { } expiry || start < expiry)
+                        throw new IdentityConcurrencyException();
+                    end = start.AddMinutes(durationMinutes!.Value);
+                }
+                else
+                {
+                    end = review.ExpiresAt;
+                    if (start < expected.NotBefore || (end is null && expected.IsStanding) ||
+                        (end is { } until && (until.Offset != TimeSpan.Zero || until.Ticks % TimeSpan.TicksPerMinute != 0 ||
+                         until <= start || until == expected.ExpiresAt)))
+                        throw new ArgumentException("Expected a changed, valid mandate lifetime.");
+                }
             }
             var kind = transition switch
             {
@@ -67,14 +89,19 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
             };
             try
             {
-                await using var insert = new NpgsqlCommand("""
+                // Older schemas still accept the original import, successor and revoke statements.
+                const string legacyInsert = """
                     INSERT INTO identity_access.service_operation_mandate_events
                         (identity_scope_id,application_key,mandate_id,revision,mandate_version,event_kind,
                          service_principal_id,client_registration_id,operation_key,model_version,manifest_sha256,
                          tenant_id,resource_scope_id,scope_type_key,external_resource_id,not_before,expires_at)
                     VALUES (@scope,@app,@id,@revision,@version,@kind,@principal,@client,@operation,@model,@manifest,
                         @tenant,@resource,@type,@external,@start,@end);
-                    """, connection, transaction);
+                    """;
+                var statement = review is null ? legacyInsert : legacyInsert
+                    .Replace("expires_at)", "expires_at,reviewed_renewal)", StringComparison.Ordinal)
+                    .Replace("@end)", "@end,true)", StringComparison.Ordinal);
+                await using var insert = new NpgsqlCommand(statement, connection, transaction);
                 BindEvent(insert, expected, revision, version, kind);
                 insert.Parameters.AddWithValue("operation", expected.OperationKey);
                 insert.Parameters.AddWithValue("model", expected.Model.Version);

@@ -26,7 +26,7 @@ const steps: readonly { section: ServiceIdentityHelpSection; title: string; inst
 /** Read-only tutorial content; independent of deployment records and action callbacks. */
 export function ServiceIdentityHelpContent({ section, showMandates = false }: { readonly section: ServiceIdentityHelpSection; readonly showMandates?: boolean }) {
   const displayedSteps = showMandates || section==="mandates" ? [...steps, { section:"mandates" as const, title:"Review operation mandates",
-    instruction:"Select the principal and open Operation mandates. Review the deployed template, target and lifetime, then explicitly import or revoke the exact registry entry.",
+    instruction:"Select the principal and open Operation mandates. Review the deployed template, target and lifetime, then import its exact baseline. Use Renew to select calendar months, a local date and time or permanent validity. Review the UTC expiry and update pinned consumers. Revocation is terminal.",
     result:"A retained current head, not a permission grant. Standing mandates remain current until revoked; machine authorization is still required." }] : steps;
   return <div className="gi-service-help">
     <div className="gi-service-help-intro">
@@ -83,4 +83,3 @@ export function ServiceIdentityHelp({ section, disabled = false, showMandates = 
     </IdentityDrawer> : null}
   </>;
 }
-
