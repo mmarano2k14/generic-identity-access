@@ -133,6 +133,12 @@ namespace IdentityAccess.Tests.Authorization
         [InlineData("registry-after-audit")]
         [InlineData("registry-final")]
         [InlineData("registry-failure")]
+        [InlineData("effective-https-allowed")]
+        [InlineData("effective-https-insecure")]
+        [InlineData("effective-https-foreign")]
+        [InlineData("effective-https-cookie")]
+        [InlineData("effective-https-denied")]
+        [InlineData("effective-https-audit-failure")]
         [InlineData("effective-allowed")]
         [InlineData("effective-exact")]
         [InlineData("effective-same-token")]
@@ -224,7 +230,8 @@ namespace IdentityAccess.Tests.Authorization
                 var direct = variant == "exact";
                 var calls = 0;
                 var revoked = false;
-                var details = new List<ServiceMandateAuditDetail>();
+                var details = audit.Details;
+                audit.DetailResult = variant != "detail-failure";
                 var head = new ServiceOperationMandateHead(mandate.MandateId, 1, 1,
                     ServiceOperationMandateEventKind.Imported, f.Placement, operation.OperationKey,
                     operation.Model, operation.ManifestSha256, target, scopeType, mandate.ExternalResourceId,
@@ -251,18 +258,51 @@ namespace IdentityAccess.Tests.Authorization
                     if (variant == "foreign-row") row = row with { Coordinate = coordinate with { Resource = Guid.NewGuid() } };
                     return Task.FromResult(ServiceMandateResolver.Resolve(coordinate, row));
                 }
-                Task<bool> WriteDetail(ResolvedDatabaseRoute route, ServiceMandateAuditDetail detail, CancellationToken ct)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    Assert.Same(f.Route, route);
-                    details.Add(detail);
-                    return Task.FromResult(variant != "detail-failure");
-                }
                 var policyForService = new ServiceMandatePolicy(f.Placement, tenant, operation, scopeType,
                     variant == "wrong-parent" ? Guid.NewGuid() : parentId,
                     direct || variant == "pending-import" ? [mandate] : [],
-                    new ServiceOperationMandateRegistry(new ExactHeadStore(head), f), scopes, f, Resolve, WriteDetail);
+                    new ServiceOperationMandateRegistry(new ExactHeadStore(head), f), scopes, f, Resolve);
                 var bearer = issued.RevealBearer();
+                if (variant.StartsWith("https-", StringComparison.Ordinal))
+                {
+                    var policyId = Guid.NewGuid();
+                    var endpoint = new EffectiveServiceMandateEndpoint(gate,
+                        [new ServiceMandateBinding(policyId, policyForService, target, mandate.ExternalResourceId)]);
+                    var http = new DefaultHttpContext();
+                    http.Request.Scheme = variant == "https-insecure" ? "http" : "https";
+                    http.Request.Headers.Authorization = "Bearer " + bearer;
+                    if (variant == "https-cookie") http.Request.Headers.Cookie = "session=fixture";
+                    audit.DetailResult = variant != "https-audit-failure";
+                    revoked = variant == "https-denied";
+                    var response = await endpoint.CheckAsync(http, policyId,
+                        variant == "https-foreign" ? sibling.ResourceScopeId : target.ResourceScopeId, token);
+                    var status = variant switch
+                    {
+                        "https-allowed" => 200,
+                        "https-cookie" or "https-insecure" => 400,
+                        "https-audit-failure" => 503,
+                        _ => 403
+                    };
+                    Assert.Equal(status, Assert.IsAssignableFrom<IStatusCodeHttpResult>(response).StatusCode);
+                    Assert.Equal("no-store", http.Response.Headers.CacheControl.ToString());
+                    if (status == 200)
+                    {
+                        var body = Assert.IsAssignableFrom<IValueHttpResult>(response).Value;
+                        var json = System.Text.Json.JsonSerializer.SerializeToElement(body);
+                        Assert.Equal("SERVICE_OPERATION_CHECK_V2", json.GetProperty("kind").GetString());
+                        Assert.Equal("Tenant", json.GetProperty("source").GetString());
+                        Assert.Equal(target.ResourceScopeId, json.GetProperty("resourceScopeId").GetGuid());
+                        Assert.Equal(Assert.Single(audit.Events).EventId, json.GetProperty("auditEventId").GetGuid());
+                        Assert.Equal(1L, json.GetProperty("membershipRevision").GetInt64());
+                        Assert.DoesNotContain(bearer, json.GetRawText(), StringComparison.Ordinal);
+                    }
+                    else if (variant is "https-cookie" or "https-insecure" or "https-foreign")
+                    {
+                        Assert.Equal(0, calls);
+                        Assert.Empty(audit.Events);
+                    }
+                    return;
+                }
                 Task<EffectiveMandateResult> Check() => gate.AuthorizeEffectiveMandateAsync(bearer, policyForService,
                     target, scopeType, mandate.ExternalResourceId, token);
                 var outcome = await Check();
@@ -283,7 +323,10 @@ namespace IdentityAccess.Tests.Authorization
                     Assert.Equal(target.ResourceScopeId, proof.Coordinate.Resource);
                     Assert.Equal(tenant.TenantId, proof.Coordinate.Tenant);
                     Assert.Equal(Assert.Single(audit.Events).EventId, proof.AuditEventId);
-                    Assert.Equal(proof, Assert.Single(details).Selection);
+                    var retained = Assert.Single(details);
+                    Assert.Equal(proof.Source, retained.Source);
+                    Assert.Equal(proof.MandateId, retained.MandateId);
+                    Assert.Equal(proof.MembershipRevision, retained.MembershipRevision);
                     Assert.Equal(proof.AuditEventId, outcome.Authorization.Admission!.AuditEventId);
                     Assert.Equal(1, adapter.CallCount);
                     if (variant == "same-token")
@@ -300,12 +343,17 @@ namespace IdentityAccess.Tests.Authorization
                 {
                     Assert.Null(outcome.Authorization.Admission);
                     Assert.Null(outcome.Proof);
+                    if (variant is "detail-failure" or "audit-failure")
+                    {
+                        Assert.Empty(details);
+                        Assert.Empty(audit.Events);
+                    }
                     if (variant is "pending-import" or "foreign-row" or "wrong-parent")
                         Assert.Equal(0, reader.Calls);
                     if (variant is "reenrolled-after-audit" or "excluded-final" or "scope-changed")
                     {
                         Assert.Equal(2, details.Count);
-                        Assert.Equal(ServiceOperationAuthorizationDecision.Denied, details[1].Decision);
+                        Assert.Equal(ServiceAuthorizationAuditDecision.Denied, audit.Events[1].Decision);
                     }
                 }
                 return;

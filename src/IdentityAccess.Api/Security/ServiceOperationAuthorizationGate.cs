@@ -305,10 +305,10 @@ namespace IdentityAccess.Api.Security
                 var auditEvent = new ServiceAuthorizationAuditEvent(eventId, actor.Registration.Placement,
                     actor.TokenId, operation is null ? null : new ApplicationKey(operation.OperationKey),
                     operation?.Model, operation?.Capability, safeTenant, safeTarget, decision, failure);
-                if (!await audit.TryWriteAsync(actor.Route, auditEvent, cancellationToken).ConfigureAwait(false))
-                    return ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuditUnavailable);
-                if (fence?.Effective is { } effective &&
-                    !await effective.RecordAsync(actor, eventId, result.Decision, cancellationToken).ConfigureAwait(false))
+                var written = fence?.Effective is { } effective
+                    ? await effective.RecordAsync(audit, actor.Route, auditEvent, cancellationToken).ConfigureAwait(false)
+                    : await audit.TryWriteAsync(actor.Route, auditEvent, cancellationToken).ConfigureAwait(false);
+                if (!written)
                     return ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuditUnavailable);
                 cancellationToken.ThrowIfCancellationRequested();
                 return result;

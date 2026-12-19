@@ -13,7 +13,7 @@ const files=readdirSync(join(root,folder)).filter(f=>f.endsWith(".sql")).sort();
 assert.deepEqual(files.map(f=>f.slice(0,4)),Array.from({length:37},(_,i)=>String(i+1).padStart(4,"0")));
 const candidate=read("docs/service-identity/schema-candidates/0038_tenant_mandate_governance.sql");
 
-async function exercise(sql,resolver=false){
+async function exercise(sql,resolver=false,auditOnly=false){
   const id=()=>"'"+randomUUID()+"'";
   const scope=id(),tenant=id(),other=id(),client=id(),principal=id(),a=id(),b=id(),parent=id(),legacy=id();
   const model="repeat('a',64)";
@@ -54,6 +54,10 @@ async function exercise(sql,resolver=false){
     event("parent",key,none,rev,act,[mid,version,from,until].join(","));
   const member=(resource,n,action)=>event("membership",null,resource,n,action);
   const op=(resource,n,action)=>event("operation",key,resource,n,action);
+  if(auditOnly){
+    const {qualifyAudit}=await import("./qualify-mandate-audit.mjs");
+    return qualifyAudit({sql,read,id,scope,principal,client,tenant,other,a,b,parent,legacy,key,issue,member,op,A,B});
+  }
   if(resolver){
     const {probes}=await import("./service-mandate-resolution/probes.mjs");
     return probes({read,sql,scope,principal,client,tenant,other,a,b,legacy,parent,key,model,
@@ -121,14 +125,15 @@ function docker(args,input=""){
   });
 }
 const resolver=process.argv[3]==="--resolver";
-assert.deepEqual(process.argv.slice(2),resolver?["--docker","--resolver"]:["--docker"]);
+const auditOnly=process.argv[3]==="--audit";
+assert.deepEqual(process.argv.slice(2),auditOnly?["--docker","--audit"]:resolver?["--docker","--resolver"]:["--docker"]);
 const container=await docker(["run","--rm","--network","none","-d","--user","postgres","--entrypoint","sleep","postgres:17-alpine","600"]);
 assert.match(container,/^[0-9a-f]{64}$/);
 let result;
 try{
   await docker(["exec",container,"sh","-ec",`initdb -D /tmp/gi03 -U postgres --locale=C -E UTF8 --auth-local=trust --auth-host=reject
     pg_ctl -D /tmp/gi03 -l /tmp/gi03.log -o "-h '' -k /tmp" -w start`]);
-  result=await exercise(input=>docker(["exec","-i",container,"psql","-X","-qAt","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose","-h","/tmp","-U","postgres","-d","postgres"],input),resolver);
+  result=await exercise(input=>docker(["exec","-i",container,"psql","-X","-qAt","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose","-h","/tmp","-U","postgres","-d","postgres"],input),resolver,auditOnly);
 }finally{
   await docker(["rm","-f","-v",container]);
 }

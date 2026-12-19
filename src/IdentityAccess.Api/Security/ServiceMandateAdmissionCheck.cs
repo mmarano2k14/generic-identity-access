@@ -1,6 +1,7 @@
 using IdentityAccess.Application.Authentication;
 using IdentityAccess.Application.Authorization;
 using IdentityAccess.Application.Routing;
+using IdentityAccess.Application.Security;
 using IdentityAccess.Application.Storage;
 using IdentityAccess.Domain;
 using IdentityAccess.Infrastructure.Authentication;
@@ -13,8 +14,7 @@ namespace IdentityAccess.Api.Security
         ServiceOperationDefinition operation, ResourceScopeTypeKey resourceType, Guid? parentId,
         IEnumerable<ServiceOperationMandate> templates, ServiceOperationMandateRegistry registry,
         IResourceScopeStore scopes, TimeProvider clock,
-        Func<ResolvedDatabaseRoute, ServiceMandateCoordinate, CancellationToken, Task<ServiceMandateResolution>> resolve,
-        Func<ResolvedDatabaseRoute, ServiceMandateAuditDetail, CancellationToken, Task<bool>> writeDetail)
+        Func<ResolvedDatabaseRoute, ServiceMandateCoordinate, CancellationToken, Task<ServiceMandateResolution>> resolve)
     {
         internal ServiceClientPlacement Placement { get; } = placement;
         internal TenantReference Tenant { get; } = tenant;
@@ -26,8 +26,6 @@ namespace IdentityAccess.Api.Security
         internal TimeProvider Clock { get; } = clock;
         internal Func<ResolvedDatabaseRoute, ServiceMandateCoordinate, CancellationToken, Task<ServiceMandateResolution>>
             Resolve { get; } = resolve;
-        internal Func<ResolvedDatabaseRoute, ServiceMandateAuditDetail, CancellationToken, Task<bool>>
-            WriteDetail { get; } = writeDetail;
         internal IReadOnlyDictionary<Guid, ServiceOperationMandate> Direct { get; } = templates
             .Where(t => t.Placement == placement && t.Target.Tenant == tenant &&
                 t.Operation.OperationKey == operation.OperationKey)
@@ -38,9 +36,6 @@ namespace IdentityAccess.Api.Security
         ServiceMandatePath Source, Guid MandateId, int Version, long ResourceVersion, long? ParentRevision,
         long? MembershipRevision, long? ServiceRevision, long? OperationRevision, long? DirectRevision,
         DateTimeOffset? ExpiresAt);
-
-    internal sealed record ServiceMandateAuditDetail(Guid EventId, ServiceOperationAuthorizationDecision Decision,
-        ServiceMandateReason Reason, EffectiveMandateProof? Selection);
 
     internal sealed record EffectiveMandateResult(ServiceOperationAuthorizationResult Authorization, EffectiveMandateProof? Proof);
 
@@ -127,14 +122,19 @@ namespace IdentityAccess.Api.Security
                 ? observed!.Version : null;
         }
 
-        internal async Task<bool> RecordAsync(AuthenticatedServiceTokenContext actor, Guid eventId,
-            ServiceOperationAuthorizationDecision decision, CancellationToken token)
+        internal async Task<bool> RecordAsync(IServiceAuthorizationAuditWriter writer, ResolvedDatabaseRoute route,
+            ServiceAuthorizationAuditEvent auditEvent, CancellationToken token)
         {
-            var detail = selection is null ? null : selection with { AuditEventId = eventId };
-            if (decision == ServiceOperationAuthorizationDecision.Allowed && detail is null) return false;
-            if (!await policy.WriteDetail(actor.Route, new(eventId, decision, reason, detail), token).ConfigureAwait(false))
+            if (writer is not IServiceMandateAuditWriter atomic) return false;
+            var allowed = auditEvent.Decision == ServiceAuthorizationAuditDecision.Allowed;
+            var value = selection;
+            if (allowed && value is null) return false;
+            var detail = new ServiceMandateAuditDetail(reason, value?.Source ?? ServiceMandatePath.None,
+                value?.MandateId, value?.Version, value?.ResourceVersion, value?.ParentRevision,
+                value?.MembershipRevision, value?.ServiceRevision, value?.OperationRevision, value?.DirectRevision);
+            if (!await atomic.TryWriteMandateAsync(route, auditEvent, detail, token).ConfigureAwait(false))
                 return false;
-            Proof = decision == ServiceOperationAuthorizationDecision.Allowed ? detail : null;
+            Proof = allowed && value is not null ? value with { AuditEventId = auditEvent.EventId } : null;
             return true;
         }
     }

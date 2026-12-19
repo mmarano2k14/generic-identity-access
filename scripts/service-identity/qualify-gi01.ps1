@@ -40,7 +40,8 @@ try {
             'Missing_removed_or_ambiguous','Revocation_or_competing','Mixed_business_preserves')) {
             if (-not ($selection | Where-Object { $_.testName -like "*$case*" })) { throw "GI02_MISSING_CASE $case" }
         }
-        foreach ($case in @('effective-allowed','effective-exact','effective-same-token','effective-lookup-failure','effective-detail-failure','effective-audit-failure','effective-revoked-before-audit','effective-reenrolled-after-audit','effective-excluded-final','effective-scope-changed','effective-foreign-row','effective-wrong-parent','effective-pending-import','effective-token-revoked-after-audit','effective-expired-after-audit','effective-rbac-denied','effective-no-grants')) {
+        foreach ($case in @('effective-https-allowed','effective-https-insecure','effective-https-foreign','effective-https-cookie','effective-https-denied','effective-https-audit-failure',
+            'effective-allowed','effective-exact','effective-same-token','effective-lookup-failure','effective-detail-failure','effective-audit-failure','effective-revoked-before-audit','effective-reenrolled-after-audit','effective-excluded-final','effective-scope-changed','effective-foreign-row','effective-wrong-parent','effective-pending-import','effective-token-revoked-after-audit','effective-expired-after-audit','effective-rbac-denied','effective-no-grants')) {
             if (-not ($effective | Where-Object { $_.testName -like "*$case*" })) { throw "MISSING_ADMISSION_CASE $case" }
         }
         Write-Host "GI05_EFFECTIVE_ADMISSION_GREEN CASES=$($effective.Count) STORES=FAKE HTTPS=OFF"

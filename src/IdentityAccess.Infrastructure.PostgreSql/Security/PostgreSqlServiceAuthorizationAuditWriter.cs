@@ -8,10 +8,17 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Security
 {
     /// <summary>Durable service evaluation evidence on the original trusted route.</summary>
     internal sealed class PostgreSqlServiceAuthorizationAuditWriter(IIdentityDatabaseConnectionFactory connectionFactory)
-        : IServiceAuthorizationAuditWriter
+        : IServiceMandateAuditWriter
     {
-        public async Task<bool> TryWriteAsync(ResolvedDatabaseRoute route, ServiceAuthorizationAuditEvent auditEvent,
-            CancellationToken cancellationToken)
+        public Task<bool> TryWriteAsync(ResolvedDatabaseRoute route, ServiceAuthorizationAuditEvent auditEvent,
+            CancellationToken cancellationToken) => WriteAsync(route, auditEvent, null, cancellationToken);
+
+        public Task<bool> TryWriteMandateAsync(ResolvedDatabaseRoute route, ServiceAuthorizationAuditEvent auditEvent,
+            ServiceMandateAuditDetail detail, CancellationToken cancellationToken) =>
+            WriteAsync(route, auditEvent, detail ?? throw new ArgumentNullException(nameof(detail)), cancellationToken);
+
+        private async Task<bool> WriteAsync(ResolvedDatabaseRoute route, ServiceAuthorizationAuditEvent auditEvent,
+            ServiceMandateAuditDetail? detail, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(route);
             ArgumentNullException.ThrowIfNull(auditEvent);
@@ -52,6 +59,29 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Security
 
             if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not int)
                 return false;
+
+            if (detail is not null)
+            {
+                await using var insert = new NpgsqlCommand("""
+                    INSERT INTO identity_access.service_mandate_audit_details
+                        (event_id, reason, source, mandate_id, mandate_version, resource_version,
+                         parent_revision, membership_revision, service_revision, operation_revision, direct_revision)
+                    VALUES (@event, @reason, @source, @mandate, @version, @resourceVersion,
+                            @parent, @membership, @service, @operation, @direct)
+                    """, connection, transaction);
+                insert.Parameters.AddWithValue("event", auditEvent.EventId);
+                insert.Parameters.AddWithValue("reason", detail.Reason.ToString());
+                insert.Parameters.AddWithValue("source", detail.Source.ToString());
+                AddNullable(insert, "mandate", NpgsqlDbType.Uuid, detail.MandateId);
+                AddNullable(insert, "version", NpgsqlDbType.Integer, detail.Version);
+                AddNullable(insert, "resourceVersion", NpgsqlDbType.Bigint, detail.ResourceVersion);
+                AddNullable(insert, "parent", NpgsqlDbType.Bigint, detail.ParentRevision);
+                AddNullable(insert, "membership", NpgsqlDbType.Bigint, detail.MembershipRevision);
+                AddNullable(insert, "service", NpgsqlDbType.Bigint, detail.ServiceRevision);
+                AddNullable(insert, "operation", NpgsqlDbType.Bigint, detail.OperationRevision);
+                AddNullable(insert, "direct", NpgsqlDbType.Bigint, detail.DirectRevision);
+                if (await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1) return false;
+            }
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return true;
