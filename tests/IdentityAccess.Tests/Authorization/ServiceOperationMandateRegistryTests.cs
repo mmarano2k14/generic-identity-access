@@ -2,6 +2,7 @@ using System.Diagnostics;
 using IdentityAccess.Api.Security;
 using IdentityAccess.Application.Administration;
 using IdentityAccess.Application.Authentication;
+using IdentityAccess.Application.Authorization;
 using IdentityAccess.Application.Routing;
 using IdentityAccess.Application.Security;
 using IdentityAccess.Application.Storage;
@@ -148,6 +149,129 @@ namespace IdentityAccess.Tests.Authorization
             Assert.Null(result.Value);
             Assert.Equal(0, f.Store.Writes);
             Assert.Empty(f.Store.Routes);
+        }
+
+        [Theory]
+        [InlineData("preview")]
+        [InlineData("approve")]
+        [InlineData("read-only")]
+        [InlineData("denied")]
+        [InlineData("foreign-route")]
+        public async Task Governance_human_gate(string variant)
+        {
+            var f = Fixture(includeWrite: variant != "read-only",
+                decision: variant == "denied" ? IdentityAuthorizationResult.Deny() : null);
+            var request = Request();
+            if (variant == "foreign-route") request.Request.RouteValues["identityScopeId"] = Guid.NewGuid().ToString("D");
+            var calls = 0;
+            var digest = new string('A', 64);
+            var plan = new ServiceMandatePlan(Id, f.Route.Request, (route, expected, actor, ct) =>
+            {
+                ct.ThrowIfCancellationRequested();
+                calls++;
+                Assert.Same(f.Route, route);
+                if (variant == "preview")
+                {
+                    Assert.Null(actor);
+                    Assert.Null(expected);
+                }
+                else
+                {
+                    Assert.Equal(User, actor!.Subject.UserId);
+                    Assert.Equal(Session, actor.SessionId);
+                    Assert.Equal(digest, expected);
+                }
+                return Task.FromResult(new ServiceMandateReview(Id, "membership", "enroll", digest, 1, 0, 0, [],
+                    Target.Tenant.TenantId, Placement.Principal.ServicePrincipalId, Placement.RegistrationId));
+            });
+            using var activity = new Activity("governance-test").Start();
+            var result = await f.Operations.ReviewAsync(request, plan, variant == "preview" ? null : digest,
+                TestContext.Current.CancellationToken);
+            var allowed = variant is "preview" or "approve";
+            Assert.Equal(allowed ? AdministrationAccessDecision.Allowed : AdministrationAccessDecision.Denied, result.Access.Decision);
+            Assert.Equal(allowed ? 1 : 0, calls);
+            Assert.Equal(allowed, result.Value is not null);
+        }
+
+        [Theory]
+        [InlineData("group")]
+        [InlineData("removed")]
+        [InlineData("clear")]
+        [InlineData("history")]
+        [InlineData("direct")]
+        [InlineData("exclude")]
+        [InlineData("inherit")]
+        [InlineData("revoke")]
+        [InlineData("issue")]
+        [InlineData("renew")]
+        [InlineData("drift")]
+        [InlineData("foreign")]
+        [InlineData("replay")]
+        public void Governance_review_uses_shared_selection(string variant)
+        {
+            var coordinate = new ServiceMandateCoordinate(Scope, App.Value, Placement.Principal.ServicePrincipalId,
+                Placement.RegistrationId, Target.Tenant.TenantId, Target.ResourceScopeId, "business", "A", "read-asset", 1,
+                new string('a', 64));
+            var parent = new ServiceMandateObservation("issue", 1, true, Id, 1, true) { NotBefore = Now.AddHours(-1) };
+            var member = new ServiceMandateObservation("enroll", 1, true, null, null, false);
+            var excluded = member with { Action = "exclude" };
+            var row = new ServiceMandateSnapshot(coordinate, 1, parent, member, null, null, []);
+            var planId = Guid.NewGuid();
+            var change = new ServiceMandateChange(planId, "membership", "remove");
+            switch (variant)
+            {
+                case "group":
+                    change = change with { Action = "enroll" };
+                    row = row with { Membership = null };
+                    var other = row with { Coordinate = coordinate with { Resource = Guid.NewGuid(), External = "B" } };
+                    var batch = ServiceMandateReview.Evaluate(change,
+                        [row, other, other with { Coordinate = other.Coordinate with { Operation = "publish" } }], Now);
+                    Assert.Equal(2, batch.Resources);
+                    Assert.Equal(3, batch.Added);
+                    Assert.Null(row.Membership);
+                    return;
+                case "history":
+                case "clear":
+                    change = new(planId, "service", "clear");
+                    row = row with { Service = excluded };
+                    if (variant == "history")
+                        row = row with { Direct = [new("revoked", 2, true, Guid.NewGuid(), 1, true)] };
+                    break;
+                case "direct":
+                case "exclude":
+                case "inherit":
+                    change = new(planId, "operation", variant);
+                    if (variant == "inherit") row = row with { Operation = excluded };
+                    break;
+                case "issue":
+                    change = new(planId, "parent", "issue", Id, Now, Now.AddMinutes(30));
+                    row = row with { Parent = null };
+                    break;
+                case "renew":
+                    row = row with { Parent = parent with { ExpiresAt = Now, Current = false } };
+                    change = new(planId, "parent", "renew", Id, Now, Now.AddMinutes(30));
+                    break;
+                case "revoke":
+                    change = new(planId, "parent", "revoke", Id);
+                    break;
+                case "foreign":
+                    var foreign = row with { Coordinate = coordinate with { Tenant = Guid.NewGuid(), Resource = Guid.NewGuid() } };
+                    Assert.Throws<ArgumentException>(() => ServiceMandateReview.Evaluate(change, [row, foreign], Now));
+                    return;
+                case "replay":
+                case "drift":
+                    var preview = ServiceMandateReview.Evaluate(change, [row], Now);
+                    var changed = variant == "replay" ? ServiceMandateReview.Project(change, row, Now)
+                        : row with { Parent = parent with { Action = "revoke", Revision = 2 } };
+                    Assert.Throws<IdentityConcurrencyException>(() =>
+                        ServiceMandateReview.Evaluate(change, [changed], Now, preview.Digest));
+                    return;
+            }
+            var result = ServiceMandateReview.Evaluate(change, [row], Now);
+            var restored = variant is "issue" or "renew" or "clear" or "inherit";
+            Assert.Equal(restored ? "Tenant" : "None", Assert.Single(result.Impacts).After);
+            Assert.Equal(restored ? 1 : 0, result.Added);
+            Assert.Equal(result.Digest, ServiceMandateReview.Evaluate(change, [row], Now, result.Digest).Digest);
         }
 
         private static ServiceOperationMandateHead Head(ServiceOperationMandate template, long revision,

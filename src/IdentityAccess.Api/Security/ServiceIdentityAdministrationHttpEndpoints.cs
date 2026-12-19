@@ -11,7 +11,7 @@ namespace IdentityAccess.Api.Security
     /// Explicit HTTPS administration routes over the previously qualified human-only guards.
     /// Transport projections contain identifier metadata only, never authentication internals.
     /// </summary>
-    internal static class ServiceIdentityAdministrationHttpEndpoints
+    internal static partial class ServiceIdentityAdministrationHttpEndpoints
     {
         internal const string BasePath = "/api/v1/identity-scopes/{identityScopeId:guid}/applications/{applicationKey}/service-identity";
 

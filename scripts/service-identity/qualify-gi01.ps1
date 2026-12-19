@@ -17,6 +17,7 @@ try {
     $filter = 'FullyQualifiedName~IdentityAccess.Tests.Authorization.ServiceOperationMandateTests|FullyQualifiedName~IdentityAccess.Tests.Authorization.ServiceOperationAuthorizationGateTests'
     if ($IncludeTenantSelection) {
         $filter += '|FullyQualifiedName~IdentityAccess.Tests.Authorization.ServiceMandateSelectionTests'
+        $filter += '|FullyQualifiedName~IdentityAccess.Tests.Authorization.ServiceOperationMandateRegistryTests.Governance_'
     }
     & dotnet test .\tests\IdentityAccess.Tests\IdentityAccess.Tests.csproj -c Release --filter $filter `
         -p:ServiceIdentityNativeQualification=false -p:ServiceOperationMandateNativeQualification=false `
@@ -34,7 +35,11 @@ try {
     if ($IncludeTenantSelection) {
         $selection = @($rows | Where-Object { $_.testName -like '*ServiceMandateSelectionTests*' })
         $effective = @($rows | Where-Object { $_.testName -like '*effective-*' })
-        $baseline = $rows.Count - $selection.Count - $effective.Count
+        $human = @($rows | Where-Object { $_.testName -like '*Governance_human_gate*' })
+        $review = @($rows | Where-Object { $_.testName -like '*Governance_review_uses_shared_selection*' })
+        if ($human.Count -ne 5 -or $review.Count -ne 13) { throw 'GOVERNANCE_CASES_INCOMPLETE' }
+        Write-Host "GOVERNANCE_REVIEW_GREEN HUMAN=$($human.Count) IMPACT=$($review.Count)"
+        $baseline = $rows.Count - $selection.Count - $effective.Count - $human.Count - $review.Count
         if ($baseline -lt 98 -or $selection.Count -lt 7) { throw 'GI02_RESULTS_INCOMPLETE' }
         foreach ($case in @('Explicit_enrollment_selects_parent','Direct_never_falls_back','Exclusions_override',
             'Missing_removed_or_ambiguous','Revocation_or_competing','Mixed_business_preserves')) {

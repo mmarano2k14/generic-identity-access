@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using IdentityAccess.Application.Authentication;
+using IdentityAccess.Application.Authorization;
 using IdentityAccess.Application.Routing;
 using IdentityAccess.Application.Security;
 using IdentityAccess.Application.Storage;
@@ -93,11 +94,7 @@ namespace IdentityAccess.Api.Security
                         throw new IdentityConcurrencyException();
                 }
 
-                var activity = Activity.Current ?? throw new InvalidOperationException("Trusted human audit activity required.");
-                var correlation = activity.GetTagItem(SecurityAuditActivityTagNames.CorrelationId)?.ToString();
-                if (string.IsNullOrWhiteSpace(correlation)) correlation = activity.TraceId.ToString();
-                var actor = new ServiceOperationMandateMutationActor(context.Subject, context.SessionId, context.Application,
-                    context.ClientId, context.AuthenticationContextKey, correlation, context.ExpiresAt.ToUniversalTime());
+                var actor = MutationActor(context);
                 var observed = await mutations.AppendGovernedAsync(route, expected, transition, durationMinutes, actor, ct)
                     .ConfigureAwait(false);
                 if (!ServiceOperationMandateRegistry.MatchesTemplate(template, observed) ||
@@ -113,6 +110,26 @@ namespace IdentityAccess.Api.Security
             return result.Access.Decision == AdministrationAccessDecision.Allowed && result.Value is null
                 ? (AdministrationAccessResult.Deny(AdministrationAccessFailureCode.AuthorizationTargetUnavailable), null)
                 : result;
+        }
+
+        private static ServiceOperationMandateMutationActor MutationActor(AdministrationRequestContext context)
+        {
+            var activity = Activity.Current ?? throw new InvalidOperationException("Trusted human audit activity required.");
+            var correlation = activity.GetTagItem(SecurityAuditActivityTagNames.CorrelationId)?.ToString();
+            if (string.IsNullOrWhiteSpace(correlation)) correlation = activity.TraceId.ToString();
+            return new ServiceOperationMandateMutationActor(context.Subject, context.SessionId, context.Application,
+                context.ClientId, context.AuthenticationContextKey, correlation, context.ExpiresAt.ToUniversalTime());
+        }
+
+        internal ValueTask<(AdministrationAccessResult Access, ServiceMandateReview? Value)> ReviewAsync(
+            HttpContext http, ServiceMandatePlan plan, string? digest, CancellationToken token)
+        {
+            if (digest is null)
+                return guard.ExecuteMandateReadAsync<ServiceMandateReview>(http,
+                    (route, ct) => plan.RunAsync(route, null, null, ct), token);
+            if (digest.Length != 64 || !digest.All(Uri.IsHexDigit)) throw new ArgumentException("Invalid review digest.");
+            return guard.ExecuteMandateWriteAsync<ServiceMandateReview>(http,
+                (route, context, ct) => plan.RunAsync(route, digest, MutationActor(context), ct), token);
         }
 
         private ServiceOperationMandate? Find(ResolvedDatabaseRoute route, Guid id)

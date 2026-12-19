@@ -56,7 +56,9 @@ async function exercise(sql,resolver=false,auditOnly=false){
   const op=(resource,n,action)=>event("operation",key,resource,n,action);
   if(auditOnly){
     const {qualifyAudit}=await import("./qualify-mandate-audit.mjs");
-    return qualifyAudit({sql,read,id,scope,principal,client,tenant,other,a,b,parent,legacy,key,issue,member,op,A,B});
+    const audit=await qualifyAudit({sql,read,id,scope,principal,client,tenant,other,a,b,parent,legacy,key,issue,member,op,A,B});
+    const {governance}=await import("./qualify-mandate-governance.mjs");
+    return audit+"\n"+await governance({read,sql,id,scope,tenant,client,principal,a,b});
   }
   if(resolver){
     const {probes}=await import("./service-mandate-resolution/probes.mjs");

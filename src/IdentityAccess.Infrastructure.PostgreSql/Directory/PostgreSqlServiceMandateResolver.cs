@@ -18,7 +18,13 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                 route.Request.IdentityScopeId != target.Scope || route.Request.Application.Value != target.Application)
                 throw new InvalidOperationException("Service mandate route mismatch.");
             await using var connection = (NpgsqlConnection)await connections.OpenAsync(route, token).ConfigureAwait(false);
-            await using var command = new NpgsqlCommand(Query, connection);
+            return await ReadAsync(connection, null, target, token).ConfigureAwait(false);
+        }
+
+        internal static async Task<ServiceMandateResolution> ReadAsync(NpgsqlConnection connection,
+            NpgsqlTransaction? transaction, ServiceMandateCoordinate target, CancellationToken token)
+        {
+            await using var command = new NpgsqlCommand(Query, connection, transaction);
             foreach (var value in new object[] { target.Scope, target.Application, target.Principal, target.Client,
                 target.Tenant, target.Resource, target.Type, target.External, target.Operation, target.Model, target.Manifest })
                 command.Parameters.Add(new NpgsqlParameter { Value = value });
