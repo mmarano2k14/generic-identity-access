@@ -22,7 +22,7 @@ namespace IdentityAccess.Tests.PostgreSql
             return fixture;
         }
 
-        internal async Task<PostgreSqlConnectionFactory> CreateStoreAsync(ResolvedDatabaseRoute route, CancellationToken token)
+        internal async Task<PostgreSqlConnectionFactory> CreateStoreAsync(ResolvedDatabaseRoute route, CancellationToken token, bool measure = false)
         {
             var database = ServicePrincipalQualificationConnectionFactory.DatabasePrefix + Guid.NewGuid().ToString("N");
             var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -37,9 +37,12 @@ namespace IdentityAccess.Tests.PostgreSql
                 initdb -D /tmp/mandate-bootstrap/data -U postgres --locale=C -E UTF8 --auth-host=scram-sha-256 --auth-local=trust --pwfile=/tmp/mandate-bootstrap/password >/dev/null
                 rm /tmp/mandate-bootstrap/password
                 printf 'host all all 0.0.0.0/0 scram-sha-256\n' >> /tmp/mandate-bootstrap/data/pg_hba.conf
+                if [ "$2" = measure ]; then
+                    echo "shared_preload_libraries = 'pg_stat_statements'" >> /tmp/mandate-bootstrap/data/postgresql.conf
+                fi
                 pg_ctl -D /tmp/mandate-bootstrap/data -l /tmp/mandate-bootstrap/server.log -o "-h '*' -k /tmp" -w start
                 createdb -h /tmp -U postgres "$1"
-                """, "fixture", database }) start.ArgumentList.Add(arg);
+                """, "fixture", database, measure ? "measure" : "normal" }) start.ArgumentList.Add(arg);
             using var bootstrap = Process.Start(start) ?? throw new InvalidOperationException("Docker exec unavailable.");
             await bootstrap.StandardInput.WriteAsync((password + "\n").AsMemory(), token);
             bootstrap.StandardInput.Close();
@@ -60,6 +63,11 @@ namespace IdentityAccess.Tests.PostgreSql
             check.Parameters.AddWithValue("database", database);
             if (await check.ExecuteScalarAsync(token) is not true)
                 throw new InvalidOperationException("Unexpected database. No migration attempted.");
+            if (measure)
+            {
+                await using var extension = new NpgsqlCommand("CREATE EXTENSION pg_stat_statements", db);
+                await extension.ExecuteNonQueryAsync(token);
+            }
             var secret = new ServiceOperationMandateRegistryNativeTests.MandateScratchSecretResolver(
                 settings.ConnectionString, database, route.ConnectionSecretReference);
             var factory = new PostgreSqlConnectionFactory(secret, new PostgreSqlStorageOptions());

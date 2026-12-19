@@ -1,0 +1,11 @@
+# Direct and inherited mandate measurements
+
+Run the isolated HTTPS launcher with -Load and the trusted RBAC reference directory. It starts a disposable PostgreSQL 17 cluster with pg_stat_statements enabled only for this case. The script requires the dedicated xUnit result and eight distinct measurements before saving mandate-load.json beside the TRX. The printed GI09G_REPORT path identifies the file.
+
+The scenario uses separate application keys in one fixture tenant, running 1000, 100, 10 and 1 businesses in that order, Exact then Tenant. All use the V2 endpoint, six operations, one active resource-specific RBAC assignment per business and the external adapter. The fixture bulk-loads synthetic rows under the existing database constraints and triggers. Provisioning is excluded from timing. The test verifies stored resource, assignment, direct, parent and enrollment counts. Neither a human approval nor a live tenant is involved in this fixture.
+
+At 1000 businesses the test runs EXPLAIN ANALYZE on the existing resolver for one specific target per mode. It checks resource and mandate relations for a full cohort of rows returned or filtered per loop. This is a sample of the resolver plan, not proof for every PostgreSQL plan or the entire RBAC pipeline. No planner settings are forced.
+
+Each configuration starts a loopback host and exchanges signed assertions. Six warm-up decisions precede a reset of the isolated statement counters. The 120 timed requests cycle through operations and sample evenly across resource positions. The clock includes HTTPS, server processing and client proof checks. Each admission ID is cross-checked against PostgreSQL outside the timed interval. Percentiles use nearest rank. Statement counts cover top-level calls in this database excluding statistics queries, including connection and transaction overhead. They are not network round trips.
+
+Compare the two modes within each size on the same machine. This sequential latency measurement has no throughput or production SLA threshold. At 1000 businesses the inherited configuration still requires 1000 enrollments, 1000 assignments and a check per decision. The six parent mandates replace 6000 direct mandates.

@@ -52,11 +52,14 @@ namespace IdentityAccess.Tests.PostgreSql
         [Fact]
         public Task Human_sessions_review_and_approve_with_scope_rbac() => RunAsync(false, administration: true);
 
+        [Fact]
+        public Task Compare_exact_and_tenant_mandates_at_scale() => RunAsync(false, measure: true);
+
         private async Task RunAsync(bool recovery, bool sdk = false, bool applications = false, bool relocation = false,
-            bool administration = false)
+            bool administration = false, bool measure = false)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-            timeout.CancelAfter(TimeSpan.FromMinutes(6));
+            timeout.CancelAfter(TimeSpan.FromMinutes(measure ? 20 : 6));
             var ct = timeout.Token;
             var settings = await MandateHttpsFixture.LoadAsync(ct);
             var rbac = ServiceExternalRbacQualification.Create(output, settings.Directory, settings.Core, settings.Abstractions);
@@ -65,20 +68,36 @@ namespace IdentityAccess.Tests.PostgreSql
             var route = new ResolvedDatabaseRoute(new DatabaseRouteRequest(app, scope),
                 ServicePrincipalQualificationConnectionFactory.Destination,
                 new ConnectionSecretReference("qualification:mandate-https"), 1, 1);
-            await using var factory = await settings.CreateStoreAsync(route, ct);
+            await using var factory = await settings.CreateStoreAsync(route, ct, measure);
             output.WriteLine("Disposable PostgreSQL attested and migrated.");
             var tenant = new TenantReference(scope, Guid.NewGuid());
             var foreign = new TenantReference(scope, Guid.NewGuid());
             var tenants = new PostgreSqlTenantDirectoryStore(factory);
             await tenants.CreateAsync(route, new Tenant(tenant, "First tenant"), ct);
             await tenants.CreateAsync(route, new Tenant(foreign, "Second tenant"), ct);
+            if (measure)
+            {
+                foreach (var size in new[] { 1000, 100, 10, 1 })
+                {
+                    foreach (var inherited in new[] { false, true })
+                    {
+                        var key = new ApplicationKey("load-" + (inherited ? "tenant-" : "direct-") + size);
+                        var sample = new ResolvedDatabaseRoute(new DatabaseRouteRequest(key, scope),
+                            ServicePrincipalQualificationConnectionFactory.Destination, route.ConnectionSecretReference, 1, 1);
+                        await RunApplicationAsync(factory, sample, tenant, foreign, settings, rbac, false, false, false,
+                            null, ct, load: new MandateLoadComparison(size, inherited, output));
+                    }
+                }
+                return;
+            }
             await RunApplicationAsync(factory, route, tenant, foreign, settings, rbac, recovery, sdk, applications, null, ct, relocation, administration);
         }
 
         private async Task RunApplicationAsync(PostgreSqlConnectionFactory factory, ResolvedDatabaseRoute route,
             TenantReference tenant, TenantReference foreign, MandateHttpsFixture settings,
             MultiplexedRbacAuthorizationAdapter rbac, bool recovery, bool sdk, bool applications,
-            ApplicationProbe? peer, CancellationToken ct, bool relocation = false, bool administration = false)
+            ApplicationProbe? peer, CancellationToken ct, bool relocation = false, bool administration = false,
+            MandateLoadComparison? load = null)
         {
             var app = route.Request.Application;
             var scope = route.Request.IdentityScopeId;
@@ -110,13 +129,16 @@ namespace IdentityAccess.Tests.PostgreSql
                 away = await GroupAsync(tenant, "east");
                 foreignHome = await GroupAsync(foreign, "west");
             }
-            foreach (var name in new[] { "A", "B", "C", "D", "E", "F" })
+            foreach (var name in load is null ? new[] { "A", "B", "C", "D", "E", "F" } : new[] { "B" })
             {
                 var target = new ResourceScopeReference(name == "D" ? foreign : tenant, app, Guid.NewGuid());
                 await resources.CreateAsync(route, new ResourceScope(target, 1, type, name, "Business " + name, name == "D" ? foreignHome : home), ct);
                 targets.Add(name, target);
             }
             await GrantAsync(factory, route, principal, catalog, targets, ct);
+            if (load is not null)
+                for (var i = 1; i < load.Size; i++)
+                    targets.Add("site-" + i, new ResourceScopeReference(tenant, app, Guid.NewGuid()));
             var start = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 5);
             var direct = new List<ServiceOperationMandate>();
             var registry = new ServiceOperationMandateRegistry(new PostgreSqlServiceOperationMandateStore(factory), TimeProvider.System);
@@ -135,6 +157,14 @@ namespace IdentityAccess.Tests.PostgreSql
             }
             foreach (var operation in definitions)
             {
+                if (load is not null)
+                {
+                    if (!load.Inherited)
+                        foreach (var pair in targets)
+                            direct.Add(new ServiceOperationMandate(Guid.NewGuid(), 1, true, placement, operation,
+                                pair.Value, type, pair.Key, start, null));
+                    continue;
+                }
                 foreach (var name in new[] { "A", "B" })
                 {
                     if (name == "B" && operation.OperationKey is not ("capture" or "publish")) continue;
@@ -160,6 +190,9 @@ namespace IdentityAccess.Tests.PostgreSql
                 foreach (var pair in targets.Where(p => p.Value.Tenant == tenant))
                     bindings.Add(new(policyId, policy, pair.Value, pair.Key));
             }
+            if (load is not null)
+                await load.SeedAsync(factory, route, targets, direct, policies, start, ct);
+            var idsByPolicy = bindings.GroupBy(b => b.Policy).ToDictionary(g => g.Key, g => g.First().PolicyId);
             async Task<ServiceMandateReview> ApplyAsync(ServiceMandatePolicy policy, string stream, string action,
                 params string[] names)
             {
@@ -272,7 +305,7 @@ namespace IdentityAccess.Tests.PostgreSql
             async Task CheckAsync(ServiceMandatePolicy policy, string name, string? source, string? alternate = null, Guid? bindingId = null,
                 bool unavailable = false, long? expectedVersion = null)
             {
-                var policyId = bindingId ?? bindings.First(b => ReferenceEquals(b.Policy, policy)).PolicyId;
+                var policyId = bindingId ?? idsByPolicy[policy];
                 var resourceId = targets[name].ResourceScopeId;
                 using var request = new HttpRequestMessage(HttpMethod.Post,
                     $"/api/v2/service-identity/policies/{policyId:D}/resources/{resourceId:D}/check");
@@ -313,9 +346,19 @@ namespace IdentityAccess.Tests.PostgreSql
                 Assert.Equal(policy.Operation.OperationKey, row.GetProperty("operationKey").GetString());
                 Assert.Equal(tokenId, row.GetProperty("tokenId").GetGuid());
                 var expected = source == "Tenant" ? policy.ParentId!.Value :
-                    direct.Single(t => t.Target == targets[name] && t.Operation == policy.Operation).MandateId;
+                    policy.Direct[resourceId].MandateId;
                 Assert.Equal(expected, row.GetProperty("mandateId").GetGuid());
                 Assert.True(audits.TryAdd(row.GetProperty("auditEventId").GetGuid(), 0));
+            }
+
+            if (load is not null)
+            {
+                await using var monitor = (NpgsqlConnection)await factory.OpenAsync(route, ct);
+                await load.MeasureAsync(monitor, app.Value, targets.Keys.ToArray(),
+                    (index, name, source) => CheckAsync(policies[index], name, source), ct);
+                await VerifyAdmissionsAsync(monitor, tokenId, audits.Keys.ToArray(), app.Value, ct);
+                await host.StopAsync(ct);
+                return;
             }
 
             foreach (var policy in policies)

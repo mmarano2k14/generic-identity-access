@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$RbacReferenceDirectory, [switch]$Recovery, [switch]$Sdk, [switch]$Applications, [switch]$Relocation, [switch]$Administration)
+param([string]$RbacReferenceDirectory, [switch]$Recovery, [switch]$Sdk, [switch]$Applications, [switch]$Relocation, [switch]$Administration, [switch]$Load)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
@@ -7,6 +7,7 @@ Push-Location $root
 $container = $null
 $owned = $false
 try {
+    if ($Load -and ($Administration -or $Relocation -or $Applications -or $Sdk -or $Recovery)) { throw "Run -Load separately" }
     if ($Administration -and ($Relocation -or $Applications -or $Sdk -or $Recovery)) { throw "Run -Administration separately" }
     if ($Relocation -and ($Applications -or $Sdk -or $Recovery)) { throw "Run -Relocation separately" }
     if ($Applications -and ($Sdk -or $Recovery)) { throw "Run -Applications separately" }
@@ -36,7 +37,8 @@ try {
     $out = Join-Path ([IO.Path]::GetTempPath()) ('mandate-https-' + [guid]::NewGuid().ToString('N'))
     $endpoint = & docker context inspect --format '{{.Endpoints.docker.Host}}'
     if ($LASTEXITCODE -ne 0 -or $endpoint -notmatch '^(npipe:|unix:)') { throw 'Local Docker engine required' }
-    $container = & docker run --rm -d --user postgres --publish 127.0.0.1::5432 --entrypoint sleep postgres:17-alpine 900
+    $lifetime = if ($Load) { 1500 } else { 900 }
+    $container = & docker run --rm -d --user postgres --publish 127.0.0.1::5432 --entrypoint sleep postgres:17-alpine $lifetime
     if ($LASTEXITCODE -ne 0 -or $container -notmatch '^[a-f0-9]{64}$') { throw 'Disposable PostgreSQL unavailable' }
     $mapping = & docker port $container 5432/tcp
     if ($LASTEXITCODE -ne 0 -or $mapping -notmatch '^127\.0\.0\.1:(\d+)$') { throw 'Loopback binding required' }
@@ -49,7 +51,9 @@ try {
         $stream.Write($bytes,0,$bytes.Length)
     } finally { $stream.Dispose() }
     Write-Host "MANDATE_HTTPS_REPORT $out"
-    $case = if ($Administration) {
+    $case = if ($Load) {
+        'Compare_exact_and_tenant_mandates_at_scale'
+    } elseif ($Administration) {
         'Human_sessions_review_and_approve_with_scope_rbac'
     } elseif ($Relocation) {
         'Relocated_business_requires_reviewed_membership'
@@ -69,6 +73,21 @@ try {
     if ($rows.Count -ne 1 -or $rows[0].outcome -ne 'Passed' -or $rows[0].testName -notlike "*$case*") {
         throw 'Missing successful HTTPS scenario'
     }
+    if ($Load) {
+        $matchesFound = [regex]::Matches($rows[0].InnerText, 'GI09G_RESULT (\{[^\r\n}]+\})')
+        if ($matchesFound.Count -ne 8) { throw "Missing load results in TRX" }
+        $results = @($matchesFound | ForEach-Object { $_.Groups[1].Value | ConvertFrom-Json })
+        foreach ($n in @(1,10,100,1000)) {
+            foreach ($mode in @('Exact','Tenant')) {
+                $pair = @($results | Where-Object { $_.businesses -eq $n -and $_.source -eq $mode })
+                if ($pair.Count -ne 1 -or $pair[0].samples -ne 120) { throw "Incomplete measurement $n $mode" }
+            }
+        }
+        $file = Join-Path $out 'mandate-load.json'
+        $results | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $file -Encoding UTF8
+        $results | Sort-Object businesses,source | Format-Table businesses,source,mandates,memberships,statementsPerDecision,p50Ms,p95Ms,p99Ms -AutoSize
+        Write-Host "GI09G_REPORT $file"
+    }
 } finally {
     if ($owned) { Remove-Item -LiteralPath $settings -Force -ErrorAction Continue }
     if ($container -match '^[a-f0-9]{64}$') {
@@ -77,7 +96,9 @@ try {
     }
     Pop-Location
 }
-if ($Administration) {
+if ($Load) {
+    Write-Host 'GI09G_MANDATE_LOAD_GREEN BUSINESSES=1,10,100,1000 MODES=2 MEASURED=960'
+} elseif ($Administration) {
     Write-Host 'GI09F_HUMAN_REVIEW_GREEN HTTPS=LOOPBACK LOCAL_SESSIONS=2 READER_WRITE=403 CONFLICTS=2 APPROVED=1 EXCLUDED=6 LOGOUT=401'
 } else {
     Write-Host 'GI09A_MANDATE_HTTPS_GREEN TLS=LOOPBACK RBAC=EXTERNAL POSTGRES=DISPOSABLE ADMIN=FIXTURE'
