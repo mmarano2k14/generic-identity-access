@@ -34,7 +34,12 @@ namespace IdentityAccess.Tests.PostgreSql
         private static readonly string[] Operations = ["submit", "map", "materialize", "plan", "capture", "publish"];
 
         [Fact]
-        public async Task Machine_checks_use_isolated_governed_targets()
+        public Task Machine_checks_use_isolated_governed_targets() => RunAsync(false);
+
+        [Fact]
+        public Task Machine_checks_survive_host_restart_and_registry_outage() => RunAsync(true);
+
+        private async Task RunAsync(bool recovery)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             timeout.CancelAfter(TimeSpan.FromMinutes(6));
@@ -137,32 +142,48 @@ namespace IdentityAccess.Tests.PostgreSql
                 reached.TrySetResult(true);
                 await release.Task.WaitAsync(TimeSpan.FromSeconds(30), token);
             });
-            var authentication = sibling.CreateTokens();
-            var gate = new ServiceOperationAuthorizationGate(authentication, new ServiceCapabilityAuthorizationEvaluator(
-                new PostgreSqlApplicationSecurityCatalogStore(factory), new PostgreSqlServiceAssignedCapabilityReader(factory),
-                new RbacTrnCompiler(), adapter), definitions, new PostgreSqlServiceAuthorizationAuditWriter(factory));
-            var runtime = new ServiceIdentityHostRuntime(authentication, gate, [], direct, registry);
             using var tlsKey = RSA.Create(2048);
             using var certificate = Certificate(tlsKey);
-            var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions { Args = [] });
-            builder.Logging.ClearProviders();
-            builder.Services.AddRouting();
-            builder.WebHost.UseKestrel(k => k.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(certificate)));
-            await using var host = builder.Build();
-            ServiceTokenHttpEndpoints.Map(host, runtime, TimeProvider.System);
             var wrongExternal = new ServiceMandateBinding(Guid.NewGuid(), policies[0], targets["B"], "A");
-            new EffectiveServiceMandateEndpoint(gate, bindings.Append(wrongExternal)).Map(host);
-            await host.StartAsync(ct);
-            var address = new Uri(Assert.Single(host.Urls));
-            Assert.True(address.Scheme == "https" && address.Host == "127.0.0.1" && address.Port > 0);
-            using var handler = new HttpClientHandler
+            WebApplication BuildHost()
             {
-                UseProxy = false, UseCookies = false, AllowAutoRedirect = false,
-                ServerCertificateCustomValidationCallback = (request, cert, _, _) =>
-                    request.RequestUri?.Authority == address.Authority && cert is not null &&
-                    cert.RawData.AsSpan().SequenceEqual(certificate.RawData)
-            };
-            using var http = new HttpClient(handler) { BaseAddress = address, Timeout = TimeSpan.FromSeconds(45) };
+                var authentication = sibling.CreateTokens();
+                var gate = new ServiceOperationAuthorizationGate(authentication, new ServiceCapabilityAuthorizationEvaluator(
+                    new PostgreSqlApplicationSecurityCatalogStore(factory), new PostgreSqlServiceAssignedCapabilityReader(factory),
+                    new RbacTrnCompiler(), adapter), definitions, new PostgreSqlServiceAuthorizationAuditWriter(factory));
+                var liveRegistry = new ServiceOperationMandateRegistry(new PostgreSqlServiceOperationMandateStore(factory), TimeProvider.System);
+                var liveResolver = new PostgreSqlServiceMandateResolver(factory);
+                var liveResources = new PostgreSqlResourceScopeStore(factory);
+                var prepared = policies.ToDictionary(p => p, p => new ServiceMandatePolicy(placement, tenant,
+                    p.Operation, type, p.ParentId, direct, liveRegistry, liveResources, TimeProvider.System, liveResolver.ResolveAsync));
+                var runtime = new ServiceIdentityHostRuntime(authentication, gate, [], direct, liveRegistry);
+                var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions { Args = [] });
+                builder.Logging.ClearProviders();
+                builder.Services.AddRouting();
+                builder.WebHost.UseKestrel(k => k.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(certificate)));
+                var application = builder.Build();
+                ServiceTokenHttpEndpoints.Map(application, runtime, TimeProvider.System);
+                new EffectiveServiceMandateEndpoint(gate, bindings.Append(wrongExternal)
+                    .Select(b => b with { Policy = prepared[b.Policy] })).Map(application);
+                return application;
+            }
+
+            HttpClient Connect(WebApplication application)
+            {
+                var address = new Uri(Assert.Single(application.Urls));
+                Assert.True(address.Scheme == "https" && address.Host == "127.0.0.1" && address.Port > 0);
+                var handler = new HttpClientHandler
+                {
+                    UseProxy = false, UseCookies = false, AllowAutoRedirect = false,
+                    ServerCertificateCustomValidationCallback = (request, cert, _, _) =>
+                        request.RequestUri?.Authority == address.Authority && cert is not null &&
+                        cert.RawData.AsSpan().SequenceEqual(certificate.RawData)
+                };
+                return new HttpClient(handler) { BaseAddress = address, Timeout = TimeSpan.FromSeconds(45) };
+            }
+            await using var host = BuildHost();
+            await host.StartAsync(ct);
+            using var http = Connect(host);
             async Task<(string Bearer, Guid Id)> ExchangeAsync(RSA signingKey, Guid keyId, string clientId)
             {
                 var time = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
@@ -187,15 +208,25 @@ namespace IdentityAccess.Tests.PostgreSql
             var otherToken = await ExchangeAsync(siblingKey, sibling.Key.KeyId, sibling.Placement.ClientId);
             Assert.NotEqual(tokenId, otherToken.Id);
             output.WriteLine("HTTPS service exchange verified. Replayed assertion refused.");
-            var audits = new HashSet<Guid>();
-            async Task CheckAsync(ServiceMandatePolicy policy, string name, string? source, string? alternate = null, Guid? bindingId = null)
+            var audits = new System.Collections.Concurrent.ConcurrentDictionary<Guid, byte>();
+            var client = http;
+            async Task CheckAsync(ServiceMandatePolicy policy, string name, string? source, string? alternate = null, Guid? bindingId = null,
+                bool unavailable = false)
             {
                 var policyId = bindingId ?? bindings.First(b => ReferenceEquals(b.Policy, policy)).PolicyId;
                 var resourceId = targets[name].ResourceScopeId;
                 using var request = new HttpRequestMessage(HttpMethod.Post,
                     $"/api/v2/service-identity/policies/{policyId:D}/resources/{resourceId:D}/check");
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", alternate ?? bearer);
-                using var response = await http.SendAsync(request, ct);
+                using var response = await client.SendAsync(request, ct);
+                if (unavailable)
+                {
+                    Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+                    using var failure = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+                    Assert.Single(failure.RootElement.EnumerateObject());
+                    Assert.Equal("temporarily_unavailable", failure.RootElement.GetProperty("error").GetString());
+                    return;
+                }
                 Assert.True(response.StatusCode == (source is null ? HttpStatusCode.Forbidden : HttpStatusCode.OK),
                     $"Unexpected status {(int)response.StatusCode} on {name}/{policy.Operation.OperationKey}, expected {source ?? "denied"}.");
                 using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
@@ -218,7 +249,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 var expected = source == "Tenant" ? policy.ParentId!.Value :
                     direct.Single(t => t.Target == targets[name] && t.Operation == policy.Operation).MandateId;
                 Assert.Equal(expected, row.GetProperty("mandateId").GetGuid());
-                Assert.True(audits.Add(row.GetProperty("auditEventId").GetGuid()));
+                Assert.True(audits.TryAdd(row.GetProperty("auditEventId").GetGuid(), 0));
             }
 
             foreach (var policy in policies)
@@ -273,15 +304,67 @@ namespace IdentityAccess.Tests.PostgreSql
             await CheckAsync(policies[1], "E", null);
             output.WriteLine("Disabled and reactivated resource denied without re-enrollment.");
             await using var db = (NpgsqlConnection)await factory.OpenAsync(route, ct);
+            await host.StopAsync(ct);
+            if (recovery)
+            {
+                await using var restarted = BuildHost();
+                await restarted.StartAsync(ct);
+                using var next = Connect(restarted);
+                client = next;
+                async Task CheckBurstAsync()
+                {
+                    var before = audits.Count;
+                    await Task.WhenAll(
+                        CheckAsync(first, "A", "Exact"), CheckAsync(first, "B", null),
+                        CheckAsync(policies[1], "B", "Tenant"), CheckAsync(policies[1], "E", null),
+                        CheckAsync(policies[1], "F", "Tenant"), CheckAsync(policies[1], "D", null),
+                        CheckAsync(policies[^1], "B", "Exact"), CheckAsync(first, "A", null, otherToken.Bearer));
+                    Assert.Equal(before + 4, audits.Count);
+                }
+                await CheckBurstAsync();
+                output.WriteLine("Rebuilt HTTPS host accepted the persisted token and enforced prior revocations.");
+                async Task<long> AllowedAsync()
+                {
+                    await using var count = new NpgsqlCommand("""
+                        SELECT count(*) FROM identity_access.service_authorization_events WHERE decision=4
+                        """, db);
+                    return (long)(await count.ExecuteScalarAsync(ct))!;
+                }
+                Assert.StartsWith(ServicePrincipalQualificationConnectionFactory.DatabasePrefix, db.Database);
+                var connected = new NpgsqlConnectionStringBuilder(db.ConnectionString);
+                Assert.Equal(settings.Port, connected.Port);
+                Assert.Equal("127.0.0.1", connected.Host);
+                var beforeFailure = await AllowedAsync();
+                await using var interrupt = new NpgsqlCommand("""
+                    ALTER TABLE identity_access.service_governance_events RENAME TO interrupted_governance_events
+                    """, db);
+                await interrupt.ExecuteNonQueryAsync(ct);
+                try
+                {
+                    await Task.WhenAll(CheckAsync(first, "A", null, unavailable: true),
+                        CheckAsync(policies[1], "B", null, unavailable: true));
+                    Assert.Equal(beforeFailure, await AllowedAsync());
+                }
+                finally
+                {
+                    await using var restore = new NpgsqlCommand("""
+                        ALTER TABLE identity_access.interrupted_governance_events RENAME TO service_governance_events
+                        """, db);
+                    await restore.ExecuteNonQueryAsync(ct);
+                }
+                await CheckBurstAsync();
+                Assert.Equal(beforeFailure + 4, await AllowedAsync());
+                await restarted.StopAsync(ct);
+                output.WriteLine("Registry outage returned two 503 responses with zero new admissions. Concurrent checks recovered.");
+            }
             await using var evidence = new NpgsqlCommand("""
                 SELECT count(*) FROM identity_access.service_authorization_events e
                 JOIN identity_access.service_mandate_audit_details d USING(event_id)
                 WHERE e.token_id=@token AND e.decision=4 AND e.event_id=ANY(@ids)
                 """, db);
             evidence.Parameters.AddWithValue("token", tokenId);
-            evidence.Parameters.AddWithValue("ids", audits.ToArray());
+            evidence.Parameters.AddWithValue("ids", audits.Keys.ToArray());
             Assert.Equal((long)audits.Count, (long)(await evidence.ExecuteScalarAsync(ct))!);
-            await host.StopAsync(ct);
             output.WriteLine($"Confirmed {audits.Count} distinct persisted admissions. In-flight and subsequent checks denied after revocation.");
         }
 

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$RbacReferenceDirectory)
+param([string]$RbacReferenceDirectory, [switch]$Recovery)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
@@ -39,11 +39,16 @@ try {
         $stream.Write($bytes,0,$bytes.Length)
     } finally { $stream.Dispose() }
     Write-Host "MANDATE_HTTPS_REPORT $out"
-    & dotnet test $project -c Release --no-build @flags --filter 'FullyQualifiedName=IdentityAccess.Tests.PostgreSql.EffectiveMandateHttpsTests.Machine_checks_use_isolated_governed_targets' --results-directory $out --logger 'trx;LogFileName=mandates.trx' --logger 'console;verbosity=detailed'
+    $case = if ($Recovery) {
+        'Machine_checks_survive_host_restart_and_registry_outage'
+    } else {
+        'Machine_checks_use_isolated_governed_targets'
+    }
+    & dotnet test $project -c Release --no-build @flags --filter "FullyQualifiedName=IdentityAccess.Tests.PostgreSql.EffectiveMandateHttpsTests.$case" --results-directory $out --logger 'trx;LogFileName=mandates.trx' --logger 'console;verbosity=detailed'
     if ($LASTEXITCODE -ne 0) { throw 'Isolated HTTPS scenario failed' }
     [xml]$report = Get-Content -LiteralPath (Join-Path $out 'mandates.trx') -Raw -Encoding UTF8
     $rows = @($report.SelectNodes("//*[local-name()='UnitTestResult']"))
-    if ($rows.Count -ne 1 -or $rows[0].outcome -ne 'Passed' -or $rows[0].testName -notlike '*Machine_checks_use_isolated_governed_targets*') {
+    if ($rows.Count -ne 1 -or $rows[0].outcome -ne 'Passed' -or $rows[0].testName -notlike "*$case*") {
         throw 'Missing successful HTTPS scenario'
     }
 } finally {
@@ -55,3 +60,7 @@ try {
     Pop-Location
 }
 Write-Host 'GI09A_MANDATE_HTTPS_GREEN TLS=LOOPBACK RBAC=EXTERNAL POSTGRES=DISPOSABLE ADMIN=FIXTURE'
+
+if ($Recovery) {
+    Write-Host 'GI09B_MANDATE_RECOVERY_GREEN HOST=REBUILT BURSTS=2x8 REGISTRY_503=2 OUTAGE_ADMISSIONS=0'
+}
