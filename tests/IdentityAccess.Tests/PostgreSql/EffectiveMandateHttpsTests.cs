@@ -49,7 +49,11 @@ namespace IdentityAccess.Tests.PostgreSql
         [Fact]
         public Task Relocated_business_requires_reviewed_membership() => RunAsync(false, relocation: true);
 
-        private async Task RunAsync(bool recovery, bool sdk = false, bool applications = false, bool relocation = false)
+        [Fact]
+        public Task Human_sessions_review_and_approve_with_scope_rbac() => RunAsync(false, administration: true);
+
+        private async Task RunAsync(bool recovery, bool sdk = false, bool applications = false, bool relocation = false,
+            bool administration = false)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             timeout.CancelAfter(TimeSpan.FromMinutes(6));
@@ -68,19 +72,19 @@ namespace IdentityAccess.Tests.PostgreSql
             var tenants = new PostgreSqlTenantDirectoryStore(factory);
             await tenants.CreateAsync(route, new Tenant(tenant, "First tenant"), ct);
             await tenants.CreateAsync(route, new Tenant(foreign, "Second tenant"), ct);
-            await RunApplicationAsync(factory, route, tenant, foreign, settings, rbac, recovery, sdk, applications, null, ct, relocation);
+            await RunApplicationAsync(factory, route, tenant, foreign, settings, rbac, recovery, sdk, applications, null, ct, relocation, administration);
         }
 
         private async Task RunApplicationAsync(PostgreSqlConnectionFactory factory, ResolvedDatabaseRoute route,
             TenantReference tenant, TenantReference foreign, MandateHttpsFixture settings,
             MultiplexedRbacAuthorizationAdapter rbac, bool recovery, bool sdk, bool applications,
-            ApplicationProbe? peer, CancellationToken ct, bool relocation = false)
+            ApplicationProbe? peer, CancellationToken ct, bool relocation = false, bool administration = false)
         {
             var app = route.Request.Application;
             var scope = route.Request.IdentityScopeId;
             var principal = new ServicePrincipalReference(scope, Guid.NewGuid());
             var type = new ResourceScopeTypeKey("business");
-            var catalog = await SeedAsync(factory, route, principal, type, ct, relocation);
+            var catalog = await SeedAsync(factory, route, principal, type, ct, relocation, administration);
             var definitions = Operations.Select(name => new ServiceOperationDefinition(name, catalog.Reference,
                 catalog.ManifestSha256, "fixture", "services", new CapabilityKey("asset", "registry", name), true)).ToArray();
             using var rsa = RSA.Create(2048);
@@ -187,6 +191,14 @@ namespace IdentityAccess.Tests.PostgreSql
             var removal = relocation ? ServiceMandatePlan.Prepare(store,
                 new ServiceMandateChange(Guid.NewGuid(), "membership", "remove", null, null),
                 policies[0], bindings, new HashSet<Guid> { targets["F"].ResourceScopeId }) : null;
+            MandateAdministrationScenario? review = null;
+            if (administration)
+            {
+                var exclusion = ServiceMandatePlan.Prepare(store, new ServiceMandateChange(Guid.NewGuid(), "service", "exclude"),
+                    policies[0], bindings, new HashSet<Guid> { targets["F"].ResourceScopeId });
+                review = new MandateAdministrationScenario(factory, route, catalog, rbac, exclusion);
+                await review.SeedAsync(ct);
+            }
             WebApplication BuildHost()
             {
                 var authentication = sibling.CreateTokens();
@@ -198,12 +210,15 @@ namespace IdentityAccess.Tests.PostgreSql
                 var liveResources = new PostgreSqlResourceScopeStore(factory);
                 var prepared = policies.ToDictionary(p => p, p => new ServiceMandatePolicy(placement, tenant,
                     p.Operation, type, p.ParentId, direct, liveRegistry, liveResources, TimeProvider.System, liveResolver.ResolveAsync));
-                var runtime = new ServiceIdentityHostRuntime(authentication, gate, [], direct, liveRegistry);
+                ServiceIdentityAdministration[] admins = review is null ? [] :
+                    [review.Prepare(liveRegistry, direct, placement, sibling.Placement)];
+                var runtime = new ServiceIdentityHostRuntime(authentication, gate, admins, direct, liveRegistry);
                 var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions { Args = [] });
                 builder.Logging.ClearProviders();
                 builder.Services.AddRouting();
                 builder.WebHost.UseKestrel(k => k.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(certificate)));
                 var application = builder.Build();
+                review?.Map(application, runtime);
                 ServiceTokenHttpEndpoints.Map(application, runtime, TimeProvider.System);
                 if (removal is not null)
                     ServiceIdentityAdministrationHttpEndpoints.MapMandateReviews(application, runtime, [removal]);
@@ -384,6 +399,17 @@ namespace IdentityAccess.Tests.PostgreSql
                 Assert.Equal(6, refreshed.Added);
                 foreach (var policy in policies) await CheckAsync(policy, "F", "Tenant", expectedVersion: 3);
                 output.WriteLine("F moved and returned. Twelve checks denied, stale approval refused, six reviewed admissions on version 3.");
+            }
+            if (review is not null)
+            {
+                await review.VerifyAsync(http, targets["F"].ResourceScopeId, async allowed =>
+                {
+                    foreach (var policy in policies)
+                        await CheckAsync(policy, "F", allowed ? "Tenant" : null);
+                    await CheckAsync(first, "B", "Tenant");
+                    await CheckAsync(first, "A", "Exact");
+                }, ct);
+                output.WriteLine("Human review verified. Reader denied write, stale and replayed approvals refused, logout enforced.");
             }
             if (applications)
             {
@@ -586,13 +612,17 @@ namespace IdentityAccess.Tests.PostgreSql
 
         private static async Task<RegisteredApplicationSecurityModel> SeedAsync(PostgreSqlConnectionFactory factory,
             ResolvedDatabaseRoute route, ServicePrincipalReference principal,
-            ResourceScopeTypeKey type, CancellationToken token, bool relocation)
+            ResourceScopeTypeKey type, CancellationToken token, bool relocation, bool administration)
         {
             var app = route.Request.Application;
             var scope = route.Request.IdentityScopeId;
-            var manifest = new ApplicationSecurityManifest(1, app, 1, "fixture", ["services"],
-                Operations.Select(name => new ApplicationSecurityManifestCapability(
-                    new CapabilityKey("asset", "registry", name), "Fixture " + name)).ToArray());
+            var capabilities = Operations.Select(name => new ApplicationSecurityManifestCapability(
+                new CapabilityKey("asset", "registry", name), "Fixture " + name)).ToList();
+            if (administration)
+                foreach (var action in new[] { "read", "write" })
+                    capabilities.Add(new ApplicationSecurityManifestCapability(new CapabilityKey(
+                        "identity-access", ServicePrincipalAdministrationGuard.MandateFeature, action), "Review " + action));
+            var manifest = new ApplicationSecurityManifest(1, app, 1, "fixture", ["services"], capabilities.ToArray());
             var registered = await new PostgreSqlApplicationSecurityCatalogStore(factory).RegisterAsync(route,
                 new RegisteredApplicationSecurityModel(scope, manifest, new ApplicationSecurityManifestFingerprint().Compute(manifest)), token);
             var principals = new PostgreSqlServicePrincipalDirectoryStore(factory);

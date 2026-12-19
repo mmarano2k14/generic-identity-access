@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$RbacReferenceDirectory, [switch]$Recovery, [switch]$Sdk, [switch]$Applications, [switch]$Relocation)
+param([string]$RbacReferenceDirectory, [switch]$Recovery, [switch]$Sdk, [switch]$Applications, [switch]$Relocation, [switch]$Administration)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
@@ -7,6 +7,7 @@ Push-Location $root
 $container = $null
 $owned = $false
 try {
+    if ($Administration -and ($Relocation -or $Applications -or $Sdk -or $Recovery)) { throw "Run -Administration separately" }
     if ($Relocation -and ($Applications -or $Sdk -or $Recovery)) { throw "Run -Relocation separately" }
     if ($Applications -and ($Sdk -or $Recovery)) { throw "Run -Applications separately" }
     if ([string]::IsNullOrWhiteSpace($RbacReferenceDirectory)) {
@@ -48,7 +49,9 @@ try {
         $stream.Write($bytes,0,$bytes.Length)
     } finally { $stream.Dispose() }
     Write-Host "MANDATE_HTTPS_REPORT $out"
-    $case = if ($Relocation) {
+    $case = if ($Administration) {
+        'Human_sessions_review_and_approve_with_scope_rbac'
+    } elseif ($Relocation) {
         'Relocated_business_requires_reviewed_membership'
     } elseif ($Applications) {
         'Machine_checks_isolate_applications_in_one_tenant'
@@ -74,7 +77,11 @@ try {
     }
     Pop-Location
 }
-Write-Host 'GI09A_MANDATE_HTTPS_GREEN TLS=LOOPBACK RBAC=EXTERNAL POSTGRES=DISPOSABLE ADMIN=FIXTURE'
+if ($Administration) {
+    Write-Host 'GI09F_HUMAN_REVIEW_GREEN HTTPS=LOOPBACK LOCAL_SESSIONS=2 READER_WRITE=403 CONFLICTS=2 APPROVED=1 EXCLUDED=6 LOGOUT=401'
+} else {
+    Write-Host 'GI09A_MANDATE_HTTPS_GREEN TLS=LOOPBACK RBAC=EXTERNAL POSTGRES=DISPOSABLE ADMIN=FIXTURE'
+}
 
 if ($Recovery -or $Sdk) {
     Write-Host 'GI09B_MANDATE_RECOVERY_GREEN HOST=REBUILT BURSTS=2x8 REGISTRY_503=2 OUTAGE_ADMISSIONS=0'
