@@ -19,8 +19,11 @@ try {
         Schema = (Resolve-Path -LiteralPath '.\docs\service-identity\schema-candidates').Path
     }
     if ($Sdk) {
-        $nodeMajor = & node -p 'process.versions.node.split(".")[0]'
-        if ($LASTEXITCODE -ne 0 -or [int]$nodeMajor -lt 24) { throw 'Node 24 required' }
+        $nodeVersion = & node --version
+        if ($LASTEXITCODE -ne 0) { throw 'Unable to run node --version' }
+        if ($nodeVersion -notmatch '^v([0-9]+)\.[0-9]+\.[0-9]+$') { throw "Unexpected Node version output: $nodeVersion" }
+        if ([int]$Matches[1] -lt 24) { throw "Node 24 or newer required, found $nodeVersion" }
+        Write-Host "MANDATE_SDK_NODE=$nodeVersion"
     }
     $project = '.\tests\IdentityAccess.Tests\IdentityAccess.Tests.csproj'
     $flags = @('-p:ServiceIdentityNativeQualification=true','-p:ServiceOperationMandateNativeQualification=true')
