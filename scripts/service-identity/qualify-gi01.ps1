@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$IncludeTenantSelection)
 $ErrorActionPreference = 'Stop'
 $root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 Push-Location $root
@@ -15,6 +15,9 @@ try {
     $trx = Join-Path $out 'gi01.trx'
     Write-Host "GI01_REPORT $trx"
     $filter = 'FullyQualifiedName~IdentityAccess.Tests.Authorization.ServiceOperationMandateTests|FullyQualifiedName~IdentityAccess.Tests.Authorization.ServiceOperationAuthorizationGateTests'
+    if ($IncludeTenantSelection) {
+        $filter += '|FullyQualifiedName~IdentityAccess.Tests.Authorization.ServiceMandateSelectionTests'
+    }
     & dotnet test .\tests\IdentityAccess.Tests\IdentityAccess.Tests.csproj -c Release --filter $filter `
         -p:ServiceIdentityNativeQualification=false -p:ServiceOperationMandateNativeQualification=false `
         --results-directory $out --logger 'trx;LogFileName=gi01.trx'
@@ -28,7 +31,18 @@ try {
         'Exact_operation_binds_authenticated_actor_target_and_same_route','Standing_requires_explicit_registry_configuration_and_no_expiry')) {
         if (-not ($rows | Where-Object { $_.testName -like "*$case*" })) { throw "GI01_MISSING_CASE $case" }
     }
-    Write-Host "GI01_EXACT_MANDATE_BASELINE_GREEN DOTNET=$($rows.Count) NO_NATIVE_DATABASE"
+    if ($IncludeTenantSelection) {
+        $selection = @($rows | Where-Object { $_.testName -like '*ServiceMandateSelectionTests*' })
+        $baseline = $rows.Count - $selection.Count
+        if ($baseline -lt 98 -or $selection.Count -lt 7) { throw 'GI02_RESULTS_INCOMPLETE' }
+        foreach ($case in @('Explicit_enrollment_selects_parent','Direct_never_falls_back','Exclusions_override',
+            'Missing_removed_or_ambiguous','Revocation_or_competing','Mixed_business_preserves')) {
+            if (-not ($selection | Where-Object { $_.testName -like "*$case*" })) { throw "GI02_MISSING_CASE $case" }
+        }
+        Write-Host "GI02_MANDATE_SELECTION_GREEN BASELINE=$baseline SELECTION=$($selection.Count) NO_NATIVE_DATABASE"
+    } else {
+        Write-Host "GI01_EXACT_MANDATE_BASELINE_GREEN DOTNET=$($rows.Count) NO_NATIVE_DATABASE"
+    }
 } finally {
     Pop-Location
 }
