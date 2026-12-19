@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$RbacReferenceDirectory, [switch]$Recovery, [switch]$Sdk)
+param([string]$RbacReferenceDirectory, [switch]$Recovery, [switch]$Sdk, [switch]$Applications)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
@@ -7,6 +7,7 @@ Push-Location $root
 $container = $null
 $owned = $false
 try {
+    if ($Applications -and ($Sdk -or $Recovery)) { throw "Run -Applications separately" }
     if ([string]::IsNullOrWhiteSpace($RbacReferenceDirectory)) {
         $RbacReferenceDirectory = Read-Host 'Dossier de confiance des DLL Multiplexed RBAC net10.0'
     }
@@ -46,7 +47,9 @@ try {
         $stream.Write($bytes,0,$bytes.Length)
     } finally { $stream.Dispose() }
     Write-Host "MANDATE_HTTPS_REPORT $out"
-    $case = if ($Sdk) {
+    $case = if ($Applications) {
+        'Machine_checks_isolate_applications_in_one_tenant'
+    } elseif ($Sdk) {
         'Machine_checks_use_typescript_sdk_after_recovery'
     } elseif ($Recovery) {
         'Machine_checks_survive_host_restart_and_registry_outage'
@@ -75,4 +78,7 @@ if ($Recovery -or $Sdk) {
 }
 if ($Sdk) {
     Write-Host 'GI09C_MANDATE_SDK_GREEN HTTPS=LOOPBACK ISSUED=1 EXACT=1 TENANT=1 DENIED=2 REQUESTS=5'
+}
+if ($Applications) {
+    Write-Host 'GI09D_APPLICATION_ISOLATION_GREEN APPS=2 SHARED_TENANT=1 CROSS_REFUSED=6 CROSS_ADMISSIONS=0 REVOCATION_ISOLATED=1'
 }

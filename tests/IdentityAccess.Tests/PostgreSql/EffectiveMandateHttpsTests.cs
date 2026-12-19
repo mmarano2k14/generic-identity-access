@@ -19,6 +19,7 @@ using IdentityAccess.Infrastructure.PostgreSql;
 using IdentityAccess.Infrastructure.PostgreSql.Directory;
 using IdentityAccess.Infrastructure.PostgreSql.Security;
 using IdentityAccess.Rbac;
+using IdentityAccess.Rbac.MultiplexedAdapter;
 using IdentityAccess.Tests.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -42,7 +43,10 @@ namespace IdentityAccess.Tests.PostgreSql
         [Fact]
         public Task Machine_checks_use_typescript_sdk_after_recovery() => RunAsync(true, true);
 
-        private async Task RunAsync(bool recovery, bool sdk = false)
+        [Fact]
+        public Task Machine_checks_isolate_applications_in_one_tenant() => RunAsync(false, applications: true);
+
+        private async Task RunAsync(bool recovery, bool sdk = false, bool applications = false)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             timeout.CancelAfter(TimeSpan.FromMinutes(6));
@@ -58,9 +62,22 @@ namespace IdentityAccess.Tests.PostgreSql
             output.WriteLine("Disposable PostgreSQL attested and migrated.");
             var tenant = new TenantReference(scope, Guid.NewGuid());
             var foreign = new TenantReference(scope, Guid.NewGuid());
+            var tenants = new PostgreSqlTenantDirectoryStore(factory);
+            await tenants.CreateAsync(route, new Tenant(tenant, "First tenant"), ct);
+            await tenants.CreateAsync(route, new Tenant(foreign, "Second tenant"), ct);
+            await RunApplicationAsync(factory, route, tenant, foreign, settings, rbac, recovery, sdk, applications, null, ct);
+        }
+
+        private async Task RunApplicationAsync(PostgreSqlConnectionFactory factory, ResolvedDatabaseRoute route,
+            TenantReference tenant, TenantReference foreign, MandateHttpsFixture settings,
+            MultiplexedRbacAuthorizationAdapter rbac, bool recovery, bool sdk, bool applications,
+            ApplicationProbe? peer, CancellationToken ct)
+        {
+            var app = route.Request.Application;
+            var scope = route.Request.IdentityScopeId;
             var principal = new ServicePrincipalReference(scope, Guid.NewGuid());
             var type = new ResourceScopeTypeKey("business");
-            var catalog = await SeedAsync(factory, route, principal, tenant, foreign, type, ct);
+            var catalog = await SeedAsync(factory, route, principal, type, ct);
             var definitions = Operations.Select(name => new ServiceOperationDefinition(name, catalog.Reference,
                 catalog.ManifestSha256, "fixture", "services", new CapabilityKey("asset", "registry", name), true)).ToArray();
             using var rsa = RSA.Create(2048);
@@ -243,6 +260,11 @@ namespace IdentityAccess.Tests.PostgreSql
                 Assert.Equal("SERVICE_OPERATION_CHECK_V2", row.GetProperty("kind").GetString());
                 Assert.Equal("allowed", row.GetProperty("decision").GetString());
                 Assert.Equal(source, row.GetProperty("source").GetString());
+                Assert.Equal(app.Value, row.GetProperty("applicationKey").GetString());
+                Assert.Equal(scope, row.GetProperty("identityScopeId").GetGuid());
+                Assert.Equal(principal.ServicePrincipalId, row.GetProperty("servicePrincipalId").GetGuid());
+                Assert.Equal(placement.ClientId, row.GetProperty("clientId").GetString());
+                Assert.Equal(catalog.ManifestSha256, row.GetProperty("manifestSha256").GetString());
                 Assert.Equal(tenant.TenantId, row.GetProperty("tenantId").GetGuid());
                 Assert.Equal(resourceId, row.GetProperty("resourceScopeId").GetGuid());
                 Assert.Equal(name, row.GetProperty("externalResourceId").GetString());
@@ -280,6 +302,24 @@ namespace IdentityAccess.Tests.PostgreSql
             await CheckAsync(first, "A", null, otherToken.Bearer);
             await CheckAsync(first, "B", null, bindingId: wrongExternal.PolicyId);
             output.WriteLine("Sibling client and false external target refused.");
+            if (applications)
+            {
+                var probe = new ApplicationProbe(http, bearer, bindings.First(b => ReferenceEquals(b.Policy, first)).PolicyId,
+                    targets["B"].ResourceScopeId, () => CheckAsync(first, "B", "Tenant"));
+                if (peer is null)
+                {
+                    var second = new ResolvedDatabaseRoute(new DatabaseRouteRequest(new ApplicationKey("mandate-secondary"), scope),
+                        ServicePrincipalQualificationConnectionFactory.Destination, route.ConnectionSecretReference, 1, 1);
+                    await RunApplicationAsync(factory, second, tenant, foreign, settings, rbac, false, false, true, probe, ct);
+                    await probe.CheckOwnAsync();
+                }
+                else
+                {
+                    await using var shared = (NpgsqlConnection)await factory.OpenAsync(route, ct);
+                    await ApplicationProbe.VerifyIsolationAsync(peer, probe, shared, ct);
+                    output.WriteLine("Two live applications, same tenant. Crossed tokens, policies and resources refused both ways.");
+                }
+            }
             await ApplyAsync(first, "service", "exclude", "B");
             await CheckAsync(first, "B", null);
             await CheckAsync(policies[^1], "B", null);
@@ -297,6 +337,11 @@ namespace IdentityAccess.Tests.PostgreSql
             finally { release.TrySetResult(true); }
             await pending;
             await CheckAsync(first, "B", null);
+            if (peer is not null)
+            {
+                await peer.CheckOwnAsync();
+                output.WriteLine("Revoking the second application parent preserved the first application admission.");
+            }
             await CheckAsync(first, "A", "Exact");
             await CheckAsync(policies[^1], "B", "Exact");
             await resources.UpdateAsync(route, new ResourceScope(targets["E"], 1, type, "E", "Business E", null,
@@ -385,18 +430,18 @@ namespace IdentityAccess.Tests.PostgreSql
                         revoked = Target(first, "B", false), unregistered = Target(policies[1], "C", false)
                     };
                     var prior = await AllowedAsync();
-                    await VerifySdkAsync(settings.Schema, input, db, tokenId, ct);
+                    await VerifySdkAsync(settings.Schema, input, db, tokenId, app.Value, ct);
                     Assert.Equal(prior + 2, await AllowedAsync());
                     output.WriteLine("TypeScript SDK verified exact and inherited admissions, revoked parent and missing enrollment.");
                 }
                 await restarted.StopAsync(ct);
                 output.WriteLine("Registry outage returned two 503 responses with zero new admissions. Concurrent checks recovered.");
             }
-            await VerifyAdmissionsAsync(db, tokenId, audits.Keys.ToArray(), ct);
+            await VerifyAdmissionsAsync(db, tokenId, audits.Keys.ToArray(), app.Value, ct);
             output.WriteLine($"Confirmed {audits.Count} distinct persisted admissions. In-flight and subsequent checks denied after revocation.");
         }
 
-        private static async Task VerifySdkAsync(string schema, object input, NpgsqlConnection db, Guid original, CancellationToken ct)
+        private static async Task VerifySdkAsync(string schema, object input, NpgsqlConnection db, Guid original, string application, CancellationToken ct)
         {
             var script = Path.GetFullPath(Path.Combine(schema, "..", "..", "..", "scripts", "service-identity", "mandate-sdk-https.mjs"));
             var start = new ProcessStartInfo("node")
@@ -427,16 +472,18 @@ namespace IdentityAccess.Tests.PostgreSql
             var ids = receipt.RootElement.GetProperty("ids").EnumerateArray().Select(x => x.GetGuid()).ToArray();
             Assert.Collection(ids, id => Assert.NotEqual(Guid.Empty, id), id => Assert.NotEqual(Guid.Empty, id));
             Assert.NotEqual(ids[0], ids[1]);
-            await VerifyAdmissionsAsync(db, issued, ids, ct);
+            await VerifyAdmissionsAsync(db, issued, ids, application, ct);
         }
 
-        private static async Task VerifyAdmissionsAsync(NpgsqlConnection db, Guid issued, Guid[] ids, CancellationToken ct)
+        private static async Task VerifyAdmissionsAsync(NpgsqlConnection db, Guid issued, Guid[] ids, string application, CancellationToken ct)
         {
             await using var query = new NpgsqlCommand("""
                 SELECT count(*) FROM identity_access.service_authorization_events e
                 JOIN identity_access.service_mandate_audit_details d USING(event_id)
                 WHERE e.token_id=@token AND e.decision=4 AND e.event_id=ANY(@ids)
+                  AND e.application_key=@application
                 """, db);
+            query.Parameters.AddWithValue("application", application);
             query.Parameters.AddWithValue("token", issued);
             query.Parameters.AddWithValue("ids", ids);
             Assert.Equal(ids.LongLength, (long)(await query.ExecuteScalarAsync(ct))!);
@@ -455,8 +502,8 @@ namespace IdentityAccess.Tests.PostgreSql
         }
 
         private static async Task<RegisteredApplicationSecurityModel> SeedAsync(PostgreSqlConnectionFactory factory,
-            ResolvedDatabaseRoute route, ServicePrincipalReference principal, TenantReference tenant,
-            TenantReference other, ResourceScopeTypeKey type, CancellationToken token)
+            ResolvedDatabaseRoute route, ServicePrincipalReference principal,
+            ResourceScopeTypeKey type, CancellationToken token)
         {
             var app = route.Request.Application;
             var scope = route.Request.IdentityScopeId;
@@ -468,9 +515,6 @@ namespace IdentityAccess.Tests.PostgreSql
             var principals = new PostgreSqlServicePrincipalDirectoryStore(factory);
             await principals.CreateAsync(route, new ServicePrincipal(principal, app, "Service fixture"), token);
             await principals.TransitionAsync(route, principal, ServicePrincipalStatus.Pending, ServicePrincipalStatus.Active, 1, token);
-            var tenants = new PostgreSqlTenantDirectoryStore(factory);
-            await tenants.CreateAsync(route, new Tenant(tenant, "First tenant"), token);
-            await tenants.CreateAsync(route, new Tenant(other, "Second tenant"), token);
             await using var db = (NpgsqlConnection)await factory.OpenAsync(route, token);
             await using var seed = new NpgsqlCommand("""
                 INSERT INTO identity_access.application_scope_types
