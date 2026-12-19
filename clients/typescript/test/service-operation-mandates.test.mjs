@@ -44,3 +44,17 @@ test("registry mutations use expected head versions and validate readback; no ca
   assert.equal((await api.revokeMandate(context,template.mandateId,1,1)).eventKind,"revoked");
   await assert.rejects(client(async()=>json(head)).revokeMandate(context,template.mandateId,1,1));
 });
+test("renewal sends explicit validity and verifies the new version and expiry",async()=>{
+  const end="2030-01-31T15:30:00.000Z";
+  for(const choice of [{validity:"limited",expiresAt:end},{validity:"permanent"}]){
+    const api=client(async(input,init)=>{
+      assert.ok(new URL(input).pathname.endsWith("/renew"));
+      assert.deepEqual(JSON.parse(init.body),{expectedVersion:1,expectedRevision:1,...choice});
+      return json({...head,revision:2,mandateVersion:2,eventKind:"activated",expiresAt:choice.expiresAt??null});
+    });
+    await api.successorMandate(context,template.mandateId,1,1,choice);
+    await assert.rejects(client(async()=>json(head)).successorMandate(context,template.mandateId,1,1,choice));
+  }
+  for(const bad of [1441,{validity:"permanent",expiresAt:end},{validity:"limited"}])
+    assert.throws(()=>client(async()=>json(head)).successorMandate(context,template.mandateId,1,1,bad));
+});

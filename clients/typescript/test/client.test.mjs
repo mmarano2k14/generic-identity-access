@@ -2008,3 +2008,61 @@ test("governed service administration retains exact route and human credential",
   await assert.rejects(api.serviceIdentity.revokeToken(context, clientId, tokenId));
   assert.equal(calls, 2);
 });
+
+
+test("scoped shared group SDK keeps a single group identity with independent exact scope paths", async () => {
+  const groupId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",memberId="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",userId="cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const otherScope="dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const ctx={identityScopeId:scopeId,tenantId,applicationKey:"consumer-app",credential:session};
+  const calls=[];
+  const api=client(async (url,init)=>{
+    calls.push({url,method:init.method,body:init.body?JSON.parse(init.body):null,headers:init.headers});
+    assert.equal(init.cache,"no-store");assert.equal(init.redirect,"error");
+    if(init.method==="POST"||init.method==="DELETE")return new Response(null,{status:204});
+    if(url.endsWith("/scoped-groups?limit=20"))return json([{groupId,displayName:"Readers",version:2}]);
+    if(url.includes(otherScope))return json([]);
+    return json([{groupId,tenantMembershipId:memberId,userId,resourceScopeId,scopeModelVersion:42}]);
+  });
+  const sdk=api.administration.scopedGroups;
+  assert.deepEqual(await sdk.list(ctx,{limit:20}),[{groupId,displayName:"Readers",version:2}]);
+  assert.equal((await sdk.listMembers(ctx,resourceScopeId))[0].groupId,groupId);
+  assert.deepEqual(await sdk.listMembers(ctx,otherScope),[]);
+  await sdk.enable(ctx,tenantId,groupId,1);
+  const pins={expectedGroupVersion:2,expectedScopeVersion:1,expectedScopeModelVersion:42};
+  await sdk.addMember(ctx,resourceScopeId,groupId,memberId,pins);
+  assert.equal(await sdk.removeMember(ctx,otherScope,groupId,memberId),true);
+  const root="https://identity.example.test/api/v1/identity-scopes/"+scopeId;
+  const tenantRoot=root+"/tenants/"+tenantId+"/applications/consumer-app";
+  assert.deepEqual(calls.map(c=>[c.method,c.url]),[
+    ["GET",tenantRoot+"/scoped-groups?limit=20"],["GET",tenantRoot+"/resource-scopes/"+resourceScopeId+"/group-memberships"],
+    ["GET",tenantRoot+"/resource-scopes/"+otherScope+"/group-memberships"],
+    ["POST",root+"/applications/consumer-app/scoped-groups/"+tenantId+"/"+groupId+"/enable"],
+    ["POST",tenantRoot+"/resource-scopes/"+resourceScopeId+"/group-memberships/"+groupId+"/"+memberId],
+    ["DELETE",tenantRoot+"/resource-scopes/"+otherScope+"/group-memberships/"+groupId+"/"+memberId]
+  ]);
+  assert.deepEqual(calls[3].body,{expectedVersion:1});assert.deepEqual(calls[4].body,pins);
+  assert.ok(calls.every(c=>c.headers.Authorization==="IdentitySession opaque-session-token"));
+});
+
+test("scoped shared group SDK refuses invalid pins, cross-resource receipts and unconfirmed writes without retry",async()=>{
+  const groupId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",memberId="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const ctx={identityScopeId:scopeId,tenantId,applicationKey:"consumer-app",credential:bearer};
+  let calls=0,response=json({},409);
+  const sdk=client(async()=>{calls++;return response.clone();}).administration.scopedGroups;
+  const pins={expectedGroupVersion:2,expectedScopeVersion:1,expectedScopeModelVersion:42};
+  await assert.rejects(sdk.addMember(ctx,resourceScopeId,groupId,memberId,{...pins,expectedScopeVersion:0}),code("configuration"));
+  await assert.rejects(sdk.listMembers(ctx,"00000000-0000-0000-0000-000000000000"),code("configuration"));
+  assert.equal(calls,0);
+  await assert.rejects(sdk.addMember(ctx,resourceScopeId,groupId,memberId,pins),e=>e.httpStatus===409);
+  assert.equal(calls,1);
+  response=json({},403);
+  await assert.rejects(sdk.enable(ctx,tenantId,groupId,1),code("forbidden"));
+  response=json({ok:true},200);
+  await assert.rejects(sdk.addMember(ctx,resourceScopeId,groupId,memberId,pins),e=>e.httpStatus===200);
+  response=json([{groupId,tenantMembershipId:memberId,userId:memberId,resourceScopeId:scopeId,scopeModelVersion:42}]);
+  await assert.rejects(sdk.listMembers(ctx,resourceScopeId),code("protocol"));
+  response=json({},404);
+  await assert.rejects(sdk.addMember(ctx,resourceScopeId,groupId,memberId,pins),e=>e.httpStatus===404);
+  assert.equal(await sdk.removeMember(ctx,resourceScopeId,groupId,memberId),false);
+  assert.equal(calls,6);
+});

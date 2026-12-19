@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 export async function qualifyAudit({sql,read,id,scope,principal,client,tenant,other,a,b,parent,legacy,key,
   issue,member,op,A,B}){
-  const ddl=read("docs/service-identity/schema-candidates/0039_service_mandate_audit.sql");
+  const ddl=read("docs/service-identity/schema-candidates/0041_service_mandate_audit.sql");
   const table="identity_access.service_mandate_audit_details",base="identity_access.service_authorization_events";
   await sql("BEGIN;\n"+ddl+"\nROLLBACK;");
   assert.equal(await sql("SELECT (to_regclass('"+table+"') IS NULL)::int;"),"1");

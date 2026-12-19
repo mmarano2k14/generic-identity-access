@@ -58,13 +58,17 @@ namespace IdentityAccess.Api.Security
             HttpContext http, Guid mandateId, long expectedRevision, int expectedVersion, int durationMinutes, CancellationToken token) =>
             MutateAsync(http, mandateId, expectedRevision, expectedVersion, ServiceOperationMandateEventKind.Activated, durationMinutes, token);
 
+        internal ValueTask<(AdministrationAccessResult Access, ServiceOperationMandateHead? Value)> RenewAsync(
+            HttpContext http, Guid mandateId, long expectedRevision, int expectedVersion, ReviewedMandateValidity validity, CancellationToken token) =>
+            MutateAsync(http, mandateId, expectedRevision, expectedVersion, ServiceOperationMandateEventKind.Activated, null, token, validity);
+
         internal ValueTask<(AdministrationAccessResult Access, ServiceOperationMandateHead? Value)> RevokeAsync(
             HttpContext http, Guid mandateId, long expectedRevision, int expectedVersion, CancellationToken token) =>
             MutateAsync(http, mandateId, expectedRevision, expectedVersion, ServiceOperationMandateEventKind.Revoked, null, token);
 
         private async ValueTask<(AdministrationAccessResult Access, ServiceOperationMandateHead? Value)> MutateAsync(
             HttpContext http, Guid mandateId, long expectedRevision, int expectedVersion,
-            ServiceOperationMandateEventKind transition, int? durationMinutes, CancellationToken token)
+            ServiceOperationMandateEventKind transition, int? durationMinutes, CancellationToken token, ReviewedMandateValidity? review = null)
         {
             var result = await guard.ExecuteMandateWriteAsync<ServiceOperationMandateHead>(http, async (route, context, ct) =>
             {
@@ -72,7 +76,7 @@ namespace IdentityAccess.Api.Security
                 if (template is null) return null;
                 if (expectedVersion <= 0 ||
                     (transition != ServiceOperationMandateEventKind.Imported && (expectedRevision <= 0 || expectedRevision == long.MaxValue)) ||
-                    (transition == ServiceOperationMandateEventKind.Activated && (durationMinutes is null or < 1 or > 1440)))
+                    (transition == ServiceOperationMandateEventKind.Activated && review is null && (durationMinutes is null or < 1 or > 1440)))
                     throw new ArgumentException("Invalid reviewed mandate mutation coordinates.");
 
                 ServiceOperationMandateHead expected;
@@ -90,18 +94,22 @@ namespace IdentityAccess.Api.Security
                         ?? throw new IdentityConcurrencyException();
                     if (expected.Revision != expectedRevision || expected.Version != expectedVersion ||
                         expected.EventKind == ServiceOperationMandateEventKind.Revoked ||
-                        (transition == ServiceOperationMandateEventKind.Activated && (expected.IsStanding || expectedVersion == int.MaxValue)))
+                        (transition == ServiceOperationMandateEventKind.Activated && ((review is null && expected.IsStanding) || expectedVersion == int.MaxValue)))
                         throw new IdentityConcurrencyException();
                 }
 
                 var actor = MutationActor(context);
-                var observed = await mutations.AppendGovernedAsync(route, expected, transition, durationMinutes, actor, ct)
+                var observed = review is not null
+                    ? await mutations.RenewGovernedAsync(route, expected, review, actor, ct).ConfigureAwait(false)
+                    : await mutations.AppendGovernedAsync(route, expected, transition, durationMinutes, actor, ct)
                     .ConfigureAwait(false);
                 if (!ServiceOperationMandateRegistry.MatchesTemplate(template, observed) ||
                     observed.EventKind != transition ||
                     observed.Revision != (transition == ServiceOperationMandateEventKind.Imported ? 1 : expected.Revision + 1) ||
                     observed.Version != (transition == ServiceOperationMandateEventKind.Activated ? expected.Version + 1 : expected.Version) ||
-                    (transition == ServiceOperationMandateEventKind.Activated
+                    (review is not null
+                        ? observed.ExpiresAt != review.ExpiresAt || observed.NotBefore < expected.NotBefore
+                        : transition == ServiceOperationMandateEventKind.Activated
                         ? expected.ExpiresAt is not { } expiry || observed.NotBefore < expiry || observed.ExpiresAt - observed.NotBefore != TimeSpan.FromMinutes(durationMinutes!.Value)
                         : observed.NotBefore != expected.NotBefore || observed.ExpiresAt != expected.ExpiresAt))
                     throw new InvalidOperationException("Governed mandate mutation readback mismatch.");

@@ -4,7 +4,7 @@ Run `./scripts/service-identity/qualify-effective-mandates.ps1` from the existin
 
 ## Evaluation evidence
 
-The effective gate requires an IServiceMandateAuditWriter. PostgreSqlServiceAuthorizationAuditWriter now writes the base event and the mandate selection detail on the same connection and in one transaction. A missing capability, duplicate event, rejected detail or unconfirmed commit cannot return an admission. The V1 writer path executes only the original insert. Candidate 0039 is outside embedded migrations and has no grants. Keep both tables behind authorized audit access.
+The effective gate requires an IServiceMandateAuditWriter. PostgreSqlServiceAuthorizationAuditWriter now writes the base event and the mandate selection detail on the same connection and in one transaction. A missing capability, duplicate event, rejected detail or unconfirmed commit cannot return an admission. The V1 writer path executes only the original insert. Candidate 0041 is outside embedded migrations and has no grants. Keep both tables behind authorized audit access.
 
 The detail records the selection reason. The base event records the authorization decision. A selected parent with denied RBAC is a denied evaluation. Historical revision checks refer to the evaluated versions even if a newer head exists. The database retains evaluation history, never an execution lease. Changes observed after the allowed audit can still block delivery.
 

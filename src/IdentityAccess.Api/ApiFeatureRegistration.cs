@@ -27,6 +27,7 @@ namespace IdentityAccess.Api
             Register<IDatabaseRouteResolver>(builder.Services);
             Register<IIdentityDatabaseConnectionFactory>(builder.Services);
             Register<IDirectoryAdministrationService>(builder.Services);
+            Register<IScopedGroupMembershipStore>(builder.Services);
             Register<ITenantUserAdministrationService>(builder.Services);
             Register<ITenantMembershipCandidateService>(builder.Services);
             Register<ITenantGroupAssignmentDelegationGuard>(builder.Services);

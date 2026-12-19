@@ -12,6 +12,7 @@ export type ServiceOperationMandateTemplate = IdentityServiceOperationMandateTem
 export type ServiceOperationMandateHead = IdentityServiceOperationMandateHead;
 export type ServiceOperationMandateEntry = IdentityServiceOperationMandateEntry;
 export type ServiceOperationMandateActions = GenericIdentityServiceOperationMandateAdministration;
+import { exactExpiry, extendMonths, localMinute, type ValidityChoice } from "./mandate-validity";
 const pageSize = 50;
 function status(entry: ServiceOperationMandateEntry) {
   const h = entry.head, now = Date.now();
@@ -37,7 +38,22 @@ export function ServiceOperationMandates({ actions, principalId, canManage, gove
   const [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [selected, setSelected] = useState<ServiceOperationMandateEntry | null>(null);
   const [transition, setTransition] = useState<"import" | "revoke" | "successor" | null>(null);
-  const [confirmed, setConfirmed] = useState(false), [duration, setDuration] = useState("120");
+  const [confirmed, setConfirmed] = useState(false);
+  const [mode,setMode]=useState<"months"|"date"|"permanent">("months");
+  const [months,setMonths]=useState("1"), [date,setDate]=useState("");
+  const [anchor,setAnchor]=useState(0);
+  const localEnd=mode==="months" ? extendMonths(anchor,Number(months)) : date;
+  function choice(): ValidityChoice | null {
+    if (mode==="permanent") return selected?.head?.expiresAt===null ? null : {validity:"permanent"};
+    const expiresAt=exactExpiry(localEnd, Date.now());
+    return expiresAt && Date.parse(expiresAt)!==Date.parse(selected?.head?.expiresAt??"") ? {validity:"limited",expiresAt} : null;
+  }
+  const preview=transition==="successor" ? choice() : null;
+  function renew(head:ServiceOperationMandateHead) {
+    const start=Math.max(Date.now(),head.expiresAt ? Date.parse(head.expiresAt) : 0);
+    setAnchor(start); setMode("months"); setMonths("1"); setDate(extendMonths(start,1));
+    setConfirmed(false); setTransition("successor");
+  }
   const running = useRef(false);
   async function load(next: number) {
     const result = await actions.list(principalId, next, pageSize);
@@ -55,15 +71,16 @@ export function ServiceOperationMandates({ actions, principalId, canManage, gove
     setSelected(row); setTransition(null); setConfirmed(false); setError(""); setNotice("");
   }
   async function commit() {
-    if (!selected || !transition || !confirmed || running.current) return;
+    if (!selected || !transition || !confirmed || running.current || !canManage) return;
+    const validity=choice();
+    if (transition==="successor" && !validity) { setConfirmed(false); return; }
     running.current = true; setBusy(true); setError(""); setNotice("");
     const h = selected.head, t = selected.template;
     try {
       if (transition === "import" && h === null) await actions.import(t.mandateId, t.mandateVersion);
       else if (transition === "revoke" && h && h.eventKind !== "revoked") await actions.revoke(h.mandateId, h.mandateVersion, h.revision);
-      else if (transition === "successor" && h && h.eventKind !== "revoked" && h.expiresAt !== null &&
-          Date.parse(h.expiresAt) <= Date.now() && /^\d+$/.test(duration) && Number(duration) >= 1 && Number(duration) <= 1440)
-        await actions.successor(h.mandateId, h.mandateVersion, h.revision, Number(duration));
+      else if (transition === "successor" && h && h.eventKind !== "revoked" && validity)
+        await actions.successor(h.mandateId, h.mandateVersion, h.revision, validity);
       else throw new Error("Invalid lifecycle transition");
       setSelected(null); setTransition(null); setNotice("Operation confirmed by Identity.");
       try { await load(offset); }
@@ -89,7 +106,7 @@ export function ServiceOperationMandates({ actions, principalId, canManage, gove
     </tr></thead><tbody>{rows.map(row => { const item = row.head ?? row.template, state = status(row); return <tr key={item.mandateId}>
       <td><strong>{item.operationKey}</strong><div className="gi-muted"><code>{item.mandateId}</code></div></td>
       <td><code>{item.servicePrincipalId}</code><div className="gi-muted">{item.scopeType} · {item.resourceScopeId}</div></td>
-      <td>{item.expiresAt === null ? "Standing" : "Temporary"}</td><td><IdentityStatus {...state} /></td>
+      <td>{item.expiresAt === null ? "Permanent" : <time dateTime={item.expiresAt}>{new Date(item.expiresAt).toLocaleString()}</time>}</td><td><IdentityStatus {...state} /></td>
       <td>{item.mandateVersion}</td><td><IdentityButton disabled={busy} onClick={() => choose(row)}>Open</IdentityButton></td>
     </tr>; })}</tbody></IdentityTable> : loaded ? <IdentityEmptyState title="No operation mandates" description="No reviewed templates are available for this boundary." /> : null}
     {loaded ? <div className="gi-service-pager"><IdentityButton disabled={busy || offset===0} onClick={() => void refresh(Math.max(0,offset-pageSize))}>Previous</IdentityButton>
@@ -98,7 +115,7 @@ export function ServiceOperationMandates({ actions, principalId, canManage, gove
     {selected && current ? <IdentityDrawer open title={current.operationKey} description="Review the exact operation, actor and resource boundary." busy={busy}
       onClose={() => { if (!busy) setSelected(null); }}
       footer={<><IdentityButton disabled={busy} onClick={() => setSelected(null)}>Close</IdentityButton>
-        {transition ? <IdentityButton variant={transition==="revoke"?"danger":"primary"} disabled={busy || !confirmed} onClick={() => void commit()}>Confirm {transition}</IdentityButton> : null}</>}>
+        {transition ? <IdentityButton variant={transition==="revoke"?"danger":"primary"} disabled={busy || !confirmed || (transition==="successor" && !preview)} onClick={() => void commit()}>Confirm {transition==="successor"?"renewal":transition}</IdentityButton> : null}</>}>
       <IdentityStatus {...status(selected)} />
       <dl className="gi-definition-list">{[
         ["Mandate ID", current.mandateId], ["Principal ID", current.servicePrincipalId], ["Client ID", current.clientId],
@@ -111,13 +128,39 @@ export function ServiceOperationMandates({ actions, principalId, canManage, gove
       {canManage && !transition ? <div className="gi-service-row-actions">
         {!h ? <IdentityButton variant="primary" onClick={() => setTransition("import")}>Import template</IdentityButton> : null}
         {h && h.eventKind !== "revoked" ? <IdentityButton variant="danger" onClick={() => setTransition("revoke")}>Revoke</IdentityButton> : null}
-        {h && h.eventKind !== "revoked" && h.expiresAt !== null && Date.parse(h.expiresAt)<=Date.now() ?
-          <IdentityButton onClick={() => setTransition("successor")}>Approve successor</IdentityButton> : null}
+        {h && h.eventKind !== "revoked" && Date.parse(h.notBefore)<=Date.now() ?
+          <IdentityButton onClick={() => renew(h)}>Renew</IdentityButton> : null}
       </div> : null}
       {transition ? <div className="gi-form">
-        {transition==="successor" ? <label>Duration (minutes)<input type="number" min={1} max={1440} value={duration} onChange={e=>setDuration(e.target.value)} /></label> : null}
+        {transition==="successor" ? <fieldset disabled={busy} className="gi-form">
+          <legend>Renew mandate · version {current.mandateVersion+1}</legend>
+          <p>The new version takes effect immediately. Update consumers pinned to the previous version.</p>
+          <label>Validity
+            <select value={mode} onChange={e=>{setMode(e.target.value as typeof mode); setConfirmed(false);}}>
+              <option value="months">Limited · calendar months</option>
+              <option value="date">Limited · exact date and time</option>
+              <option value="permanent" disabled={current.expiresAt===null}>Permanent · until revoked</option>
+            </select>
+          </label>
+          {mode==="months" ? <>
+            <label>Months from {new Date(anchor).toLocaleString()}
+              <input type="number" min={1} step={1} required value={months} onChange={e=>{setMonths(e.target.value);setConfirmed(false);}} />
+            </label>
+            <div className="gi-service-row-actions">{[1,3,6,12,24].map(n=>
+              <IdentityButton key={n} onClick={()=>{setMonths(String(n));setConfirmed(false);}}>{n} mo</IdentityButton>)}</div>
+          </> : mode==="date" ? <label>Expiry · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+            <input type="datetime-local" step={60} required min={localMinute(new Date())} value={date}
+              onChange={e=>{setDate(e.target.value);setConfirmed(false);}} />
+          </label> : null}
+          <div aria-live="polite">{preview?.validity==="limited" ?
+            <><strong>{new Date(preview.expiresAt).toLocaleString()}</strong><div>UTC · {preview.expiresAt}</div>
+              {current.expiresAt && Date.parse(preview.expiresAt)<Date.parse(current.expiresAt) ?
+                <strong>This shortens the existing validity.</strong> : null}</> :
+            preview ? "No scheduled expiry. Live authorization still applies." : "Choose a different, future expiry."}</div>
+          <IdentityButton onClick={()=>{setTransition(null);setConfirmed(false);}}>Cancel renewal</IdentityButton>
+        </fieldset> : null}
         <label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} /> {transition==="revoke" ?
-          "I confirm permanent revocation of this exact mandate." : transition==="import" && current.expiresAt===null ?
+          "I confirm permanent revocation of this exact mandate." : (transition==="import" && current.expiresAt===null) || (transition==="successor" && mode==="permanent") ?
           "I approve this exact standing mandate until revoked, subject to live authorization." : "I approve this exact lifecycle transition."}</label>
       </div> : null}
     </IdentityDrawer> : null}

@@ -114,6 +114,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql
             services.AddSingleton<IUserGroupStore, PostgreSqlUserGroupStore>();
             services.AddSingleton<IGroupMembershipStore, PostgreSqlGroupMembershipStore>();
             services.AddSingleton<IGroupMembershipMutationStore, PostgreSqlGroupMembershipMutationStore>();
+            services.AddSingleton<IScopedGroupMembershipStore, PostgreSqlScopedGroupMembershipStore>();
             services.AddSingleton<IApplicationSecurityModelStore, PostgreSqlApplicationSecurityModelStore>();
             services.AddSingleton<IApplicationSecurityCatalogStore, PostgreSqlApplicationSecurityCatalogStore>();
             services.AddSingleton<IManagedPolicyStore, PostgreSqlManagedPolicyStore>();

@@ -10,8 +10,9 @@ const root=fileURLToPath(new URL("../../",import.meta.url));
 const read=p=>readFileSync(join(root,p),"utf8").replace(/^\uFEFF/,"");
 const folder="src/IdentityAccess.Infrastructure.PostgreSql/Migrations";
 const files=readdirSync(join(root,folder)).filter(f=>f.endsWith(".sql")).sort();
-assert.deepEqual(files.map(f=>f.slice(0,4)),Array.from({length:37},(_,i)=>String(i+1).padStart(4,"0")));
-const candidate=read("docs/service-identity/schema-candidates/0038_tenant_mandate_governance.sql");
+assert.deepEqual(files.map(f=>f.slice(0,4)),Array.from({length:39},(_,i)=>String(i+1).padStart(4,"0")));
+assert.deepEqual(files.slice(-2),["0038_scoped_group_memberships.sql","0039_reviewed_mandate_renewal.sql"]);
+const candidate=read("docs/service-identity/schema-candidates/0040_tenant_mandate_governance.sql");
 
 async function exercise(sql,resolver=false,auditOnly=false){
   const id=()=>"'"+randomUUID()+"'";
@@ -110,7 +111,7 @@ async function exercise(sql,resolver=false,auditOnly=false){
   assert.equal(await current("parent",null),"renew");
   assert.equal(await sql("SELECT count(*) FROM "+table+";"),"11");
   assert.equal(await sql("SELECT count(*) FROM "+mutation+";"),"11");
-  return "GI03_STORAGE_GREEN MIGRATIONS=37 CANDIDATE=0038 V1_UNCHANGED DDL_ROLLBACK EVENTS=11 AUDIT=11 REFUSED="+refusals+" RACE_WINNERS=1";
+  return "GI03_STORAGE_GREEN MIGRATIONS=39 CANDIDATE=0040 V1_UNCHANGED DDL_ROLLBACK EVENTS=11 AUDIT=11 REFUSED="+refusals+" RACE_WINNERS=1";
 }
 
 function docker(args,input=""){

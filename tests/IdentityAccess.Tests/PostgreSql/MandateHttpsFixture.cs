@@ -74,14 +74,17 @@ namespace IdentityAccess.Tests.PostgreSql
             try
             {
                 await new PostgreSqlSchemaMigrator(factory).MigrateAsync(route, token);
+                var readiness = new PostgreSqlServiceIdentitySchemaReadinessProbe(factory);
+                await readiness.VerifyAsync(route, token);
                 await using var tx = await db.BeginTransactionAsync(token);
-                foreach (var file in new[] { "0038_tenant_mandate_governance.sql", "0039_service_mandate_audit.sql" })
+                foreach (var file in new[] { "0040_tenant_mandate_governance.sql", "0041_service_mandate_audit.sql" })
                 {
                     var sql = await File.ReadAllTextAsync(Path.Combine(Schema, file), token);
                     await using var command = new NpgsqlCommand(sql, db, tx);
                     await command.ExecuteNonQueryAsync(token);
                 }
                 await tx.CommitAsync(token);
+                await readiness.VerifyAsync(route, token);
                 return factory;
             }
             catch

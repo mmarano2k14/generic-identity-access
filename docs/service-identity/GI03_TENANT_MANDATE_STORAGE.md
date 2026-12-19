@@ -1,6 +1,6 @@
 # GI-03 — Isolated tenant mandate storage
 
-GI-02 was reported green by the operator. This pack keeps the candidate outside the embedded migration directory. The application, SDK and migration catalogue remain unchanged. The number 0038 is provisional until integration. No application has authority to use this candidate.
+GI-02 was reported green by the operator. This pack keeps the candidate outside the embedded migration directory. The application, SDK and migration catalogue remain unchanged. Candidate 0040 follows the 39 embedded migrations. No application has authority to use this candidate.
 
 Run from the repository root using Node 24 and Docker with Linux containers.
 

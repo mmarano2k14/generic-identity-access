@@ -11,6 +11,9 @@
   <PropertyGroup Condition="'$(ServiceOperationMandateNativeQualification)' == 'true'">
     <DefineConstants>$(DefineConstants);SERVICE_OPERATION_MANDATE_NATIVE_QUALIFICATION</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(ScopedGroupMembershipNativeQualification)' == 'true'">
+    <DefineConstants>$(DefineConstants);SCOPED_GROUP_MEMBERSHIP_NATIVE_QUALIFICATION</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />

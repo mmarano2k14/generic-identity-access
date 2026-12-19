@@ -150,8 +150,27 @@ export class IdentityAccessServiceIdentityClient {
       row => { const h = mandateHead(row, context, id); requireMatch(h.eventKind === "revoked" && h.revision === expectedRevision + 1 && h.mandateVersion === expectedVersion); return h; }, signal);
   }
   successorMandate(context: IdentityAdministrationContext, mandateId: string, expectedVersion: number, expectedRevision: number,
-    durationMinutes: number, signal?: AbortSignal): Promise<IdentityServiceOperationMandateHead> {
+    durationMinutes: number | {validity:"limited"; expiresAt:string} | {validity:"permanent"}, signal?: AbortSignal): Promise<IdentityServiceOperationMandateHead> {
     const id = V.uuid(mandateId);
+    if (typeof durationMinutes !== "number") {
+      const choice = durationMinutes;
+      if (!choice || (choice.validity !== "limited" && choice.validity !== "permanent") ||
+          (choice.validity === "permanent" && Object.hasOwn(choice,"expiresAt")))
+        throw new IdentityAccessClientError("configuration");
+      const end = choice.validity === "limited" ? V.timestamp(choice.expiresAt) : null;
+      if (end !== null && (!end.endsWith("Z") || Date.parse(end) % 60000 !== 0))
+        throw new IdentityAccessClientError("configuration");
+      return this.#admin.postJsonAction(base(context) + "/mandates/" + id + "/renew", context,
+        { expectedVersion: V.version(expectedVersion), expectedRevision: V.version(expectedRevision),
+          validity: choice.validity, ...(end === null ? {} : {expiresAt:end}) },
+        row => {
+          const h = mandateHead(row, context, id);
+          requireMatch(h.eventKind === "activated" && h.revision === expectedRevision + 1 &&
+            h.mandateVersion === expectedVersion + 1 && (end === null ? h.expiresAt === null :
+              h.expiresAt !== null && Date.parse(h.expiresAt) === Date.parse(end)));
+          return h;
+        }, signal);
+    }
     if (!Number.isSafeInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440)
       throw new IdentityAccessClientError("configuration");
     return this.#admin.postJsonAction(base(context) + "/mandates/" + id + "/successor", context,
@@ -371,6 +390,6 @@ function mandateHead(value: unknown, context: IdentityAdministrationContext, exp
   const eventKind = r.eventKind;
   if (eventKind !== "imported" && eventKind !== "activated" && eventKind !== "revoked")
     throw new IdentityAccessClientError("protocol");
-  requireMatch(template.mandateId === expectedId && (eventKind !== "activated" || template.expiresAt !== null));
+  requireMatch(template.mandateId === expectedId && (eventKind !== "activated" || V.positiveInteger(r.revision) > 1));
   return { ...template, revision: V.positiveInteger(r.revision), eventKind, recordedAt: V.timestamp(r.recordedAt) };
 }

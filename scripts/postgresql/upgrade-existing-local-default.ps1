@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$InspectOnly)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -46,7 +46,10 @@ if ($server -notin @('localhost', '127.0.0.1', '::1') -or $configuredDatabase -c
 }
 
 $migrations = @(Get-ChildItem -LiteralPath (Join-Path $root 'src\IdentityAccess.Infrastructure.PostgreSql\Migrations') -Filter '*.sql' -File | Sort-Object Name)
-if ($migrations.Count -ne 37) { throw 'Expected the complete canonical migration catalog 0001-0037.' }
+$targetVersion = 39
+if ($migrations.Count -ne $targetVersion -or $migrations[-1].Name -cne '0039_reviewed_mandate_renewal.sql') {
+    throw 'Expected the complete canonical migration catalog 0001-0039.'
+}
 
 function Get-Checksum([string]$Path) {
     $sql = [System.IO.File]::ReadAllText($Path).Replace("`r`n", "`n").Replace("`r", "`n")
@@ -65,7 +68,8 @@ for ($i = 0; $i -lt $migrations.Count; $i++) {
 }
 
 Write-Host "Existing local destination: $server`:$port / $database"
-$credential = Get-Credential -UserName 'postgres' -Message "Migration and backup of existing local database $database only."
+$prompt = if ($InspectOnly) { "Read-only schema inspection of $database." } else { "Migration and backup of existing local database $database only." }
+$credential = Get-Credential -UserName 'postgres' -Message $prompt
 if ($null -eq $credential) { throw 'Migration cancelled.' }
 
 $names = @('PGHOST', 'PGHOSTADDR', 'PGPORT', 'PGPASSWORD', 'PGSERVICE', 'PGSERVICEFILE', 'PGOPTIONS',
@@ -89,6 +93,7 @@ try {
     $env:IDENTITY_ACCESS_POSTGRES_DATABASE = $database
     $env:IDENTITY_ACCESS_POSTGRES_USER = $credential.UserName
 
+    if ($InspectOnly) { $env:PGOPTIONS = '-c default_transaction_read_only=on' }
     $observed = @(Read-PostgreSql "SELECT current_database(), host(inet_server_addr()), inet_server_port();")
     if ($observed.Count -ne 1) { throw 'Could not verify the physical destination.' }
     $coordinates = $observed[0] -split '\|'
@@ -99,17 +104,25 @@ try {
 
     # Refuse missing, unknown, gapped or changed history before invoking any migration.
     $before = @(Read-PostgreSql 'SELECT version, name, trim(checksum) FROM identity_access.schema_migrations ORDER BY version;')
-    if ($before.Count -lt 28 -or $before.Count -gt 37) {
-        throw 'Expected a previously initialized identity schema at version 0028 through 0037.'
+    if ($before.Count -lt 28 -or $before.Count -gt $targetVersion) {
+        throw 'Expected a previously initialized identity schema at version 0028 through 0039.'
     }
     for ($i = 0; $i -lt $before.Count; $i++) {
         if ($before[$i] -cne $catalog[$i]) {
             throw "Existing migration history differs at position $($i + 1). Nothing has been migrated."
         }
     }
-    Write-Host "Verified existing migration history: $($before.Count) / 37."
+    Write-Host "Verified existing migration history: $($before.Count) / $targetVersion."
 
-    if ($before.Count -lt 37) {
+    if ($InspectOnly) {
+        foreach ($pending in ($migrations | Select-Object -Skip $before.Count)) {
+            Write-Host "Pending: $($pending.Name)"
+        }
+        Write-Host 'IDENTITY SCHEMA INSPECTION GREEN - no migration applied.'
+        return
+    }
+
+    if ($before.Count -lt $targetVersion) {
         # Store a full database backup outside the repository. It contains sensitive identity data.
         if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { throw 'LOCALAPPDATA is required for the private local backup.' }
         $backupDirectory = Join-Path $env:LOCALAPPDATA 'GenericIdentity\Backups'
@@ -133,7 +146,7 @@ try {
     for ($i = 0; $i -lt $catalog.Count; $i++) {
         if ($after[$i] -cne $catalog[$i]) { throw 'Final migration history does not match the canonical catalog.' }
     }
-    Write-Host "Database $database is on the canonical schema 0037. Existing migration history verified." -ForegroundColor Green
+    Write-Host "Database $database is on the canonical schema 0039. Existing migration history verified." -ForegroundColor Green
 }
 finally {
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }

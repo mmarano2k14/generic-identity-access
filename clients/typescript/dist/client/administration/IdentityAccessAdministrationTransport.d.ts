@@ -11,6 +11,8 @@ export declare class IdentityAccessAdministrationTransport {
     postAction<T>(path: string, context: IdentityAdministrationContext, decode: (body: unknown, status: number) => T, signal?: AbortSignal): Promise<T>;
     /** Executes a POST action that accepts a JSON request body and returns HTTP 200 JSON. */
     postJsonAction<T>(path: string, context: IdentityAdministrationContext, body: IdentityJsonObject, decode: (body: unknown, status: number) => T, signal?: AbortSignal): Promise<T>;
+    /** Execute a JSON command that must return an exact HTTP 204 acknowledgement. */
+    postNoContent(path: string, context: IdentityAdministrationContext, body: IdentityJsonObject, signal?: AbortSignal): Promise<void>;
     put<T>(path: string, context: IdentityAdministrationContext, body: IdentityJsonObject, decode: (body: unknown, status: number) => T, signal?: AbortSignal): Promise<T>;
     delete(path: string, context: IdentityAdministrationContext, signal?: AbortSignal): Promise<boolean>;
     deleteJson<T>(path: string, context: IdentityAdministrationContext, decode: (body: unknown, status: number) => T, signal?: AbortSignal): Promise<T>;

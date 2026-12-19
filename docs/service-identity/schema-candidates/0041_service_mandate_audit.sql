@@ -1,4 +1,4 @@
--- Explicit disposable installation after 0038. No grants or changes to existing evaluations.
+-- Explicit disposable installation after 0040. No grants or changes to existing evaluations.
 CREATE TABLE identity_access.service_mandate_audit_details (
     event_id uuid PRIMARY KEY REFERENCES identity_access.service_authorization_events(event_id),
     reason text NOT NULL CHECK (reason IN ('InvalidSnapshot','TargetMismatch','Excluded','ConflictingSelection',

@@ -46,6 +46,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                       AND g.application_key = @application_key
                       AND g.group_id = @group_id
                       AND g.status = @active_group_status
+                      AND g.membership_scope_mode = 1
                       AND tm.membership_id = @membership_id
                       AND tm.status = @active_membership_status
                 )

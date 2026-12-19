@@ -506,3 +506,23 @@ export interface IdentityUserAuthenticatorRecord {
     readonly revokedAt?: string;
     readonly version: number;
 }
+/** Shared native group, independent of the selected ResourceScope. */
+export interface IdentityScopedGroupRecord {
+    readonly groupId: string;
+    readonly displayName: string;
+    readonly version: number;
+}
+/** One retained assignment; it is not an effective authorization decision. */
+export interface IdentityScopedGroupMembershipRecord {
+    readonly groupId: string;
+    readonly tenantMembershipId: string;
+    readonly userId: string;
+    readonly resourceScopeId: string;
+    readonly scopeModelVersion: number;
+}
+export interface IdentityAddScopedGroupMembershipRequest {
+    readonly expectedGroupVersion: number;
+    readonly expectedScopeVersion: number;
+    readonly expectedScopeModelVersion: number;
+}
+export type IdentityScopedGroupListOptions = Pick<IdentityAdministrationListOptions, "offset" | "limit">;
