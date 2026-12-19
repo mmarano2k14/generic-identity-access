@@ -46,7 +46,10 @@ namespace IdentityAccess.Tests.PostgreSql
         [Fact]
         public Task Machine_checks_isolate_applications_in_one_tenant() => RunAsync(false, applications: true);
 
-        private async Task RunAsync(bool recovery, bool sdk = false, bool applications = false)
+        [Fact]
+        public Task Relocated_business_requires_reviewed_membership() => RunAsync(false, relocation: true);
+
+        private async Task RunAsync(bool recovery, bool sdk = false, bool applications = false, bool relocation = false)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             timeout.CancelAfter(TimeSpan.FromMinutes(6));
@@ -65,19 +68,19 @@ namespace IdentityAccess.Tests.PostgreSql
             var tenants = new PostgreSqlTenantDirectoryStore(factory);
             await tenants.CreateAsync(route, new Tenant(tenant, "First tenant"), ct);
             await tenants.CreateAsync(route, new Tenant(foreign, "Second tenant"), ct);
-            await RunApplicationAsync(factory, route, tenant, foreign, settings, rbac, recovery, sdk, applications, null, ct);
+            await RunApplicationAsync(factory, route, tenant, foreign, settings, rbac, recovery, sdk, applications, null, ct, relocation);
         }
 
         private async Task RunApplicationAsync(PostgreSqlConnectionFactory factory, ResolvedDatabaseRoute route,
             TenantReference tenant, TenantReference foreign, MandateHttpsFixture settings,
             MultiplexedRbacAuthorizationAdapter rbac, bool recovery, bool sdk, bool applications,
-            ApplicationProbe? peer, CancellationToken ct)
+            ApplicationProbe? peer, CancellationToken ct, bool relocation = false)
         {
             var app = route.Request.Application;
             var scope = route.Request.IdentityScopeId;
             var principal = new ServicePrincipalReference(scope, Guid.NewGuid());
             var type = new ResourceScopeTypeKey("business");
-            var catalog = await SeedAsync(factory, route, principal, type, ct);
+            var catalog = await SeedAsync(factory, route, principal, type, ct, relocation);
             var definitions = Operations.Select(name => new ServiceOperationDefinition(name, catalog.Reference,
                 catalog.ManifestSha256, "fixture", "services", new CapabilityKey("asset", "registry", name), true)).ToArray();
             using var rsa = RSA.Create(2048);
@@ -87,10 +90,26 @@ namespace IdentityAccess.Tests.PostgreSql
             var sibling = await ServiceOperationNativeScenario.PrepareClientAsync(factory, route, principal, siblingKey, ct, placement);
             var targets = new Dictionary<string, ResourceScopeReference>();
             var resources = new PostgreSqlResourceScopeStore(factory);
+            Guid? home = null;
+            Guid? away = null;
+            Guid? foreignHome = null;
+            if (relocation)
+            {
+                async Task<Guid> GroupAsync(TenantReference owner, string key)
+                {
+                    var group = new ResourceScopeReference(owner, app, Guid.NewGuid());
+                    await resources.CreateAsync(route, new ResourceScope(group, 1, new ResourceScopeTypeKey("division"),
+                        key, "Division " + key, null), ct);
+                    return group.ResourceScopeId;
+                }
+                home = await GroupAsync(tenant, "west");
+                away = await GroupAsync(tenant, "east");
+                foreignHome = await GroupAsync(foreign, "west");
+            }
             foreach (var name in new[] { "A", "B", "C", "D", "E", "F" })
             {
                 var target = new ResourceScopeReference(name == "D" ? foreign : tenant, app, Guid.NewGuid());
-                await resources.CreateAsync(route, new ResourceScope(target, 1, type, name, "Business " + name, null), ct);
+                await resources.CreateAsync(route, new ResourceScope(target, 1, type, name, "Business " + name, name == "D" ? foreignHome : home), ct);
                 targets.Add(name, target);
             }
             await GrantAsync(factory, route, principal, catalog, targets, ct);
@@ -165,6 +184,9 @@ namespace IdentityAccess.Tests.PostgreSql
             using var tlsKey = RSA.Create(2048);
             using var certificate = Certificate(tlsKey);
             var wrongExternal = new ServiceMandateBinding(Guid.NewGuid(), policies[0], targets["B"], "A");
+            var removal = relocation ? ServiceMandatePlan.Prepare(store,
+                new ServiceMandateChange(Guid.NewGuid(), "membership", "remove", null, null),
+                policies[0], bindings, new HashSet<Guid> { targets["F"].ResourceScopeId }) : null;
             WebApplication BuildHost()
             {
                 var authentication = sibling.CreateTokens();
@@ -183,6 +205,8 @@ namespace IdentityAccess.Tests.PostgreSql
                 builder.WebHost.UseKestrel(k => k.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(certificate)));
                 var application = builder.Build();
                 ServiceTokenHttpEndpoints.Map(application, runtime, TimeProvider.System);
+                if (removal is not null)
+                    ServiceIdentityAdministrationHttpEndpoints.MapMandateReviews(application, runtime, [removal]);
                 new EffectiveServiceMandateEndpoint(gate, bindings.Append(wrongExternal)
                     .Select(b => b with { Policy = prepared[b.Policy] })).Map(application);
                 return application;
@@ -231,7 +255,7 @@ namespace IdentityAccess.Tests.PostgreSql
             var audits = new System.Collections.Concurrent.ConcurrentDictionary<Guid, byte>();
             var client = http;
             async Task CheckAsync(ServiceMandatePolicy policy, string name, string? source, string? alternate = null, Guid? bindingId = null,
-                bool unavailable = false)
+                bool unavailable = false, long? expectedVersion = null)
             {
                 var policyId = bindingId ?? bindings.First(b => ReferenceEquals(b.Policy, policy)).PolicyId;
                 var resourceId = targets[name].ResourceScopeId;
@@ -260,6 +284,8 @@ namespace IdentityAccess.Tests.PostgreSql
                 Assert.Equal("SERVICE_OPERATION_CHECK_V2", row.GetProperty("kind").GetString());
                 Assert.Equal("allowed", row.GetProperty("decision").GetString());
                 Assert.Equal(source, row.GetProperty("source").GetString());
+                if (expectedVersion.HasValue)
+                    Assert.Equal(expectedVersion.Value, row.GetProperty("resourceVersion").GetInt64());
                 Assert.Equal(app.Value, row.GetProperty("applicationKey").GetString());
                 Assert.Equal(scope, row.GetProperty("identityScopeId").GetGuid());
                 Assert.Equal(principal.ServicePrincipalId, row.GetProperty("servicePrincipalId").GetGuid());
@@ -302,6 +328,63 @@ namespace IdentityAccess.Tests.PostgreSql
             await CheckAsync(first, "A", null, otherToken.Bearer);
             await CheckAsync(first, "B", null, bindingId: wrongExternal.PolicyId);
             output.WriteLine("Sibling client and false external target refused.");
+            if (removal is not null)
+            {
+                Assert.NotNull(home);
+                Assert.NotNull(away);
+                Assert.NotEqual(home, away);
+                var preview = await removal.RunAsync(route, null, null, ct);
+                Assert.NotNull(preview);
+                var path = $"/api/v1/identity-scopes/{scope:D}/applications/{app.Value}/service-identity/mandate-plans/{removal.Id:D}";
+                foreach (var action in new[] { "preview", "approve" })
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Post, path + "/" + action);
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+                    if (action == "approve")
+                        request.Content = System.Net.Http.Json.JsonContent.Create(new { expectedDigest = preview.Digest });
+                    using var response = await http.SendAsync(request, ct);
+                    Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+                }
+                var unchanged = await removal.RunAsync(route, null, null, ct);
+                Assert.NotNull(unchanged);
+                Assert.Equal(preview.Digest, unchanged.Digest);
+                output.WriteLine("Machine token refused on human preview and approval. Review digest unchanged.");
+                await using var monitor = (NpgsqlConnection)await factory.OpenAsync(route, ct);
+                await using var allowed = new NpgsqlCommand("""
+                    SELECT count(*) FROM identity_access.service_authorization_events
+                    WHERE token_id=@token AND decision=4
+                    """, monitor);
+                allowed.Parameters.AddWithValue("token", tokenId);
+                async Task MoveAsync(Guid? parent, long version)
+                {
+                    await resources.UpdateAsync(route, new ResourceScope(targets["F"], 1, type, "F", "Business F", parent),
+                        version, ct);
+                    var current = await resources.GetAsync(route, targets["F"], ct);
+                    Assert.NotNull(current);
+                    Assert.Equal(version + 1, current.Version);
+                    Assert.Equal(parent, current.Value.ParentResourceScopeId);
+                    var count = (long)(await allowed.ExecuteScalarAsync(ct))!;
+                    foreach (var policy in policies) await CheckAsync(policy, "F", null);
+                    Assert.Equal(count, (long)(await allowed.ExecuteScalarAsync(ct))!);
+                    await CheckAsync(first, "B", "Tenant");
+                    await CheckAsync(first, "A", "Exact");
+                }
+                await CheckAsync(first, "F", "Tenant", expectedVersion: 1);
+                await MoveAsync(away, 1);
+                await MoveAsync(home, 2);
+                using (var approval = new Activity("fixture-stale-approval").Start())
+                {
+                    var actor = Attribute(approval);
+                    await Assert.ThrowsAsync<IdentityConcurrencyException>(async () =>
+                    {
+                        await removal.RunAsync(route, preview.Digest, actor, ct);
+                    });
+                }
+                var refreshed = await ApplyAsync(first, "membership", "enroll", "F");
+                Assert.Equal(6, refreshed.Added);
+                foreach (var policy in policies) await CheckAsync(policy, "F", "Tenant", expectedVersion: 3);
+                output.WriteLine("F moved and returned. Twelve checks denied, stale approval refused, six reviewed admissions on version 3.");
+            }
             if (applications)
             {
                 var probe = new ApplicationProbe(http, bearer, bindings.First(b => ReferenceEquals(b.Policy, first)).PolicyId,
@@ -344,10 +427,10 @@ namespace IdentityAccess.Tests.PostgreSql
             }
             await CheckAsync(first, "A", "Exact");
             await CheckAsync(policies[^1], "B", "Exact");
-            await resources.UpdateAsync(route, new ResourceScope(targets["E"], 1, type, "E", "Business E", null,
+            await resources.UpdateAsync(route, new ResourceScope(targets["E"], 1, type, "E", "Business E", home,
                 ResourceScopeStatus.Disabled), 1, ct);
             await CheckAsync(policies[1], "E", null);
-            await resources.UpdateAsync(route, new ResourceScope(targets["E"], 1, type, "E", "Business E", null,
+            await resources.UpdateAsync(route, new ResourceScope(targets["E"], 1, type, "E", "Business E", home,
                 ResourceScopeStatus.Active), 2, ct);
             await CheckAsync(policies[1], "E", null);
             output.WriteLine("Disabled and reactivated resource denied without re-enrollment.");
@@ -503,7 +586,7 @@ namespace IdentityAccess.Tests.PostgreSql
 
         private static async Task<RegisteredApplicationSecurityModel> SeedAsync(PostgreSqlConnectionFactory factory,
             ResolvedDatabaseRoute route, ServicePrincipalReference principal,
-            ResourceScopeTypeKey type, CancellationToken token)
+            ResourceScopeTypeKey type, CancellationToken token, bool relocation)
         {
             var app = route.Request.Application;
             var scope = route.Request.IdentityScopeId;
@@ -516,11 +599,23 @@ namespace IdentityAccess.Tests.PostgreSql
             await principals.CreateAsync(route, new ServicePrincipal(principal, app, "Service fixture"), token);
             await principals.TransitionAsync(route, principal, ServicePrincipalStatus.Pending, ServicePrincipalStatus.Active, 1, token);
             await using var db = (NpgsqlConnection)await factory.OpenAsync(route, token);
+            if (relocation)
+            {
+                await using var division = new NpgsqlCommand("""
+                    INSERT INTO identity_access.application_scope_types
+                    (identity_scope_id, application_key, model_version, scope_type_key, display_name, can_attach_to_tenant)
+                    VALUES (@scope, @app, 1, 'division', 'Fixture division', TRUE)
+                    """, db);
+                division.Parameters.AddWithValue("scope", scope);
+                division.Parameters.AddWithValue("app", app.Value);
+                await division.ExecuteNonQueryAsync(token);
+            }
             await using var seed = new NpgsqlCommand("""
                 INSERT INTO identity_access.application_scope_types
-                (identity_scope_id, application_key, model_version, scope_type_key, display_name, can_attach_to_tenant)
-                VALUES (@scope, @app, 1, @type, 'Fixture business', TRUE)
+                (identity_scope_id, application_key, model_version, scope_type_key, display_name, can_attach_to_tenant, parent_scope_type_key)
+                VALUES (@scope, @app, 1, @type, 'Fixture business', NOT @nested, CASE WHEN @nested THEN 'division' END)
                 """, db);
+            seed.Parameters.AddWithValue("nested", relocation);
             seed.Parameters.AddWithValue("scope", scope);
             seed.Parameters.AddWithValue("app", app.Value);
             seed.Parameters.AddWithValue("type", type.Value);
