@@ -117,6 +117,9 @@ namespace IdentityAccess.Tests.Authorization
         [InlineData("wrong-type")]
         [InlineData("scope-disabled")]
         [InlineData("scope-missing")]
+        [InlineData("same-tenant-other-resource")]
+        [InlineData("other-tenant-same-resource-id")]
+        [InlineData("scope-replaced-after-audit")]
         [InlineData("scope-changed")]
         [InlineData("scope-failure")]
         [InlineData("rbac-denied")]
@@ -150,7 +153,17 @@ namespace IdentityAccess.Tests.Authorization
                 variant == "foreign-client" ? new ServiceClientPlacement(Guid.NewGuid(), f.Placement.Principal, f.Placement.Application) : f.Placement,
                 operation, target, scopeType, "fixture-enterprise", f.Now.AddMinutes(-5),
                 variant == "expired" ? f.Now : f.Now.AddSeconds(120));
-            var record = new ResourceScope(target, variant == "wrong-model" ? 2 : catalog.Reference.Version,
+            // Hold type, external id and model constant. Only the authoritative reference differs.
+            var sibling = new ResourceScopeReference(tenant, f.Placement.Application, Guid.NewGuid());
+            var observedTarget = variant switch
+            {
+                "same-tenant-other-resource" => sibling,
+                "other-tenant-same-resource-id" => new ResourceScopeReference(
+                    new TenantReference(f.Placement.Principal.IdentityScopeId, Guid.NewGuid()),
+                    f.Placement.Application, target.ResourceScopeId),
+                _ => target
+            };
+            var record = new ResourceScope(observedTarget, variant == "wrong-model" ? 2 : catalog.Reference.Version,
                 variant == "wrong-type" ? new ResourceScopeTypeKey("other") : scopeType,
                 variant == "wrong-external-id" ? "other-enterprise" : mandate.ExternalResourceId, "Fixture", null,
                 variant == "scope-disabled" ? ResourceScopeStatus.Disabled : ResourceScopeStatus.Active);
@@ -171,6 +184,12 @@ namespace IdentityAccess.Tests.Authorization
                 Result = variant != "audit-failure",
                 AfterWrite = () =>
                 {
+                    if (variant == "scope-replaced-after-audit")
+                    {
+                        var other = new ResourceScope(sibling, catalog.Reference.Version, scopeType,
+                            mandate.ExternalResourceId, "Fixture", null, ResourceScopeStatus.Active);
+                        scopes.Current = new VersionedRecord<ResourceScope>(other, 1);
+                    }
                     if (variant == "scope-changed") scopes.Current = new VersionedRecord<ResourceScope>(record, 2);
                     if (variant == "token-revoked-after-audit") tokens.SuppressLookup = true;
                     if (variant == "expired-after-audit") f.Now = mandate.ExpiresAt!.Value;
@@ -235,7 +254,13 @@ namespace IdentityAccess.Tests.Authorization
                 Assert.Empty(scopes.Routes);
                 Assert.Equal(0, reader.Calls);
             }
-            if (variant == "scope-changed")
+            if (variant is "same-tenant-other-resource" or "other-tenant-same-resource-id")
+            {
+                Assert.Single(scopes.Routes);
+                Assert.Equal(0, reader.Calls);
+                Assert.Equal(0, adapter.CallCount);
+            }
+            if (variant is "scope-changed" or "scope-replaced-after-audit")
             {
                 Assert.Equal(2, scopes.Routes.Count);
                 Assert.Equal(2, audit.Events.Count);
