@@ -1,6 +1,6 @@
 import { IdentityAccessClient } from "@identity-access/client";
 import type {
-  IdentityAccessClientOptions, IdentityAccessServiceIdentityClient, IdentityAdministrationContext,
+  IdentityMandatePlanTarget, IdentityMandateReview, IdentityAccessClientOptions, IdentityAccessServiceIdentityClient, IdentityAdministrationContext,
   IdentityServiceAssignmentRecord, IdentityServiceAssignmentStatus, IdentityServicePage,
   IdentityServicePolicyCoordinates, IdentityServicePublicKeyRequest, IdentityServiceTransition,
 } from "@identity-access/client";
@@ -54,3 +54,12 @@ export function bindServiceOperationMandateAdministration(client: GenericIdentit
   };
 }
 export type GenericIdentityServiceOperationMandateAdministration = ReturnType<typeof bindServiceOperationMandateAdministration>;
+
+/** Bind only trusted human administration. Never send the credential to the view. */
+export function bindServiceMandateGovernance(client: GenericIdentityServiceIdentityClient, context: IdentityAdministrationContext) {
+  return {
+    preview: (target: IdentityMandatePlanTarget) => client.previewMandatePlan(context, target),
+    approve: (review: IdentityMandateReview) => client.approveMandatePlan(context, review),
+  };
+}
+export type GenericIdentityServiceMandateGovernance = ReturnType<typeof bindServiceMandateGovernance>;

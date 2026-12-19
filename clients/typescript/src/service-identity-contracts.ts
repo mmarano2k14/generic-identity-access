@@ -102,3 +102,68 @@ export interface IdentityServiceOperationMandateEntry {
   readonly template: IdentityServiceOperationMandateTemplate;
   readonly head: IdentityServiceOperationMandateHead | null;
 }
+
+/** Trusted consumer coordinates. Never build these from the check response. */
+export type IdentityExactMandateTarget = Omit<IdentityServiceOperationMandateTemplate, "notBefore" | "expiresAt" | "manifestSha256">;
+export type IdentityEffectiveMandateTarget = IdentityExactMandateTarget & {
+  readonly policyId: string;
+  readonly source: "Tenant" | "Exact";
+  readonly manifestSha256: string;
+  readonly resourceVersion: number;
+};
+interface IdentityOperationEvidence {
+  readonly decision: "allowed";
+  readonly auditEventId: string;
+  readonly tokenId: string;
+  readonly checkedAt: string;
+  readonly tokenExpiresAt: string;
+  readonly mandateExpiresAt: string | null;
+}
+export type IdentityExactMandateEvidence = IdentityExactMandateTarget & IdentityOperationEvidence & {
+  readonly kind: "SERVICE_OPERATION_CHECK_V1";
+};
+export type IdentityEffectiveMandateEvidence = IdentityEffectiveMandateTarget & IdentityOperationEvidence & {
+  readonly kind: "SERVICE_OPERATION_CHECK_V2";
+  readonly parentRevision: number | null;
+  readonly membershipRevision: number | null;
+  readonly serviceRevision: number | null;
+  readonly operationRevision: number | null;
+  readonly directRevision: number | null;
+};
+
+export interface IdentityMandatePlanTarget {
+  readonly planId: string;
+  readonly tenant: string;
+  readonly principal: string;
+  readonly client: string;
+  readonly stream: "parent" | "membership" | "operation" | "service";
+  readonly action: "issue" | "renew" | "revoke" | "enroll" | "remove" | "exclude" | "clear" | "inherit" | "direct";
+}
+export interface IdentityMandateImpact {
+  readonly resource: string;
+  readonly operation: string;
+  readonly expectedRevision: number;
+  readonly before: "None" | "Exact" | "Tenant";
+  readonly after: "None" | "Exact" | "Tenant";
+  readonly reason: string;
+  readonly serviceException: string | null;
+  readonly operationException: string | null;
+  readonly resourceVersion: number;
+  readonly parentId: string | null;
+  readonly parentVersion: number | null;
+  readonly starts: string | null;
+  readonly expires: string | null;
+}
+export interface IdentityMandateReview extends IdentityMandatePlanTarget {
+  readonly digest: string;
+  readonly resources: number;
+  readonly added: number;
+  readonly removed: number;
+  readonly impacts: readonly IdentityMandateImpact[];
+}
+export interface IdentityMandateReviewResult {
+  readonly approved: boolean;
+  readonly review: IdentityMandateReview;
+  readonly impact: "CANDIDATE_SELECTION_ONLY";
+  readonly executionAuthority: "NOT_GRANTED";
+}

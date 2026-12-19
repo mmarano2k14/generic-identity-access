@@ -44,6 +44,10 @@ export class IdentityAccessHttpTransport {
     this.#transport = transport;
   }
 
+  public requireHttps(): void {
+    if (this.#baseUrl.protocol !== "https:") throw new IdentityAccessClientError("configuration");
+  }
+
   public async requestJson<T>(
     path: string,
     options: IdentityAccessRequestOptions,

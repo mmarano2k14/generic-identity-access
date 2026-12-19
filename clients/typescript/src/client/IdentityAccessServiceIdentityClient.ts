@@ -1,3 +1,4 @@
+import { IdentityAccessMandateCodec as Mandates } from "./IdentityAccessMandateCodec.js";
 import type { IdentityAdministrationContext } from "../admin-contracts.js";
 import type {
   IdentityIssuedServiceToken, IdentityServiceAssignmentRecord, IdentityServiceAssignmentStatus,
@@ -6,6 +7,8 @@ import type {
   IdentityServicePrincipalStatus, IdentityServicePublicKeyRequest, IdentityServiceSession,
   IdentityServiceTokenRecord, IdentityServiceTransition, IdentityServiceOperationMandateTemplate,
   IdentityServiceOperationMandateHead, IdentityServiceOperationMandateEntry,
+  IdentityExactMandateTarget, IdentityEffectiveMandateTarget, IdentityExactMandateEvidence,
+  IdentityEffectiveMandateEvidence, IdentityMandatePlanTarget, IdentityMandateReview, IdentityMandateReviewResult,
 } from "../service-identity-contracts.js";
 import { IdentityAccessClientError } from "../errors.js";
 import { IdentityAccessHttpTransport } from "./IdentityAccessHttpTransport.js";
@@ -44,6 +47,55 @@ export class IdentityAccessServiceIdentityClient {
       return { accessToken: token, tokenType: "Bearer", tokenId: uuid(row.token_id),
         expiresIn, expiresAt: V.timestamp(row.expires_at) };
     });
+  }
+
+  /** Explicit V1 only. No downgrade, replay or cached authorization. */
+  async checkExactMandate(issued: IdentityIssuedServiceToken, expected: IdentityExactMandateTarget,
+    signal?: AbortSignal): Promise<IdentityExactMandateEvidence> {
+    this.#http.requireHttps();
+    const token = {...issued}, pins = {...expected}, bearer = serviceBearer(token.accessToken);
+    if ("policyId" in pins || "source" in pins) throw new IdentityAccessClientError("configuration");
+    Mandates.target(pins, token, bearerClient(bearer));
+    const started = Date.now();
+    return this.#http.requestJson("api/v1/service-identity/mandates/" + pins.mandateId + "/" + pins.mandateVersion + "/check", {
+      method:"POST", acceptedStatuses:[200], headers:{Authorization:"Bearer " + bearer},
+      ...(signal === undefined ? {} : {signal}),
+    }, value => Mandates.proof(value, pins, token, started, 1));
+  }
+
+  /** Server-side V2 verification. No fallback to a different source or endpoint. */
+  async checkEffectiveMandate(issued: IdentityIssuedServiceToken, expected: IdentityEffectiveMandateTarget,
+    signal?: AbortSignal): Promise<IdentityEffectiveMandateEvidence> {
+    this.#http.requireHttps();
+    const token = {...issued}, pins = {...expected}, bearer = serviceBearer(token.accessToken);
+    Mandates.target(pins, token, bearerClient(bearer));
+    Mandates.effective(pins);
+    const started = Date.now();
+    return this.#http.requestJson("api/v2/service-identity/policies/" + pins.policyId + "/resources/" + pins.resourceScopeId + "/check", {
+      method:"POST", acceptedStatuses:[200], headers:{Authorization:"Bearer " + bearer},
+      ...(signal === undefined ? {} : {signal}),
+    }, value => Mandates.proof(value, pins, token, started, 2));
+  }
+
+  async previewMandatePlan(context: IdentityAdministrationContext, target: IdentityMandatePlanTarget,
+    signal?: AbortSignal): Promise<IdentityMandateReviewResult> {
+    this.#http.requireHttps();
+    requireHumanCredential(context);
+    const pins = {...target};
+    Mandates.plan(pins);
+    return this.#admin.postAction(base(context) + "/mandate-plans/" + pins.planId + "/preview",
+      context, value => Mandates.review(value, pins), signal);
+  }
+
+  async approveMandatePlan(context: IdentityAdministrationContext, preview: IdentityMandateReview,
+    signal?: AbortSignal): Promise<IdentityMandateReviewResult> {
+    this.#http.requireHttps();
+    requireHumanCredential(context);
+    Mandates.plan(preview);
+    const reviewed = Mandates.review({approved:false, review:preview, impact:"CANDIDATE_SELECTION_ONLY",
+      executionAuthority:"NOT_GRANTED"}, preview).review;
+    return this.#admin.postJsonAction(base(context) + "/mandate-plans/" + reviewed.planId + "/approve",
+      context, {expectedDigest:reviewed.digest}, value => Mandates.review(value, reviewed, reviewed), signal);
   }
 
   /** Online validation of the presented service bearer. Identity evidence is not a permission or execution lease. */
@@ -203,6 +255,11 @@ export class IdentityAccessServiceIdentityClient {
   }
 }
 
+function requireHumanCredential(context: IdentityAdministrationContext): void {
+  const credential = context.credential;
+  const value = credential.kind === "bearer" ? credential.accessToken : credential.sessionToken;
+  if (/^sat1_/iu.test(V.token(value))) throw new IdentityAccessClientError("configuration");
+}
 function requireMatch(condition: boolean): void {
   if (!condition) throw new IdentityAccessClientError("protocol");
 }
