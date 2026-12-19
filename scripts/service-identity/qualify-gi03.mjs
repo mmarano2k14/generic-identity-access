@@ -13,7 +13,7 @@ const files=readdirSync(join(root,folder)).filter(f=>f.endsWith(".sql")).sort();
 assert.deepEqual(files.map(f=>f.slice(0,4)),Array.from({length:37},(_,i)=>String(i+1).padStart(4,"0")));
 const candidate=read("docs/service-identity/schema-candidates/0038_tenant_mandate_governance.sql");
 
-async function exercise(sql){
+async function exercise(sql,resolver=false){
   const id=()=>"'"+randomUUID()+"'";
   const scope=id(),tenant=id(),other=id(),client=id(),principal=id(),a=id(),b=id(),parent=id(),legacy=id();
   const model="repeat('a',64)";
@@ -54,6 +54,11 @@ async function exercise(sql){
     event("parent",key,none,rev,act,[mid,version,from,until].join(","));
   const member=(resource,n,action)=>event("membership",null,resource,n,action);
   const op=(resource,n,action)=>event("operation",key,resource,n,action);
+  if(resolver){
+    const {probes}=await import("./gi04/probes.mjs");
+    return probes({read,sql,scope,principal,client,tenant,other,a,b,legacy,parent,key,model,
+      issue,member,op,event,A,B,start,id});
+  }
   let refusals=0;
   const refuse=async(statement,...codes)=>{
     await assert.rejects(sql(statement),e=>codes.includes(e.code));refusals++;
@@ -115,15 +120,16 @@ function docker(args,input=""){
     child.stdin.end(input);
   });
 }
-assert.deepEqual(process.argv.slice(2),["--docker"]);
+const resolver=process.argv[3]==="--resolver";
+assert.deepEqual(process.argv.slice(2),resolver?["--docker","--resolver"]:["--docker"]);
 const container=await docker(["run","--rm","--network","none","-d","--user","postgres","--entrypoint","sleep","postgres:17-alpine","600"]);
 assert.match(container,/^[0-9a-f]{64}$/);
 let result;
 try{
   await docker(["exec",container,"sh","-ec",`initdb -D /tmp/gi03 -U postgres --locale=C -E UTF8 --auth-local=trust --auth-host=reject
     pg_ctl -D /tmp/gi03 -l /tmp/gi03.log -o "-h '' -k /tmp" -w start`]);
-  result=await exercise(input=>docker(["exec","-i",container,"psql","-X","-qAt","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose","-h","/tmp","-U","postgres","-d","postgres"],input));
+  result=await exercise(input=>docker(["exec","-i",container,"psql","-X","-qAt","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose","-h","/tmp","-U","postgres","-d","postgres"],input),resolver);
 }finally{
   await docker(["rm","-f","-v",container]);
 }
-console.log(result);
+console.log(resolver?(await import("./gi04/probes.mjs")).verify(root,result):result);

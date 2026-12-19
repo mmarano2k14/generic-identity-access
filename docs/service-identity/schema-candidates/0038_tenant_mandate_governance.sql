@@ -143,3 +143,8 @@ FROM identity_access.service_governance_events
 ORDER BY identity_scope_id,application_key,service_principal_id,client_registration_id,
     tenant_id,stream_kind,coalesce(operation_key,''),coalesce(resource_scope_id::text,''),revision DESC;
 REVOKE ALL ON identity_access.service_governance_events, identity_access.service_governance_heads FROM PUBLIC;
+
+-- Bound the reverse lookup of existing V1 identities to one placement and resource.
+CREATE INDEX ix_governance_direct_lookup ON identity_access.service_operation_mandate_events
+    (identity_scope_id,application_key,service_principal_id,client_registration_id,tenant_id,
+     resource_scope_id,operation_key,mandate_id,revision DESC);
