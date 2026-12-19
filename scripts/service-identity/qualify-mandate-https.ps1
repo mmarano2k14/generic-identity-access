@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$RbacReferenceDirectory, [switch]$Recovery, [switch]$Sdk, [switch]$Applications, [switch]$Relocation, [switch]$Administration, [switch]$Load)
+param([string]$RbacReferenceDirectory, [switch]$Recovery, [switch]$Sdk, [switch]$Applications, [switch]$Relocation, [switch]$Administration, [switch]$Load, [switch]$Rollback, [string]$ReportRoot)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
@@ -7,6 +7,7 @@ Push-Location $root
 $container = $null
 $owned = $false
 try {
+    if ($Rollback -and ($Load -or $Administration -or $Relocation -or $Applications -or $Sdk -or $Recovery)) { throw "Run -Rollback separately" }
     if ($Load -and ($Administration -or $Relocation -or $Applications -or $Sdk -or $Recovery)) { throw "Run -Load separately" }
     if ($Administration -and ($Relocation -or $Applications -or $Sdk -or $Recovery)) { throw "Run -Administration separately" }
     if ($Relocation -and ($Applications -or $Sdk -or $Recovery)) { throw "Run -Relocation separately" }
@@ -34,7 +35,8 @@ try {
     & dotnet build $project -c Release @flags
     if ($LASTEXITCODE -ne 0) { throw 'Native test build failed' }
     $settings = Join-Path $root 'tests\IdentityAccess.Tests\bin\Release\net10.0\mandate-https-fixture.json'
-    $out = Join-Path ([IO.Path]::GetTempPath()) ('mandate-https-' + [guid]::NewGuid().ToString('N'))
+    $parent = if ($ReportRoot) { (Resolve-Path -LiteralPath $ReportRoot).Path } else { [IO.Path]::GetTempPath() }
+    $out = Join-Path $parent ('mandate-https-' + [guid]::NewGuid().ToString('N'))
     $endpoint = & docker context inspect --format '{{.Endpoints.docker.Host}}'
     if ($LASTEXITCODE -ne 0 -or $endpoint -notmatch '^(npipe:|unix:)') { throw 'Local Docker engine required' }
     $lifetime = if ($Load) { 1500 } else { 900 }
@@ -51,7 +53,9 @@ try {
         $stream.Write($bytes,0,$bytes.Length)
     } finally { $stream.Dispose() }
     Write-Host "MANDATE_HTTPS_REPORT $out"
-    $case = if ($Load) {
+    $case = if ($Rollback) {
+        'Rollback_quarantines_migrated_tenant_and_preserves_history'
+    } elseif ($Load) {
         'Compare_exact_and_tenant_mandates_at_scale'
     } elseif ($Administration) {
         'Human_sessions_review_and_approve_with_scope_rbac'
@@ -96,7 +100,9 @@ try {
     }
     Pop-Location
 }
-if ($Load) {
+if ($Rollback) {
+    Write-Host 'GI10_ROLLBACK_GREEN V1_ALLOWED=6 QUARANTINED=8 PARENT_REFUSED=1 HISTORY=UNCHANGED V2_RESTORED=1'
+} elseif ($Load) {
     Write-Host 'GI09G_MANDATE_LOAD_GREEN BUSINESSES=1,10,100,1000 MODES=2 MEASURED=960'
 } elseif ($Administration) {
     Write-Host 'GI09F_HUMAN_REVIEW_GREEN HTTPS=LOOPBACK LOCAL_SESSIONS=2 READER_WRITE=403 CONFLICTS=2 APPROVED=1 EXCLUDED=6 LOGOUT=401'

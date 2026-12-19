@@ -55,8 +55,11 @@ namespace IdentityAccess.Tests.PostgreSql
         [Fact]
         public Task Compare_exact_and_tenant_mandates_at_scale() => RunAsync(false, measure: true);
 
+        [Fact]
+        public Task Rollback_quarantines_migrated_tenant_and_preserves_history() => RunAsync(false, rollback: true);
+
         private async Task RunAsync(bool recovery, bool sdk = false, bool applications = false, bool relocation = false,
-            bool administration = false, bool measure = false)
+            bool administration = false, bool measure = false, bool rollback = false)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             timeout.CancelAfter(TimeSpan.FromMinutes(measure ? 20 : 6));
@@ -90,14 +93,14 @@ namespace IdentityAccess.Tests.PostgreSql
                 }
                 return;
             }
-            await RunApplicationAsync(factory, route, tenant, foreign, settings, rbac, recovery, sdk, applications, null, ct, relocation, administration);
+            await RunApplicationAsync(factory, route, tenant, foreign, settings, rbac, recovery, sdk, applications, null, ct, relocation, administration, rollback: rollback);
         }
 
         private async Task RunApplicationAsync(PostgreSqlConnectionFactory factory, ResolvedDatabaseRoute route,
             TenantReference tenant, TenantReference foreign, MandateHttpsFixture settings,
             MultiplexedRbacAuthorizationAdapter rbac, bool recovery, bool sdk, bool applications,
             ApplicationProbe? peer, CancellationToken ct, bool relocation = false, bool administration = false,
-            MandateLoadComparison? load = null)
+            MandateLoadComparison? load = null, bool rollback = false)
         {
             var app = route.Request.Application;
             var scope = route.Request.IdentityScopeId;
@@ -165,7 +168,7 @@ namespace IdentityAccess.Tests.PostgreSql
                                 pair.Value, type, pair.Key, start, null));
                     continue;
                 }
-                foreach (var name in new[] { "A", "B" })
+                foreach (var name in rollback ? new[] { "A", "B", "D" } : new[] { "A", "B" })
                 {
                     if (name == "B" && operation.OperationKey is not ("capture" or "publish")) continue;
                     var template = new ServiceOperationMandate(Guid.NewGuid(), 1, true, placement, operation,
@@ -232,7 +235,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 review = new MandateAdministrationScenario(factory, route, catalog, rbac, exclusion);
                 await review.SeedAsync(ct);
             }
-            WebApplication BuildHost()
+            WebApplication BuildHost(ServiceOperationMandate[]? legacyOnly = null)
             {
                 var authentication = sibling.CreateTokens();
                 var gate = new ServiceOperationAuthorizationGate(authentication, new ServiceCapabilityAuthorizationEvaluator(
@@ -245,14 +248,25 @@ namespace IdentityAccess.Tests.PostgreSql
                     p.Operation, type, p.ParentId, direct, liveRegistry, liveResources, TimeProvider.System, liveResolver.ResolveAsync));
                 ServiceIdentityAdministration[] admins = review is null ? [] :
                     [review.Prepare(liveRegistry, direct, placement, sibling.Placement)];
-                var runtime = new ServiceIdentityHostRuntime(authentication, gate, admins, direct, liveRegistry);
+                var runtime = new ServiceIdentityHostRuntime(authentication, gate, admins,
+                    legacyOnly is null ? direct : legacyOnly, liveRegistry);
                 var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions { Args = [] });
                 builder.Logging.ClearProviders();
                 builder.Services.AddRouting();
+                if (legacyOnly is not null)
+                {
+                    builder.Services.AddSingleton<IResourceScopeStore>(liveResources);
+                    builder.Services.AddSingleton(TimeProvider.System);
+                }
                 builder.WebHost.UseKestrel(k => k.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(certificate)));
                 var application = builder.Build();
                 review?.Map(application, runtime);
                 ServiceTokenHttpEndpoints.Map(application, runtime, TimeProvider.System);
+                if (legacyOnly is not null)
+                {
+                    ServiceOperationMandateHttpEndpoints.Map(application, runtime);
+                    return application;
+                }
                 if (removal is not null)
                     ServiceIdentityAdministrationHttpEndpoints.MapMandateReviews(application, runtime, [removal]);
                 new EffectiveServiceMandateEndpoint(gate, bindings.Append(wrongExternal)
@@ -504,7 +518,41 @@ namespace IdentityAccess.Tests.PostgreSql
             await CheckAsync(policies[1], "E", null);
             output.WriteLine("Disabled and reactivated resource denied without re-enrollment.");
             await using var db = (NpgsqlConnection)await factory.OpenAsync(route, ct);
+            if (rollback)
+            {
+                await ApplyAsync(first, "service", "exclude", "B");
+                foreach (var policy in policies) await CheckAsync(policy, "B", null);
+                await CheckAsync(policies[1], "F", "Tenant");
+            }
             await host.StopAsync(ct);
+            if (rollback)
+            {
+                var history = await MandateRollbackProbe.HistoryAsync(db, ct);
+                await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                {
+                    await MandateRollbackProbe.InventoryAsync(db, tenant, direct, ct);
+                });
+                var reviewed = await MandateRollbackProbe.InventoryAsync(db, foreign, direct, ct);
+                await using (var legacy = BuildHost(reviewed))
+                {
+                    await legacy.StartAsync(ct);
+                    using var old = Connect(legacy);
+                    await MandateRollbackProbe.VerifyAsync(old, db, bearer, tokenId, tenant, foreign, direct,
+                        policies[1].ParentId!.Value, idsByPolicy[policies[1]], targets["F"].ResourceScopeId, ct);
+                    await legacy.StopAsync(ct);
+                }
+                Assert.Equal(history, await MandateRollbackProbe.HistoryAsync(db, ct));
+                await using var restored = BuildHost();
+                await restored.StartAsync(ct);
+                using var resumed = Connect(restored);
+                client = resumed;
+                foreach (var policy in policies) await CheckAsync(policy, "B", null);
+                await CheckAsync(first, "F", null);
+                await CheckAsync(policies[1], "F", "Tenant");
+                await CheckAsync(first, "A", "Exact");
+                await restored.StopAsync(ct);
+                output.WriteLine("Rollback preserved V2 history and allowed only six V1 checks on the untouched tenant. Exclusion and revocation survived restoration.");
+            }
             if (recovery)
             {
                 await using var restarted = BuildHost();
