@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode } from "react";
+import type { ServiceMandateGovernance } from "./ServiceMandateGovernancePanel";
 import { ServiceOperationMandates, type ServiceOperationMandateActions } from "./ServiceOperationMandates";
 import { ServiceIdentityHelp } from "./ServiceIdentityHelp";
 import type { GenericIdentityServiceIdentityAdministration } from "@generic-identity/auth";
@@ -18,6 +19,7 @@ export interface ServiceIdentityAdministrationPageProps {
   /** Optional first authenticated page, requested by the host with offset 0 and limit 50. */
   readonly initialPrincipals?: readonly IdentityServicePrincipalRecord[];
   readonly mandateActions?: ServiceOperationMandateActions | undefined;
+  readonly mandateGovernance?: ServiceMandateGovernance | undefined;
   readonly canManageMandates?: boolean;
   readonly initialSection?: Section;
 }
@@ -70,7 +72,7 @@ function Toolbar({ description, children }: { description: string; children: Rea
 }
 
 /** Reusable administration workspace; no client-side grants, implicit activation or invented inventories. */
-export function ServiceIdentityAdministrationPage({ actions, canManage = {}, initialPrincipals, mandateActions, canManageMandates = false, initialSection = "principals" }: ServiceIdentityAdministrationPageProps) {
+export function ServiceIdentityAdministrationPage({ actions, canManage = {}, initialPrincipals, mandateActions, mandateGovernance, canManageMandates = false, initialSection = "principals" }: ServiceIdentityAdministrationPageProps) {
   const [section, setSection] = useState<Section>(initialSection === "mandates" && !mandateActions ? "principals" : initialSection);
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
@@ -312,7 +314,7 @@ export function ServiceIdentityAdministrationPage({ actions, canManage = {}, ini
       </IdentityPanel> : null}
 
       {section === "mandates" && mandateActions ? <ServiceOperationMandates key={principalId || "all"} actions={mandateActions}
-        principalId={principalId || null} canManage={canManageMandates} /> : null}
+        principalId={principalId || null} canManage={canManageMandates} governance={mandateGovernance} /> : null}
       <div className="gi-service-note"><strong>Governed enrollment:</strong> principal → reserved client → public verification key → explicit policy assignment. Each lifecycle transition is independent. Registration and activation never bypass backend authorization.</div>
 
       {drawer ? <IdentityDrawer key={drawer.kind} open title={editor?.title ?? (drawer.kind === "details" || drawer.kind === "confirm" ? drawer.title : "Service identity")}

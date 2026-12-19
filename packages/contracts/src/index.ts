@@ -32,6 +32,7 @@ export type {
   IdentityServiceKeyRecord, IdentityServicePolicyCoordinates, IdentityServiceAssignmentRecord,
   IdentityServiceTokenRecord, IdentityServiceSession, IdentityServiceTransition,
   IdentityServicePage, IdentityServicePublicKeyRequest, IdentityServiceOperationMandateTemplate,
+  IdentityMandatePlanTarget, IdentityMandateReview, IdentityMandateReviewResult, IdentityMandateImpact,
   IdentityServiceOperationMandateHead, IdentityServiceOperationMandateEntry,
 } from "@identity-access/client";
 

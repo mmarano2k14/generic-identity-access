@@ -1,5 +1,7 @@
 "use client";
 
+import { ServiceMandateGovernancePanel, type ServiceMandateGovernance } from "./ServiceMandateGovernancePanel";
+export type { ServiceMandateGovernance, ServiceMandateOption } from "./ServiceMandateGovernancePanel";
 import { useEffect, useRef, useState } from "react";
 import { IdentityButton, IdentityDrawer, IdentityEmptyState, IdentityPanel, IdentityStatus, IdentityTable } from "../components/index";
 
@@ -26,7 +28,8 @@ function downloadHead(head: ServiceOperationMandateHead) {
 }
 
 /** Reusable Identity-owned directory. Head state is obtained only from the protected registry API. */
-export function ServiceOperationMandates({ actions, principalId, canManage }: {
+export function ServiceOperationMandates({ actions, principalId, canManage, governance }: {
+  governance?: ServiceMandateGovernance | undefined;
   actions: ServiceOperationMandateActions; principalId: string | null; canManage: boolean;
 }) {
   const [rows, setRows] = useState<readonly ServiceOperationMandateEntry[]>([]);
@@ -72,6 +75,11 @@ export function ServiceOperationMandates({ actions, principalId, canManage }: {
   }
   const h = selected?.head, t = selected?.template, current = h ?? t;
   return <IdentityPanel title="Operation mandates" description="Reviewed operation templates and their retained registry heads. A current head does not itself grant access.">
+    {governance ? <>
+      <ServiceMandateGovernancePanel governance={governance} principalId={principalId} canManage={canManage}
+        key={JSON.stringify([governance.contextKey, principalId, canManage])} />
+      <h3>Direct mandates</h3>
+    </> : null}
     {error ? <p role="alert" className="gi-form-error">{error}</p> : null}
     {notice ? <p role="status">{notice}</p> : null}
     <div className="gi-service-toolbar"><p>{principalId ? "Selected principal" : "All service principals"} · {rows.length} records on this page</p>
