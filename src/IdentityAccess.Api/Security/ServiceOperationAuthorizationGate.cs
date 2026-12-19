@@ -58,18 +58,34 @@ namespace IdentityAccess.Api.Security
             ArgumentNullException.ThrowIfNull(store);
             ArgumentNullException.ThrowIfNull(clock);
             return AuthorizeCoreAsync(bearer, mandate.Operation.OperationKey, mandate.Target.Tenant,
-                mandate.Target, new MandateFence(mandate, store, clock, registryCheck), cancellationToken);
+                mandate.Target, new MandateFence(clock, mandate.IsCurrent,
+                    (actor, operation, ct) => mandate.ReadScopeVersionAsync(actor, operation, store, clock, ct),
+                    registryCheck), cancellationToken);
         }
 
-        private sealed record MandateFence(ServiceOperationMandate Mandate, IResourceScopeStore Store, TimeProvider Clock,
-            Func<AuthenticatedServiceTokenContext, CancellationToken, Task<bool>>? RegistryCheck)
+        internal async Task<EffectiveMandateResult> AuthorizeEffectiveMandateAsync(string? bearer,
+            ServiceMandatePolicy policy, ResourceScopeReference target, ResourceScopeTypeKey type,
+            string externalId, CancellationToken token)
+        {
+            var check = new ServiceMandateAdmissionCheck(policy, target, type, externalId);
+            var fence = new MandateFence(policy.Clock, check.IsCurrent, check.ReadScopeAsync,
+                check.ConfirmAsync, check);
+            var result = await AuthorizeCoreAsync(bearer, policy.Operation.OperationKey, target.Tenant,
+                target, fence, token).ConfigureAwait(false);
+            return new(result, result.Admission is null ? null : check.Proof);
+        }
+
+        private sealed record MandateFence(TimeProvider Clock, Func<DateTimeOffset, bool> IsCurrent,
+            Func<AuthenticatedServiceTokenContext, ServiceOperationDefinition, CancellationToken, Task<long?>> ReadScope,
+            Func<AuthenticatedServiceTokenContext, CancellationToken, Task<bool>>? RegistryCheck,
+            ServiceMandateAdmissionCheck? Effective = null)
         {
             internal async Task<long?> ReadAsync(AuthenticatedServiceTokenContext actor,
                 ServiceOperationDefinition operation, CancellationToken token)
             {
                 if (RegistryCheck is not null && !await RegistryCheck(actor, token).ConfigureAwait(false))
                     return null;
-                return await Mandate.ReadScopeVersionAsync(actor, operation, Store, Clock, token).ConfigureAwait(false);
+                return await ReadScope(actor, operation, token).ConfigureAwait(false);
             }
         }
 
@@ -82,13 +98,13 @@ namespace IdentityAccess.Api.Security
             {
                 if (await confirm(actor, token).ConfigureAwait(false))
                     return null;
-                return await RecordAsync(actor, operation, tenant, target,
+                return await RecordAsync(fence, actor, operation, tenant, target,
                     ServiceOperationAuthorizationResult.Denied(), token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { throw; }
             catch
             {
-                return await RecordAsync(actor, operation, tenant, target,
+                return await RecordAsync(fence, actor, operation, tenant, target,
                     ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthorizationUnavailable),
                     token).ConfigureAwait(false);
             }
@@ -125,7 +141,7 @@ namespace IdentityAccess.Api.Security
                 operation.RequiresResource != (targetScope is not null) ||
                 (targetScope is not null &&
                     (targetScope.Tenant != tenant || targetScope.Application != actor.Application)))
-                return await RecordAsync(actor, operation, tenant, targetScope,
+                return await RecordAsync(fence, actor, operation, tenant, targetScope,
                     ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
 
             long? scopeVersion = null;
@@ -138,12 +154,12 @@ namespace IdentityAccess.Api.Security
                 catch (OperationCanceledException) { throw; }
                 catch
                 {
-                    return await RecordAsync(actor, operation, tenant, targetScope,
+                    return await RecordAsync(fence, actor, operation, tenant, targetScope,
                         ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthorizationUnavailable),
                         cancellationToken).ConfigureAwait(false);
                 }
                 if (scopeVersion is null)
-                    return await RecordAsync(actor, operation, tenant, targetScope,
+                    return await RecordAsync(fence, actor, operation, tenant, targetScope,
                         ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
             }
 
@@ -160,17 +176,17 @@ namespace IdentityAccess.Api.Security
             catch (OperationCanceledException) { throw; }
             catch
             {
-                return await RecordAsync(actor, operation, tenant, targetScope,
+                return await RecordAsync(fence, actor, operation, tenant, targetScope,
                     ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthorizationUnavailable),
                     cancellationToken).ConfigureAwait(false);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             if (evaluated.Decision == IdentityAuthorizationDecision.Denied)
-                return await RecordAsync(actor, operation, tenant, targetScope,
+                return await RecordAsync(fence, actor, operation, tenant, targetScope,
                     ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
             if (evaluated.Decision != IdentityAuthorizationDecision.Allowed)
-                return await RecordAsync(actor, operation, tenant, targetScope,
+                return await RecordAsync(fence, actor, operation, tenant, targetScope,
                     ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthorizationUnavailable, evaluated),
                     cancellationToken).ConfigureAwait(false);
 
@@ -185,21 +201,21 @@ namespace IdentityAccess.Api.Security
             catch (OperationCanceledException) { throw; }
             catch
             {
-                return await RecordAsync(actor, operation, tenant, targetScope,
+                return await RecordAsync(fence, actor, operation, tenant, targetScope,
                     ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthenticationUnavailable),
                     cancellationToken).ConfigureAwait(false);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             if (current is null)
-                return await RecordAsync(actor, operation, tenant, targetScope,
+                return await RecordAsync(fence, actor, operation, tenant, targetScope,
                     ServiceOperationAuthorizationResult.Unauthenticated(), cancellationToken).ConfigureAwait(false);
 
             var registryBeforeAudit = await ConfirmRegistryAsync(fence, current, operation, tenant, targetScope, cancellationToken)
                 .ConfigureAwait(false);
             if (registryBeforeAudit is not null) return registryBeforeAudit;
 
-            var recorded = await RecordAsync(current, operation, tenant, targetScope,
+            var recorded = await RecordAsync(fence, current, operation, tenant, targetScope,
                 ServiceOperationAuthorizationResult.Allowed(
                     new ServiceOperationAdmission(operation.OperationKey, current, request, Guid.NewGuid())),
                 cancellationToken).ConfigureAwait(false);
@@ -218,12 +234,12 @@ namespace IdentityAccess.Api.Security
                 catch (OperationCanceledException) { throw; }
                 catch
                 {
-                    return await RecordAsync(current, operation, tenant, targetScope,
+                    return await RecordAsync(fence, current, operation, tenant, targetScope,
                         ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuthorizationUnavailable),
                         cancellationToken).ConfigureAwait(false);
                 }
                 if (confirmedVersion != scopeVersion || confirmedVersion is null)
-                    return await RecordAsync(current, operation, tenant, targetScope,
+                    return await RecordAsync(fence, current, operation, tenant, targetScope,
                         ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
             }
 
@@ -236,8 +252,8 @@ namespace IdentityAccess.Api.Security
                 cancellationToken.ThrowIfCancellationRequested();
                 if (final is null)
                     return ServiceOperationAuthorizationResult.Unauthenticated();
-                if (fence is not null && !fence.Mandate.IsCurrent(fence.Clock.GetUtcNow()))
-                    return await RecordAsync(final, operation, tenant, targetScope,
+                if (fence is not null && !fence.IsCurrent(fence.Clock.GetUtcNow()))
+                    return await RecordAsync(fence, final, operation, tenant, targetScope,
                         ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
                 var registryFinal = await ConfirmRegistryAsync(fence, final, operation, tenant, targetScope, cancellationToken)
                     .ConfigureAwait(false);
@@ -247,8 +263,8 @@ namespace IdentityAccess.Api.Security
                 {
                     if (final.Registration.ExpiresAt <= fence.Clock.GetUtcNow())
                         return ServiceOperationAuthorizationResult.Unauthenticated();
-                    if (!fence.Mandate.IsCurrent(fence.Clock.GetUtcNow()))
-                        return await RecordAsync(final, operation, tenant, targetScope,
+                    if (!fence.IsCurrent(fence.Clock.GetUtcNow()))
+                        return await RecordAsync(fence, final, operation, tenant, targetScope,
                             ServiceOperationAuthorizationResult.Denied(), cancellationToken).ConfigureAwait(false);
                 }
                 return ServiceOperationAuthorizationResult.Allowed(new ServiceOperationAdmission(operation.OperationKey, final, request,
@@ -261,7 +277,7 @@ namespace IdentityAccess.Api.Security
             }
         }
 
-        private async Task<ServiceOperationAuthorizationResult> RecordAsync(AuthenticatedServiceTokenContext actor,
+        private async Task<ServiceOperationAuthorizationResult> RecordAsync(MandateFence? fence, AuthenticatedServiceTokenContext actor,
             ServiceOperationDefinition? operation, TenantReference tenant, ResourceScopeReference? target,
             ServiceOperationAuthorizationResult result, CancellationToken cancellationToken)
         {
@@ -285,10 +301,14 @@ namespace IdentityAccess.Api.Security
 
             try
             {
-                var auditEvent = new ServiceAuthorizationAuditEvent(result.Admission?.AuditEventId ?? Guid.NewGuid(), actor.Registration.Placement,
+                var eventId = result.Admission?.AuditEventId ?? Guid.NewGuid();
+                var auditEvent = new ServiceAuthorizationAuditEvent(eventId, actor.Registration.Placement,
                     actor.TokenId, operation is null ? null : new ApplicationKey(operation.OperationKey),
                     operation?.Model, operation?.Capability, safeTenant, safeTarget, decision, failure);
                 if (!await audit.TryWriteAsync(actor.Route, auditEvent, cancellationToken).ConfigureAwait(false))
+                    return ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuditUnavailable);
+                if (fence?.Effective is { } effective &&
+                    !await effective.RecordAsync(actor, eventId, result.Decision, cancellationToken).ConfigureAwait(false))
                     return ServiceOperationAuthorizationResult.Unavailable(ServiceOperationAuthorizationFailure.AuditUnavailable);
                 cancellationToken.ThrowIfCancellationRequested();
                 return result;

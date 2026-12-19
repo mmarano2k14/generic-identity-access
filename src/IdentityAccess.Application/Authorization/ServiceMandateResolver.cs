@@ -8,7 +8,11 @@ namespace IdentityAccess.Application.Authorization
         Guid Tenant, Guid Resource, string Type, string External, string Operation, int Model, string Manifest);
 
     public sealed record ServiceMandateObservation(string Action, long Revision, bool Pinned,
-        Guid? Mandate, int? Version, bool Current);
+        Guid? Mandate, int? Version, bool Current)
+    {
+        public DateTimeOffset? NotBefore { get; init; }
+        public DateTimeOffset? ExpiresAt { get; init; }
+    }
 
     public sealed record ServiceMandateSnapshot(ServiceMandateCoordinate Coordinate, long ResourceVersion,
         ServiceMandateObservation? Parent, ServiceMandateObservation? Membership, ServiceMandateObservation? Service,

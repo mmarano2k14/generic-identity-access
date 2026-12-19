@@ -133,8 +133,27 @@ namespace IdentityAccess.Tests.Authorization
         [InlineData("registry-after-audit")]
         [InlineData("registry-final")]
         [InlineData("registry-failure")]
+        [InlineData("effective-allowed")]
+        [InlineData("effective-exact")]
+        [InlineData("effective-same-token")]
+        [InlineData("effective-lookup-failure")]
+        [InlineData("effective-detail-failure")]
+        [InlineData("effective-audit-failure")]
+        [InlineData("effective-revoked-before-audit")]
+        [InlineData("effective-reenrolled-after-audit")]
+        [InlineData("effective-excluded-final")]
+        [InlineData("effective-scope-changed")]
+        [InlineData("effective-foreign-row")]
+        [InlineData("effective-wrong-parent")]
+        [InlineData("effective-pending-import")]
+        [InlineData("effective-token-revoked-after-audit")]
+        [InlineData("effective-expired-after-audit")]
+        [InlineData("effective-rbac-denied")]
+        [InlineData("effective-no-grants")]
         public async Task Mandate_checks_exact_live_resource_and_reuses_existing_rbac_gate(string variant)
         {
+            var effective = variant.StartsWith("effective-", StringComparison.Ordinal);
+            if (effective) variant = variant["effective-".Length..];
             using var f = new ServiceAuthenticationTestFixture();
             var token = TestContext.Current.CancellationToken;
             var tokens = new ServiceAccessTokenCompositionTestStore();
@@ -198,6 +217,99 @@ namespace IdentityAccess.Tests.Authorization
             var gate = new ServiceOperationAuthorizationGate(service,
                 new ServiceCapabilityAuthorizationEvaluator(new ServicePrincipalTestCatalogStore(catalog), reader,
                     new RbacTrnCompiler(), adapter), [operation], audit);
+
+            if (effective)
+            {
+                var parentId = Guid.NewGuid();
+                var direct = variant == "exact";
+                var calls = 0;
+                var revoked = false;
+                var details = new List<ServiceMandateAuditDetail>();
+                var head = new ServiceOperationMandateHead(mandate.MandateId, 1, 1,
+                    ServiceOperationMandateEventKind.Imported, f.Placement, operation.OperationKey,
+                    operation.Model, operation.ManifestSha256, target, scopeType, mandate.ExternalResourceId,
+                    mandate.NotBefore, mandate.ExpiresAt, f.Now);
+                Task<ServiceMandateResolution> Resolve(ResolvedDatabaseRoute route, ServiceMandateCoordinate coordinate,
+                    CancellationToken ct)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    Assert.Same(f.Route, route);
+                    calls++;
+                    if (variant == "lookup-failure") throw new IOException("Unavailable");
+                    var parent = new ServiceMandateObservation("issue", 1, true, parentId, 1, true)
+                    {
+                        NotBefore = mandate.NotBefore, ExpiresAt = mandate.ExpiresAt
+                    };
+                    if (revoked || (variant == "revoked-before-audit" && calls >= 2))
+                        parent = parent with { Action = "revoke", Revision = 2 };
+                    var member = new ServiceMandateObservation("enroll", 1, true, null, null, false);
+                    if (variant == "reenrolled-after-audit" && calls >= 3)
+                        member = member with { Revision = 3 };
+                    var row = new ServiceMandateSnapshot(coordinate, 1, parent, member,
+                        variant == "excluded-final" && calls == 4 ? new("exclude", 1, true, null, null, false) : null,
+                        null, direct ? [new("imported", 1, true, mandate.MandateId, 1, true)] : []);
+                    if (variant == "foreign-row") row = row with { Coordinate = coordinate with { Resource = Guid.NewGuid() } };
+                    return Task.FromResult(ServiceMandateResolver.Resolve(coordinate, row));
+                }
+                Task<bool> WriteDetail(ResolvedDatabaseRoute route, ServiceMandateAuditDetail detail, CancellationToken ct)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    Assert.Same(f.Route, route);
+                    details.Add(detail);
+                    return Task.FromResult(variant != "detail-failure");
+                }
+                var policyForService = new ServiceMandatePolicy(f.Placement, tenant, operation, scopeType,
+                    variant == "wrong-parent" ? Guid.NewGuid() : parentId,
+                    direct || variant == "pending-import" ? [mandate] : [],
+                    new ServiceOperationMandateRegistry(new ExactHeadStore(head), f), scopes, f, Resolve, WriteDetail);
+                var bearer = issued.RevealBearer();
+                Task<EffectiveMandateResult> Check() => gate.AuthorizeEffectiveMandateAsync(bearer, policyForService,
+                    target, scopeType, mandate.ExternalResourceId, token);
+                var outcome = await Check();
+                var decision = variant switch
+                {
+                    "allowed" or "exact" or "same-token" => ServiceOperationAuthorizationDecision.Allowed,
+                    "token-revoked-after-audit" => ServiceOperationAuthorizationDecision.Unauthenticated,
+                    "lookup-failure" or "detail-failure" or "audit-failure" => ServiceOperationAuthorizationDecision.TechnicalFailure,
+                    _ => ServiceOperationAuthorizationDecision.Denied
+                };
+                Assert.Equal(decision, outcome.Authorization.Decision);
+                if (decision == ServiceOperationAuthorizationDecision.Allowed)
+                {
+                    Assert.Equal(4, calls);
+                    var proof = Assert.IsType<EffectiveMandateProof>(outcome.Proof);
+                    Assert.Equal(direct ? ServiceMandatePath.Exact : ServiceMandatePath.Tenant, proof.Source);
+                    Assert.Equal(direct ? mandate.MandateId : parentId, proof.MandateId);
+                    Assert.Equal(target.ResourceScopeId, proof.Coordinate.Resource);
+                    Assert.Equal(tenant.TenantId, proof.Coordinate.Tenant);
+                    Assert.Equal(Assert.Single(audit.Events).EventId, proof.AuditEventId);
+                    Assert.Equal(proof, Assert.Single(details).Selection);
+                    Assert.Equal(proof.AuditEventId, outcome.Authorization.Admission!.AuditEventId);
+                    Assert.Equal(1, adapter.CallCount);
+                    if (variant == "same-token")
+                    {
+                        revoked = true;
+                        var second = await Check();
+                        Assert.Equal(ServiceOperationAuthorizationDecision.Denied, second.Authorization.Decision);
+                        Assert.Null(second.Proof);
+                        Assert.Equal(1, adapter.CallCount);
+                        Assert.Equal(ServiceMandateReason.ParentRequired, details.Last().Reason);
+                    }
+                }
+                else
+                {
+                    Assert.Null(outcome.Authorization.Admission);
+                    Assert.Null(outcome.Proof);
+                    if (variant is "pending-import" or "foreign-row" or "wrong-parent")
+                        Assert.Equal(0, reader.Calls);
+                    if (variant is "reenrolled-after-audit" or "excluded-final" or "scope-changed")
+                    {
+                        Assert.Equal(2, details.Count);
+                        Assert.Equal(ServiceOperationAuthorizationDecision.Denied, details[1].Decision);
+                    }
+                }
+                return;
+            }
 
             var registryCalls = 0;
             Task<bool> ConfirmRegistry(AuthenticatedServiceTokenContext actor, CancellationToken ct)
@@ -335,6 +447,16 @@ namespace IdentityAccess.Tests.Authorization
                 case "chunked": request.Headers["Transfer-Encoding"] = "chunked"; break;
             }
             Assert.Equal(variant == "valid", ServiceOperationMandateHttpEndpoints.IsHeadlessHttps(request));
+        }
+
+        private sealed class ExactHeadStore(ServiceOperationMandateHead head) : IServiceOperationMandateStore
+        {
+            public Task<ServiceOperationMandateHead?> GetHeadAsync(ResolvedDatabaseRoute route, Guid mandateId,
+                CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return Task.FromResult<ServiceOperationMandateHead?>(head.MandateId == mandateId ? head : null);
+            }
         }
 
         private sealed class ScopeStore(VersionedRecord<ResourceScope>? current) : IResourceScopeStore

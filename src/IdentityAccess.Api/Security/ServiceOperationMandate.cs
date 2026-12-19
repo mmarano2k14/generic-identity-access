@@ -27,12 +27,16 @@ namespace IdentityAccess.Api.Security
             actor.Application == Target.Application && operation.RequiresResource;
 
         internal bool MatchesResource(VersionedRecord<ResourceScope>? observed) =>
+            MatchesResource(observed, Target, Operation, ScopeType, ExternalResourceId);
+
+        internal static bool MatchesResource(VersionedRecord<ResourceScope>? observed, ResourceScopeReference target,
+            ServiceOperationDefinition operation, ResourceScopeTypeKey type, string externalId) =>
             observed is { Version: > 0 } &&
-            observed.Value.Reference == Target &&
+            observed.Value.Reference == target &&
             observed.Value.Status == ResourceScopeStatus.Active &&
-            observed.Value.ModelVersion == Operation.Model.Version &&
-            observed.Value.Type == ScopeType &&
-            string.Equals(observed.Value.ExternalResourceId, ExternalResourceId, StringComparison.Ordinal);
+            observed.Value.ModelVersion == operation.Model.Version &&
+            observed.Value.Type == type &&
+            string.Equals(observed.Value.ExternalResourceId, externalId, StringComparison.Ordinal);
 
         internal async Task<long?> ReadScopeVersionAsync(AuthenticatedServiceTokenContext actor,
             ServiceOperationDefinition operation, IResourceScopeStore store, TimeProvider clock,

@@ -7,9 +7,9 @@ using Npgsql;
 namespace IdentityAccess.Infrastructure.PostgreSql.Directory
 {
     // Isolated candidate. No DI registration and no V1 fallback on a failed lookup.
-    internal sealed class PostgreSqlServiceMandateResolver(IIdentityDatabaseConnectionFactory connections)
+    public sealed class PostgreSqlServiceMandateResolver(IIdentityDatabaseConnectionFactory connections)
     {
-        internal async Task<ServiceMandateResolution> ResolveAsync(ResolvedDatabaseRoute route,
+        public async Task<ServiceMandateResolution> ResolveAsync(ResolvedDatabaseRoute route,
             ServiceMandateCoordinate target, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(route);
@@ -49,6 +49,7 @@ namespace IdentityAccess.Infrastructure.PostgreSql.Directory
                     'Pinned',g.model_version=$10 AND g.manifest_sha256=$11 AND
                         (g.stream_kind='parent' OR (g.scope_type_key=$7 AND g.external_resource_id=$8 AND g.resource_version=t.row_version)),
                     'Mandate',g.mandate_id,'Version',g.mandate_version,
+                    'NotBefore',g.not_before,'ExpiresAt',g.expires_at,
                     'Current',coalesce(g.not_before<=t.checked_at AND (g.expires_at IS NULL OR g.expires_at>t.checked_at),false)) AS observation
                 FROM target t CROSS JOIN (VALUES ('parent',$9::text,''),('membership','',$6::uuid::text),
                     ('service','',$6::uuid::text),('operation',$9::text,$6::uuid::text)) k(kind,op,resource)

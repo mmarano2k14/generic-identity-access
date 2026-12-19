@@ -41,6 +41,8 @@ export async function probes({read,sql,scope,principal,client,tenant,other,a,b,l
   const inherited=await check("enrolled","ParentSelected",{},parent,1);
   assert.equal(inherited.Membership.Revision,1);
   assert.equal(inherited.Parent.Current,true);
+  assert.ok(Number.isFinite(Date.parse(inherited.Parent.NotBefore)));
+  assert.equal(inherited.Parent.ExpiresAt,null);
   await sql(op(B,1,"exclude"));
   assert.equal((await check("operation excluded","Excluded")).Operation.Action,"exclude");
   await sql(op(B,2,"direct"));
