@@ -11,6 +11,12 @@ namespace IdentityAccess.Tests.PostgreSql
             var directory = Environment.GetEnvironmentVariable("MULTIPLEXED_RBAC_REFERENCE_DIR");
             var corePin = Environment.GetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_RBAC_CORE_SHA256");
             var abstractionsPin = Environment.GetEnvironmentVariable("IDENTITY_SERVICE_QUALIFICATION_RBAC_ABSTRACTIONS_SHA256");
+            return Create(output, directory, corePin, abstractionsPin);
+        }
+
+        internal static MultiplexedRbacAuthorizationAdapter Create(ITestOutputHelper output,
+            string? directory, string? corePin, string? abstractionsPin)
+        {
             Assert.False(string.IsNullOrWhiteSpace(directory), "Explicit external RBAC reference directory is required.");
             Assert.Matches("^[0-9A-F]{64}$", corePin ?? string.Empty);
             Assert.Matches("^[0-9A-F]{64}$", abstractionsPin ?? string.Empty);

@@ -422,7 +422,7 @@ namespace IdentityAccess.Tests.PostgreSql
                 ServiceOperationMandateEventKind.Activated,60,actor,token));
         }
 
-        private sealed class MandateScratchSecretResolver : IConnectionSecretResolver
+        internal sealed class MandateScratchSecretResolver : IConnectionSecretResolver
         {
             private readonly string connectionString;
             private readonly ConnectionSecretReference expectedReference;

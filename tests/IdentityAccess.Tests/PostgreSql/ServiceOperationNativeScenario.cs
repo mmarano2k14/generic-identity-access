@@ -21,7 +21,42 @@ namespace IdentityAccess.Tests.PostgreSql
     /// <summary>Signed assertion, durable bearer and persisted grants through the internal host gate.</summary>
     internal static class ServiceOperationNativeScenario
     {
-        private const string Issuer = "https://identity.example.test";
+        internal const string Issuer = "https://identity.example.test";
+
+        internal static async Task<(ServiceClientPlacement Placement, ServiceClientKeyRegistration Key,
+            PostgreSqlServiceAccessTokenStore Store, Func<ServiceAccessTokenService> CreateTokens)> PrepareClientAsync(
+            IdentityAccess.Application.Storage.IIdentityDatabaseConnectionFactory factory,
+            ResolvedDatabaseRoute route, ServicePrincipalReference principal, RSA rsa, CancellationToken token,
+            ServiceClientPlacement? sibling = null)
+        {
+            var placement = new ServiceClientPlacement(Guid.NewGuid(), principal, route.Request.Application);
+            var principals = new PostgreSqlServicePrincipalDirectoryStore(factory);
+            var clients = new PostgreSqlServiceClientDirectoryStore(factory, new RsaServiceClientPublicKeyValidator());
+            await clients.CreateClientAsync(route, placement, token);
+            await clients.TransitionClientAsync(route, placement, ServiceClientStatus.Pending,
+                ServiceClientStatus.Active, 1, token);
+
+            var der = rsa.ExportSubjectPublicKeyInfo();
+            var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            var key = new ServiceClientKeyRegistration(placement.RegistrationId, principal, placement.Application,
+                Guid.NewGuid(), Convert.ToHexString(SHA256.HashData(der)).ToLowerInvariant(),
+                now.AddHours(-1), now.AddHours(1));
+            await clients.CreateKeyAsync(route, placement, key, der, token);
+            await clients.TransitionKeyAsync(route, placement, key.KeyId, ServiceClientKeyStatus.Pending,
+                ServiceClientKeyStatus.Active, 1, token);
+
+            var inventory = ServiceClientInventorySnapshot.Create(Issuer, 1, sibling is null ? [placement] : [placement, sibling]);
+            var tokenStore = new PostgreSqlServiceAccessTokenStore(factory);
+            ServiceAccessTokenService TokenService() => new(new OidcOptions { Issuer = Issuer },
+                inventory, inventory.Revision, inventory.Sha256,
+                new ConfiguredAuthenticationClientRegistry([new AuthenticationClientRegistration(
+                    "fixture-human", new ApplicationKey("human-app"), "login-context",
+                    ["https://fixture.example.test/callback"])]),
+                new ServicePrincipalTestRouteResolver(route), principals, clients,
+                new PostgreSqlServiceAssertionReplayStore(factory), tokenStore, TimeProvider.System);
+
+            return (placement, key, tokenStore, TokenService);
+        }
 
         public static async Task RunAsync(ServicePrincipalQualificationConnectionFactory factory,
             ResolvedDatabaseRoute route, RegisteredApplicationSecurityModel catalog,
@@ -48,35 +83,13 @@ namespace IdentityAccess.Tests.PostgreSql
             }
 
             var principal = tenantAssignment.Principal;
+            var principals = new PostgreSqlServicePrincipalDirectoryStore(factory);
             var tenant = tenantAssignment.Tenant;
             var resource = resourceAssignment.TargetScope
                 ?? throw new InvalidOperationException("Expected exact resource fixture.");
-            var placement = new ServiceClientPlacement(Guid.NewGuid(), principal, tenantAssignment.Application);
-            var principals = new PostgreSqlServicePrincipalDirectoryStore(factory);
-            var clients = new PostgreSqlServiceClientDirectoryStore(factory, new RsaServiceClientPublicKeyValidator());
-            await clients.CreateClientAsync(route, placement, token);
-            await clients.TransitionClientAsync(route, placement, ServiceClientStatus.Pending,
-                ServiceClientStatus.Active, 1, token);
-
             using var rsa = RSA.Create(2048);
-            var der = rsa.ExportSubjectPublicKeyInfo();
-            var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-            var key = new ServiceClientKeyRegistration(placement.RegistrationId, principal, placement.Application,
-                Guid.NewGuid(), Convert.ToHexString(SHA256.HashData(der)).ToLowerInvariant(),
-                now.AddHours(-1), now.AddHours(1));
-            await clients.CreateKeyAsync(route, placement, key, der, token);
-            await clients.TransitionKeyAsync(route, placement, key.KeyId, ServiceClientKeyStatus.Pending,
-                ServiceClientKeyStatus.Active, 1, token);
-
-            var inventory = ServiceClientInventorySnapshot.Create(Issuer, 1, [placement]);
-            var tokenStore = new PostgreSqlServiceAccessTokenStore(factory);
-            ServiceAccessTokenService TokenService() => new(new OidcOptions { Issuer = Issuer },
-                inventory, inventory.Revision, inventory.Sha256,
-                new ConfiguredAuthenticationClientRegistry([new AuthenticationClientRegistration(
-                    "fixture-human", new ApplicationKey("human-app"), "login-context",
-                    ["https://fixture.example.test/callback"])]),
-                new ServicePrincipalTestRouteResolver(route), principals, clients,
-                new PostgreSqlServiceAssertionReplayStore(factory), tokenStore, TimeProvider.System);
+            var (placement, key, tokenStore, createTokens) = await PrepareClientAsync(factory, route, principal, rsa, token);
+            ServiceAccessTokenService TokenService() => createTokens();
 
             var read = new CapabilityKey("asset", "registry", "read");
             var write = new CapabilityKey("asset", "registry", "write");
