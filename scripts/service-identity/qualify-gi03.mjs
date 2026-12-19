@@ -55,7 +55,7 @@ async function exercise(sql,resolver=false){
   const member=(resource,n,action)=>event("membership",null,resource,n,action);
   const op=(resource,n,action)=>event("operation",key,resource,n,action);
   if(resolver){
-    const {probes}=await import("./gi04/probes.mjs");
+    const {probes}=await import("./service-mandate-resolution/probes.mjs");
     return probes({read,sql,scope,principal,client,tenant,other,a,b,legacy,parent,key,model,
       issue,member,op,event,A,B,start,id});
   }
@@ -132,4 +132,4 @@ try{
 }finally{
   await docker(["rm","-f","-v",container]);
 }
-console.log(resolver?(await import("./gi04/probes.mjs")).verify(root,result):result);
+console.log(resolver?(await import("./service-mandate-resolution/probes.mjs")).verify(root,result):result);

@@ -14,8 +14,8 @@ export async function probes({read,sql,scope,principal,client,tenant,other,a,b,l
   async function check(name,reason="TargetMismatch",changes={},mandate=null,version=null){
     const x={...expected,...changes};
     const args=Object.values(x).map(v=>typeof v==="number"?v:"'"+v.replaceAll("'","''")+"'").join(",");
-    const result=await sql(`PREPARE gi04(uuid,text,uuid,uuid,uuid,uuid,text,text,text,integer,text) AS ${query};
-      EXECUTE gi04(${args});`);
+    const result=await sql(`PREPARE resolve_service_mandate(uuid,text,uuid,uuid,uuid,uuid,text,text,text,integer,text) AS ${query};
+      EXECUTE resolve_service_mandate(${args});`);
     const row=result?JSON.parse(result):null;
     if(reason==="TargetMismatch")assert.equal(row,null,name);
     else {
@@ -74,7 +74,7 @@ export async function probes({read,sql,scope,principal,client,tenant,other,a,b,l
 }
 
 export function verify(root,cases){
-  const dll=join(root,"scripts/service-identity/gi04/bin/Release/net10.0/Gi04.dll");
+  const dll=join(root,"scripts/service-identity/service-mandate-resolution/bin/Release/net10.0/IdentityAccess.Qualification.ServiceMandateResolution.dll");
   const output=execFileSync("dotnet",[dll],{input:JSON.stringify(cases),encoding:"utf8",timeout:30000}).trim();
   assert.equal(output,"GI04_RESOLVER_GREEN CASES="+cases.length+" AUTHORITY=NOT_GRANTED");
   return output;
