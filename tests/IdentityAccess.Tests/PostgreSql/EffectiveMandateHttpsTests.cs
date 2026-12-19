@@ -39,7 +39,10 @@ namespace IdentityAccess.Tests.PostgreSql
         [Fact]
         public Task Machine_checks_survive_host_restart_and_registry_outage() => RunAsync(true);
 
-        private async Task RunAsync(bool recovery)
+        [Fact]
+        public Task Machine_checks_use_typescript_sdk_after_recovery() => RunAsync(true, true);
+
+        private async Task RunAsync(bool recovery, bool sdk = false)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             timeout.CancelAfter(TimeSpan.FromMinutes(6));
@@ -354,18 +357,89 @@ namespace IdentityAccess.Tests.PostgreSql
                 }
                 await CheckBurstAsync();
                 Assert.Equal(beforeFailure + 4, await AllowedAsync());
+                if (sdk)
+                {
+                    object Target(ServiceMandatePolicy policy, string name, bool exact)
+                    {
+                        var resource = targets[name];
+                        return new
+                        {
+                            policyId = bindings.First(b => ReferenceEquals(b.Policy, policy)).PolicyId,
+                            source = exact ? "Exact" : "Tenant",
+                            mandateId = exact ? direct.Single(t => t.Target == resource && t.Operation == policy.Operation).MandateId
+                                : policy.ParentId!.Value,
+                            mandateVersion = 1, operationKey = policy.Operation.OperationKey, identityScopeId = scope,
+                            applicationKey = app.Value, servicePrincipalId = principal.ServicePrincipalId,
+                            clientId = placement.ClientId, tenantId = tenant.TenantId, resourceScopeId = resource.ResourceScopeId,
+                            scopeType = type.Value, externalResourceId = name, modelVersion = policy.Operation.Model.Version,
+                            manifestSha256 = catalog.ManifestSha256, resourceVersion = 1
+                        };
+                    }
+                    var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                    var input = new
+                    {
+                        address = next.BaseAddress, certificate = certificate.ExportCertificatePem(),
+                        assertion = ServiceAssertionTestSigner.Sign(rsa, machine.Key.KeyId, placement.ClientId, Issuer,
+                            Guid.NewGuid(), now.AddSeconds(-5), now.AddSeconds(-2), now.AddSeconds(100)),
+                        exact = Target(first, "A", true), inherited = Target(policies[1], "B", false),
+                        revoked = Target(first, "B", false), unregistered = Target(policies[1], "C", false)
+                    };
+                    var prior = await AllowedAsync();
+                    await VerifySdkAsync(settings.Schema, input, db, tokenId, ct);
+                    Assert.Equal(prior + 2, await AllowedAsync());
+                    output.WriteLine("TypeScript SDK verified exact and inherited admissions, revoked parent and missing enrollment.");
+                }
                 await restarted.StopAsync(ct);
                 output.WriteLine("Registry outage returned two 503 responses with zero new admissions. Concurrent checks recovered.");
             }
-            await using var evidence = new NpgsqlCommand("""
+            await VerifyAdmissionsAsync(db, tokenId, audits.Keys.ToArray(), ct);
+            output.WriteLine($"Confirmed {audits.Count} distinct persisted admissions. In-flight and subsequent checks denied after revocation.");
+        }
+
+        private static async Task VerifySdkAsync(string schema, object input, NpgsqlConnection db, Guid original, CancellationToken ct)
+        {
+            var script = Path.GetFullPath(Path.Combine(schema, "..", "..", "..", "scripts", "service-identity", "mandate-sdk-https.mjs"));
+            var start = new ProcessStartInfo("node")
+            {
+                UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,
+                StandardInputEncoding = new System.Text.UTF8Encoding(false)
+            };
+            start.ArgumentList.Add(script);
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("Node unavailable.");
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(45));
+            string result;
+            try
+            {
+                await process.StandardInput.WriteAsync(JsonSerializer.Serialize(input).AsMemory(), limit.Token);
+                process.StandardInput.Close();
+                result = await process.StandardOutput.ReadToEndAsync(limit.Token);
+                await process.WaitForExitAsync(limit.Token);
+                Assert.Equal(0, process.ExitCode);
+            }
+            finally
+            {
+                if (!process.HasExited) process.Kill();
+            }
+            using var receipt = JsonDocument.Parse(result);
+            var issued = receipt.RootElement.GetProperty("token").GetGuid();
+            Assert.NotEqual(original, issued);
+            var ids = receipt.RootElement.GetProperty("ids").EnumerateArray().Select(x => x.GetGuid()).ToArray();
+            Assert.Collection(ids, id => Assert.NotEqual(Guid.Empty, id), id => Assert.NotEqual(Guid.Empty, id));
+            Assert.NotEqual(ids[0], ids[1]);
+            await VerifyAdmissionsAsync(db, issued, ids, ct);
+        }
+
+        private static async Task VerifyAdmissionsAsync(NpgsqlConnection db, Guid issued, Guid[] ids, CancellationToken ct)
+        {
+            await using var query = new NpgsqlCommand("""
                 SELECT count(*) FROM identity_access.service_authorization_events e
                 JOIN identity_access.service_mandate_audit_details d USING(event_id)
                 WHERE e.token_id=@token AND e.decision=4 AND e.event_id=ANY(@ids)
                 """, db);
-            evidence.Parameters.AddWithValue("token", tokenId);
-            evidence.Parameters.AddWithValue("ids", audits.Keys.ToArray());
-            Assert.Equal((long)audits.Count, (long)(await evidence.ExecuteScalarAsync(ct))!);
-            output.WriteLine($"Confirmed {audits.Count} distinct persisted admissions. In-flight and subsequent checks denied after revocation.");
+            query.Parameters.AddWithValue("token", issued);
+            query.Parameters.AddWithValue("ids", ids);
+            Assert.Equal(ids.LongLength, (long)(await query.ExecuteScalarAsync(ct))!);
         }
 
         private static X509Certificate2 Certificate(RSA key)

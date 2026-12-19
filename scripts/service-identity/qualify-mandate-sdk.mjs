@@ -1,17 +1,8 @@
 // Node 24. Exercise the checkout directly, including when dist is absent or stale.
-import {registerHooks} from "node:module";
+import {root,hooks} from "./mandate-sdk-source.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 
-const root=new URL("../../clients/typescript/",import.meta.url);
-const entry=new URL("src/index.ts",root).href;
-const hooks=registerHooks({resolve(name,context,next){
-  if(name==="@identity-access/client" || (name==="../dist/index.js" && context.parentURL?.startsWith(root.href+"test/")))
-    return {shortCircuit:true,url:entry};
-  if(context.parentURL?.startsWith(root.href+"src/") && name.startsWith(".") && name.endsWith(".js"))
-    return next(name.slice(0,-3)+".ts",context);
-  return next(name,context);
-}});
 try {
   await import(new URL("test/service-operation-mandates.test.mjs",root));
   await import(new URL("test/effective-service-mandates.test.mjs",root));

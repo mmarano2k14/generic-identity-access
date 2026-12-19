@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$RbacReferenceDirectory, [switch]$Recovery)
+param([string]$RbacReferenceDirectory, [switch]$Recovery, [switch]$Sdk)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
@@ -17,6 +17,10 @@ try {
         Core = (Get-FileHash -LiteralPath (Join-Path $dir 'Multiplexed.Rbac.Core.dll') -Algorithm SHA256).Hash
         Abstractions = (Get-FileHash -LiteralPath (Join-Path $dir 'Multiplexed.Abstractions.dll') -Algorithm SHA256).Hash
         Schema = (Resolve-Path -LiteralPath '.\docs\service-identity\schema-candidates').Path
+    }
+    if ($Sdk) {
+        $nodeMajor = & node -p 'process.versions.node.split(".")[0]'
+        if ($LASTEXITCODE -ne 0 -or [int]$nodeMajor -lt 24) { throw 'Node 24 required' }
     }
     $project = '.\tests\IdentityAccess.Tests\IdentityAccess.Tests.csproj'
     $flags = @('-p:ServiceIdentityNativeQualification=true','-p:ServiceOperationMandateNativeQualification=true')
@@ -39,7 +43,9 @@ try {
         $stream.Write($bytes,0,$bytes.Length)
     } finally { $stream.Dispose() }
     Write-Host "MANDATE_HTTPS_REPORT $out"
-    $case = if ($Recovery) {
+    $case = if ($Sdk) {
+        'Machine_checks_use_typescript_sdk_after_recovery'
+    } elseif ($Recovery) {
         'Machine_checks_survive_host_restart_and_registry_outage'
     } else {
         'Machine_checks_use_isolated_governed_targets'
@@ -61,6 +67,9 @@ try {
 }
 Write-Host 'GI09A_MANDATE_HTTPS_GREEN TLS=LOOPBACK RBAC=EXTERNAL POSTGRES=DISPOSABLE ADMIN=FIXTURE'
 
-if ($Recovery) {
+if ($Recovery -or $Sdk) {
     Write-Host 'GI09B_MANDATE_RECOVERY_GREEN HOST=REBUILT BURSTS=2x8 REGISTRY_503=2 OUTAGE_ADMISSIONS=0'
+}
+if ($Sdk) {
+    Write-Host 'GI09C_MANDATE_SDK_GREEN HTTPS=LOOPBACK ISSUED=1 EXACT=1 TENANT=1 DENIED=2 REQUESTS=5'
 }
